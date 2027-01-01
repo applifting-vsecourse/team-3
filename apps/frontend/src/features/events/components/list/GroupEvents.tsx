@@ -4,13 +4,13 @@ import { RefreshCw } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { wasHeld } from "@/lib/occupancy"
 
 import type { GroupEvent } from "@/features/events/api/eventSchemas"
 import { groupEventsQueryOptions } from "@/features/events/api/eventsQueryOptions"
 import { CardSave } from "@/features/events/components/card/CardSave"
 import { EventCard } from "@/features/events/components/card/EventCard"
-import { isEventInProgress, pastEventFacts } from "@/features/events/lib/formatEvent"
+import { PastEventCard } from "@/features/events/components/card/PastEventCard"
+import { eventRatingLabel, isEventInProgress } from "@/features/events/lib/formatEvent"
 
 import { EventCardSkeleton } from "./EventList"
 
@@ -118,22 +118,25 @@ function EventsSection({
           {events.map((event) => (
             <li key={event.id}>
               <CardSave event={event}>
-                {(save) => (
-                  <EventCard
-                    event={event}
-                    titleAs="h3"
-                    save={save}
-                    status={
-                      isPast
-                        ? { kind: wasHeld(event) ? "past" : "not-held" }
-                        : // still upcoming until it's over (#272): one going on now says so
-                          isEventInProgress(event, now)
-                          ? { kind: "in-progress" }
-                          : undefined
-                    }
-                    rowTail={isPast ? pastEventFacts(event) : undefined}
-                  />
-                )}
+                {(save) =>
+                  isPast ? (
+                    <PastEventCard
+                      event={event}
+                      detail={eventRatingLabel(event.rating)}
+                      isMembersOnly={event.visibility === "members"}
+                      save={save}
+                      now={now}
+                    />
+                  ) : (
+                    <EventCard
+                      event={event}
+                      titleAs="h3"
+                      save={save}
+                      // still upcoming until it's over: one going on now says so
+                      status={isEventInProgress(event, now) ? { kind: "in-progress" } : undefined}
+                    />
+                  )
+                }
               </CardSave>
             </li>
           ))}

@@ -3,21 +3,19 @@ import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 
+// One look for every tone: a white card, and only the icon's tile says which kind it is. The tile
+// spans the rows of the title and the text, so a title alone stands in its middle.
 const alertVariants = cva(
-  "relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-lg border px-4 py-3 text-sm has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-[>svg]:gap-x-3 [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current",
+  "relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-2xl border border-card-border bg-card p-4 text-sm text-card-foreground has-[>svg]:grid-cols-[calc(var(--spacing)*10)_1fr] has-[>svg]:grid-rows-[auto_1fr] has-[>svg]:gap-x-3 [&>svg]:row-span-2 [&>svg]:size-10 [&>svg]:rounded-xl [&>svg]:border [&>svg]:p-[9px] [&>svg+*:last-child]:row-span-2 [&>svg+*:last-child]:self-center",
   {
     variants: {
       variant: {
-        default: "bg-card text-card-foreground",
-        // Figma: Alert, tone Destructive (zrušená akce, neaktivní skupina, chyby): a destructive
-        // hairline and title, the body in foreground so it stays readable
+        default: "",
+        // the red hairline stays without an icon too; the form errors have none
         destructive:
-          "border-destructive bg-card text-destructive *:data-[slot=alert-description]:text-foreground *:data-[slot=alert-title]:font-semibold [&>svg]:text-current",
-        // Figma: Alert, tones Info (ověření e-mailu, čekající žádost) and Neutral (poznámka)
-        // every secondary surface carries its tile-border (DESIGN.md › Colour)
-        info: "border-tile-border bg-secondary text-secondary-foreground has-[>svg]:grid-cols-[calc(var(--spacing)*5)_1fr] *:data-[slot=alert-description]:text-secondary-foreground *:data-[slot=alert-title]:font-semibold [&>svg]:size-5 [&>svg]:translate-y-0",
-        neutral:
-          "border-border bg-muted text-foreground has-[>svg]:grid-cols-[calc(var(--spacing)*5)_1fr] *:data-[slot=alert-description]:text-foreground *:data-[slot=alert-title]:font-semibold [&>svg]:size-5 [&>svg]:translate-y-0",
+          "border-destructive [&>svg]:border-destructive [&>svg]:bg-destructive [&>svg]:text-destructive-foreground",
+        info: "[&>svg]:border-tile-border [&>svg]:bg-secondary [&>svg]:text-secondary-foreground",
+        neutral: "[&>svg]:border-card-border [&>svg]:bg-muted [&>svg]:text-foreground",
       },
     },
     defaultVariants: {
@@ -48,7 +46,7 @@ function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="alert-title"
       // wraps: a long title (a refusal from the API) is read whole, also at 320 px (QA-A174)
-      className={cn("col-start-2 min-h-4 font-medium tracking-tight", className)}
+      className={cn("col-start-2 text-body font-semibold", className)}
       {...props}
     />
   )
@@ -59,7 +57,8 @@ function AlertDescription({ className, ...props }: React.ComponentProps<"div">) 
     <div
       data-slot="alert-description"
       className={cn(
-        "col-start-2 grid justify-items-start gap-1 text-sm text-muted-foreground [&_p]:leading-relaxed",
+        // alone it is the whole message (a form's error), so it is not the quiet second line
+        "col-start-2 grid justify-items-start gap-1 text-sm text-muted-foreground only:text-foreground [&_p]:leading-relaxed",
         className,
       )}
       {...props}

@@ -90,10 +90,8 @@ describe("/profil overview (#178, #367, Figma B-05, N46)", () => {
     ).toEqual(["O mně", "Přátelé", "Hodnocení"])
     expect(screen.getByRole("tab", { name: "O mně" })).toHaveAttribute("aria-selected", "true")
     // the interests are in O mně now, not in the band
-    expect(
-      within(screen.getByRole("list", { name: "Koníčky" })).getByText("Běh"),
-    ).toBeInTheDocument()
-    expect(screen.getByRole("list", { name: "Koníčky" }).closest(".on-hero")).toBeNull()
+    expect(within(screen.getByRole("list", { name: "Zájmy" })).getByText("Běh")).toBeInTheDocument()
+    expect(screen.getByRole("list", { name: "Zájmy" }).closest(".on-hero")).toBeNull()
     // one highlighted keyword per section heading (DESIGN.md › Type)
     expect(
       screen.getByRole("heading", { level: 2, name: "O mně" }).querySelector(".highlight-keyword")

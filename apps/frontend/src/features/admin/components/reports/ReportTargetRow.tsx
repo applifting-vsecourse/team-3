@@ -62,7 +62,7 @@ export function ReportTargetRow({
       className={cn(
         // a phone: one card per target (Figma S-01), the open one darker with a dark edge
         "max-lg:rounded-2xl max-lg:border max-lg:border-card-border max-lg:bg-card max-lg:px-4",
-        isExpanded && "bg-accent max-lg:border-foreground max-lg:bg-accent",
+        isExpanded && "bg-accent max-lg:border-hero max-lg:bg-accent",
       )}
     >
       <div

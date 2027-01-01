@@ -45,7 +45,7 @@ async function createEvent(page: Page, title: string) {
   await page.getByRole("button", { name: /další měsíc/i }).click()
   await page.getByRole("gridcell").getByRole("button").last().click()
   await page.getByLabel("Začátek *").fill("18:00")
-  await page.getByLabel("Minimum").fill("2")
+  await page.getByLabel("Minimum *").fill("2")
   await page.getByRole("button", { name: "Zveřejnit akci" }).click()
 
   await expect(page.getByRole("dialog", { name: "Akce je venku" })).toBeVisible()
@@ -86,7 +86,7 @@ test("registrace → akce → Přijdu: organizátor vidí, kdo přijde", async (
 
   await test.step("organizátorka ho vidí mezi účastníky", async () => {
     await organizer.reload()
-    const participants = organizer.getByRole("region", { name: "Účastníci 1" })
+    const participants = organizer.getByRole("region", { name: "Účastníci (1)" })
     await expect(participants.getByText("Petr Účastník")).toBeVisible()
   })
 })

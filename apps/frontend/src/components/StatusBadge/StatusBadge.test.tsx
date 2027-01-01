@@ -11,9 +11,9 @@ describe("StatusBadge", () => {
     [{ kind: "free", freeSpots: 3 }, "3 volná místa", ["bg-secondary", "border-tile-border"]],
     [{ kind: "free", freeSpots: 8 }, "8 volných míst", ["bg-secondary", "border-tile-border"]],
     [{ kind: "full" }, "Plno", ["bg-badge-neutral", "border-control-border"]],
-    [{ kind: "cancelled" }, "Zrušeno", ["bg-foreground", "text-background"]],
-    [{ kind: "past" }, "Proběhlo", ["text-muted-foreground", "border-control-border"]],
-    [{ kind: "not-held" }, "Nekonalo se", ["text-muted-foreground", "border-control-border"]],
+    [{ kind: "cancelled" }, "Zrušeno", ["bg-hero", "text-on-hero"]],
+    [{ kind: "past" }, "Proběhlo", ["bg-badge-neutral", "border-control-border"]],
+    [{ kind: "not-held" }, "Nekonalo se", ["bg-badge-neutral", "border-control-border"]],
     [{ kind: "going", missing: 0 }, "Jdu · koná se", ["bg-secondary", "border-tile-border"]],
     [{ kind: "going" }, "Jdu", ["bg-secondary", "border-tile-border"]],
     // my place is not the event's confirmation (PO-06, #533)

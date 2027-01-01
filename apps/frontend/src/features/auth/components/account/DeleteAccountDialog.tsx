@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form"
 import { z } from "zod"
 
 import { ROUTES } from "@/app/routes"
+import { DESTRUCTIVE_TRIGGER_CLASS } from "@/components/DestructiveSection/DestructiveSection"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -99,10 +100,10 @@ export function DeleteAccountDialog({ summary }: { summary: AccountSummary }) {
       }}
     >
       <DialogTrigger asChild>
-        {/* red like the dialog's own button: it removes the account (Verča 5. 12., B-06d) */}
+        {/* quiet on the page: the filled red is the dialog's, which confirms it */}
         <Button
-          variant="destructive"
-          className="self-start"
+          variant="ghost"
+          className={DESTRUCTIVE_TRIGGER_CLASS}
         >
           <Trash2 />
           Smazat účet

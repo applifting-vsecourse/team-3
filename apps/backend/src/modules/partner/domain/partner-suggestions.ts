@@ -1,5 +1,7 @@
 import type { Prisma } from '@/generated/prisma/client';
 import { eventOverWhere } from '@/modules/event/domain/event-over';
+import type { ProfileVisibility } from '@/modules/profile/domain/profile';
+import { canSee, STRANGER } from '@/modules/user/domain/profile-visibility';
 import { boxAround, distanceKm, type LatLng } from '@/shared/geo/distance';
 import { compareCzech } from '@/shared/text/czech-order';
 
@@ -33,6 +35,8 @@ export type PartnerCandidateRecord = {
   id: string;
   /** #346: a stranger's card names them by the nickname alone */
   nickname: string;
+  photoImageKey: string | null;
+  photoVisibility: ProfileVisibility;
   homeLocality: LatLng | null;
   interests: { activity: PartnerActivity }[];
   /** Their request to the viewer still waiting for an answer, if any (at most one row). */
@@ -47,12 +51,15 @@ export type PartnerViewer = {
 
 /**
  * One card: only what the public profile (#179) shows anyway — the nickname (#346, never the
- * full name: Najdi parťáka offers people one doesn't know yet) and the interests —
- * plus the distance band. Never the e-mail, the locality, coordinates, photos or where they go.
+ * full name: Najdi parťáka offers people one doesn't know yet), the profile photo they show to
+ * everyone and the interests — plus the distance band. Never the e-mail, the locality,
+ * coordinates or where they go.
  */
 export type PartnerSuggestion = {
   id: string;
   nickname: string;
+  /** At GET /api/images/{photoKey}; null without a photo or when it isn't shown to everyone. */
+  photoKey: string | null;
   distanceBandKm: PartnerDistanceBand;
   /** „Oba vás baví“: the activities we both like, in Czech order. */
   sharedInterests: PartnerActivity[];
@@ -197,6 +204,11 @@ export function rankPartners(
     ranked.push({
       id: candidate.id,
       nickname: candidate.nickname,
+      // the deck holds only people the viewer isn't friends with: a photo for friends or
+      // organizers stays out, also when the viewer happens to be their organizer
+      photoKey: canSee(candidate.photoVisibility, STRANGER)
+        ? candidate.photoImageKey
+        : null,
       distanceBandKm: band,
       sharedInterests,
       otherInterests: interests.filter(({ id }) => !liked.has(id)),

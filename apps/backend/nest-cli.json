@@ -7,7 +7,8 @@
       "@nestjs/swagger"
     ],
     "assets": [
-      "modules/geo/data/*.txt"
+      "modules/geo/data/*.txt",
+      "scripts/seed/photos/*.webp"
     ],
     "watchAssets": true
   }

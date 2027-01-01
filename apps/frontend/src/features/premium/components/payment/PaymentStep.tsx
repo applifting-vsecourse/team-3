@@ -21,6 +21,7 @@ import {
   plusYearSavingLabel,
   PRODUCT_NAMES,
   promotionWhoSentence,
+  TEST_PAYMENT,
   toppingFirstSentence,
   type PlusProduct,
 } from "@/features/premium/lib/premiumCopy"
@@ -85,9 +86,7 @@ export function PaymentStep({
         >
           {TITLES[product]}
         </DialogTitle>
-        <DialogDescription className="sr-only">
-          Simulovaná platba kartou, nic se neplatí.
-        </DialogDescription>
+        <DialogDescription className="sr-only">{TEST_PAYMENT}</DialogDescription>
       </DialogHeader>
       {plans.isError ? (
         <Alert variant="destructive">

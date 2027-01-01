@@ -47,7 +47,7 @@ export function PlusPeriodToggle({
           <ToggleGroupItem
             key={option.product}
             value={option.product}
-            className="h-10 rounded-full px-4 data-[state=on]:bg-foreground data-[state=on]:font-semibold data-[state=on]:text-background"
+            className="h-10 rounded-full px-4 data-[state=on]:bg-hero data-[state=on]:font-semibold data-[state=on]:text-on-hero"
           >
             {option.label}
           </ToggleGroupItem>

@@ -1,12 +1,12 @@
 import { occupancyInBand } from "@/lib/occupancy"
-import { requestCountLabel, requestsWaitingLabel, waitVerb } from "@/lib/requestCount"
+import { requestsWaitingLabel } from "@/lib/requestCount"
 
 import type { MyEvent } from "@/features/events/api/eventSchemas"
 import { formatStartInSentence } from "@/features/events/lib/formatEvent"
 import { MANAGEMENT_ANCHORS } from "@/features/events/lib/manageEvent"
 import { isShortSoon, requestsToDecide } from "@/features/events/lib/myEvents"
 import type { MyGroup } from "@/features/groups/api/groupSchemas"
-import { myGroupsSections } from "@/features/groups/lib/myGroups"
+import { groupsWithRequests, myGroupsSections } from "@/features/groups/lib/myGroups"
 
 /**
  * A row of „Vyžaduje pozornost“ on Pořádám (#536): what it is about, why it is there, and — for
@@ -67,16 +67,13 @@ export function attentionRows(
   now: Date = new Date(),
 ): AttentionRow[] {
   const eventRows = events.flatMap((event) => eventRow(event, now) ?? [])
-  const groupRows = myGroupsSections(groups)
-    .running.filter((group) => (group.pendingRequests ?? 0) > 0)
-    .map((group): AttentionRow => {
-      const requests = group.pendingRequests ?? 0
-      return {
-        kind: "group",
-        id: group.id,
-        title: group.name,
-        reason: `${requestCountLabel(requests)} o členství ${waitVerb(requests)}`,
-      }
-    })
+  const groupRows = groupsWithRequests(myGroupsSections(groups).running).map(
+    ({ group, reason }): AttentionRow => ({
+      kind: "group",
+      id: group.id,
+      title: group.name,
+      reason,
+    }),
+  )
   return [...eventRows, ...groupRows]
 }
