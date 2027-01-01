@@ -89,7 +89,7 @@ export function withAlpha(color: string, alpha: number): string {
  * The web fonts are loaded on demand, the Czech letters (latin-ext) as a subset of their own;
  * a canvas that draws before them falls back to the system face for good.
  */
-async function loadFonts(fonts: Fonts, text: string): Promise<void> {
+export async function loadFonts(fonts: Fonts, text: string): Promise<void> {
   if (!("fonts" in document)) return
   await Promise.all(
     [

@@ -14,6 +14,7 @@ import { PartnerModule } from './modules/partner/partner.module';
 import { PremiumModule } from './modules/premium/premium.module';
 import { ProfileModule } from './modules/profile/profile.module';
 import { RatingModule } from './modules/rating/rating.module';
+import { RecapModule } from './modules/recap/recap.module';
 import { ReportModule } from './modules/report/report.module';
 import { SignInProvidersModule } from './modules/sign-in-providers/sign-in-providers.module';
 import { SimulatedInboxModule } from './modules/simulated-inbox/simulated-inbox.module';
@@ -42,6 +43,7 @@ const imports = [
   PremiumModule,
   ProfileModule,
   RatingModule,
+  RecapModule,
   ReportModule,
   SimulatedInboxModule,
   SignInProvidersModule,

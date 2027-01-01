@@ -14,6 +14,7 @@ import { PlanSection } from "@/features/premium/components/plus/PlanSection"
 import { profileQueryOptions } from "@/features/profile/api/profileQueryOptions"
 import { ProfileLoading } from "@/features/profile/components/ProfileState"
 import { profileSearchSchema } from "@/features/profile/lib/profileTabs"
+import { RecapProfileLink } from "@/features/recap/components/RecapProfileLink"
 import { ReportDialog } from "@/features/reports/components/ReportDialog"
 import { canReportRating } from "@/features/reports/lib/canReport"
 
@@ -42,8 +43,13 @@ function ProfileRoute() {
       }
       friendsCount={friends.data?.friends.length}
       peopleContent={<People viewerId={user.id} />}
-      // the plan and the toppings left (#354), only with the paid plan on
-      aboutContent={isPremiumEnabled ? <PlanSection viewerId={user.id} /> : null}
+      // the past months, then the plan and the toppings left, only with the paid plan on
+      aboutContent={
+        <>
+          <RecapProfileLink viewerId={user.id} />
+          {isPremiumEnabled ? <PlanSection viewerId={user.id} /> : null}
+        </>
+      }
       // #67: a rating of me or my event that crosses the line goes to the superadmin
       renderRatingReport={(rating, role) =>
         // a deleted or blocked author is null (QA-A135): the comment is still shown, so it can

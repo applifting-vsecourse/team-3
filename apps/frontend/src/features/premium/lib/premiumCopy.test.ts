@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
 
+import { zOrZe } from "@/lib/zOrZe"
+
 import {
   formatPrice,
   formatToppingEnd,
@@ -13,7 +15,6 @@ import {
   toppingQuestion,
   toppingsDetail,
   toppingsLeftLabel,
-  zOrZe,
 } from "./premiumCopy"
 
 describe("premium copy (#354, #69)", () => {

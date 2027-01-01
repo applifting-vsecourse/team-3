@@ -62,6 +62,7 @@ const rowsOf = (plans: Plans): Row[] => [
     free: `${plans.friendRequestsPerDay.free}`,
     plus: `${plans.friendRequestsPerDay.plus}`,
   },
+  { label: "Měsíc a Rok v kostce", free: yes, plus: yes },
   {
     label: "Cena",
     free: "Zdarma",

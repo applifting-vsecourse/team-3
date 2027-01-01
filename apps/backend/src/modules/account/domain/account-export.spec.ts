@@ -44,6 +44,7 @@ const rows = (): AccountExportRows => ({
     emailRequests: true,
     emailMessages: false,
     emailRecommendations: false,
+    emailRecap: true,
     inviteCode: 'kod123',
     invitedAt: at,
     invitedBy: { id: 'u-petr', name: 'Petr', nickname: 'Petr' },
@@ -384,6 +385,7 @@ describe('account export (B-080, GDPR art. 20)', () => {
       requests: true,
       messages: false,
       recommendations: false,
+      recap: true,
     });
     expect(exportProfileSelect).toMatchObject({
       emailReminders: true,
@@ -391,6 +393,7 @@ describe('account export (B-080, GDPR art. 20)', () => {
       emailRequests: true,
       emailMessages: true,
       emailRecommendations: true,
+      emailRecap: true,
     });
   });
 

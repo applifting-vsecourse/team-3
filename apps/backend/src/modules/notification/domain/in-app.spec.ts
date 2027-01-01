@@ -559,6 +559,7 @@ describe('notificationPath', () => {
     ['participant_rated', '/profil'],
     ['friend_invite_joined', '/uzivatele/e1'],
     ['friend_invite_joined_request', '/uzivatele/e1'],
+    ['month_recap', '/mesic-v-kostce/e1'],
   ])('%s leads to %s', (type, path) => {
     expect(notificationPath(type, 'e1')).toBe(path);
   });

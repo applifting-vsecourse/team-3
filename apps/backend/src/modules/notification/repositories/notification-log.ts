@@ -18,7 +18,8 @@ const CLAIM_MS = 3600_000;
 export type LogEntry = {
   key: string;
   type: string;
-  eventId: string;
+  /** Null for an e-mail about no event (Měsíc v kostce). */
+  eventId: string | null;
   userId: string;
 };
 

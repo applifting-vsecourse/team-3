@@ -5,6 +5,9 @@
 @import "tailwindcss";
 @plugin "tailwindcss-animate";
 
+/* a phone turned sideways: the recap's picture stands beside its text, not above it */
+@custom-variant low-wide (@media (orientation: landscape) and (max-height: 32rem));
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -335,6 +338,33 @@
 @utility type-intro {
   font-size: 1.0625rem;
   line-height: 1.5;
+}
+
+/* DESIGN.md › Měsíc v kostce: its cards are posters 320–420 px wide on every screen, so these
+   follow the screen's size, not its breakpoint: the cover, a card's title, its one big number */
+@utility type-story-cover {
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: clamp(2.5rem, min(9dvh, 16vw), 4.25rem);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+@utility type-story-title {
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: clamp(1.875rem, min(5.75dvh, 11.5vw), 2.875rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  overflow-wrap: break-word;
+}
+
+@utility type-story-number {
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: clamp(5rem, min(20dvh, 40vw), 10rem);
+  line-height: 0.8;
+  letter-spacing: -0.05em;
 }
 
 /* the only ALL CAPS in the app: the step label in „Jak to funguje“ (Figma Label/Step) */

@@ -54,7 +54,8 @@ export type InAppType =
   | 'friend_invite_joined_request'
   | 'place_freed'
   | 'event_promoted'
-  | 'event_repeated';
+  | 'event_repeated'
+  | 'month_recap';
 
 export type InAppTargetType = 'event' | 'group' | 'user';
 
@@ -425,5 +426,8 @@ export const notificationPath = (type: InAppType, targetId: string): string => {
       return `/akce/${id}#hodnoceni`;
     case 'participant_rated':
       return '/profil';
+    // the target is the month
+    case 'month_recap':
+      return `/mesic-v-kostce/${id}`;
   }
 };

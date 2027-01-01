@@ -16,6 +16,8 @@ export class EmailPreferencesResponseDto implements EmailPreferences {
     description: 'Promované akce v okolí (#104): nejvýš jeden e-mail za 7 dní',
   })
   emailRecommendations!: boolean;
+  @ApiProperty({ description: 'Měsíc v kostce, jednou za měsíc' })
+  emailRecap!: boolean;
 }
 
 /** Only the switches sent change. */
@@ -48,4 +50,9 @@ export class UpdateEmailPreferencesDto implements Partial<EmailPreferences> {
   @ValidateIf((_object, value) => value !== undefined)
   @IsBoolean()
   emailRecommendations?: boolean;
+
+  @ApiPropertyOptional({ description: 'Měsíc v kostce' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsBoolean()
+  emailRecap?: boolean;
 }
