@@ -260,7 +260,7 @@ describe("TopEventDialog (#69, PO 29. 11.)", () => {
     expect(within(dialog).getByRole("button", { name: "Co obsahuje Plus" })).toBeInTheDocument()
     expect(
       within(dialog).getByText(
-        /^Topovaná akce je 3 dny mezi prvními v seznamu akcí ve své lokalitě a na úvodní stránce,/,
+        /^Topovaná akce je až 3 dny mezi prvními v seznamu akcí ve své lokalitě a na úvodní stránce,/,
       ),
     ).toBeVisible()
   })

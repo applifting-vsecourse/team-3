@@ -43,7 +43,7 @@ export function BuyTopping({
         <DialogDescription>
           {hasPlus
             ? `Tento měsíc máš všechna topování z Plus použitá.${state.toppings.refillsAt ? ` ${refillSentence(state.toppings.refillsAt, perMonth)}` : ""} Další můžeš dokoupit.`
-            : `Topovaná akce je ${plans.data ? `${toppingDaysLabel(plans.data.toppingDays)} ` : ""}${TOPPING_WHERE}, se štítkem „Topováno“. Plus má ${perMonth} topování každý měsíc, jedno jde dokoupit i bez něj.`}
+            : `Topovaná akce je ${plans.data ? `až ${toppingDaysLabel(plans.data.toppingDays)} ` : ""}${TOPPING_WHERE}, se štítkem „Topováno“. Plus má ${perMonth} topování každý měsíc, jedno jde dokoupit i bez něj.`}
         </DialogDescription>
       </DialogHeader>
       <div className="flex flex-col gap-3">

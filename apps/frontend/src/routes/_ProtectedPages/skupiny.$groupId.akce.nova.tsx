@@ -121,10 +121,10 @@ function useNewGroupEvent(groupId: string) {
     copied: copy.values?.visibility,
   })
   // React Hook Form reads its defaults once. A plan refresh must neither change a private
-  // draft to public nor silently allow its original Plus default to spend a starter event.
+  // draft to public nor spend a starter event when a user who opened the form with Plus picks members only.
   const [isPlusRequired, setIsPlusRequired] = useState<boolean>()
   if (isReady && isPlusRequired === undefined) {
-    setIsPlusRequired(membersOnly.hasPlus && visibility === "members")
+    setIsPlusRequired(membersOnly.hasPlus)
   }
   const canConfirm =
     apiErrorCode(createEvent.error) === "CREDIT_SOURCE_CHANGED" &&

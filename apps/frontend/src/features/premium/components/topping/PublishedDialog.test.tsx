@@ -67,7 +67,7 @@ describe("PublishedDialog (N26)", () => {
     await userEvent.click(await within(dialog).findByRole("button", { name: /^Topovat za 49/ }))
     expect(onTop).toHaveBeenCalledOnce()
     expect(dialog).toHaveTextContent(
-      "Pošli odkaz partě. Chceš víc lidí z okolí? Topovaná bude 3 dny mezi prvními ve své lokalitě.",
+      "Pošli odkaz partě. Chceš víc lidí z okolí? Topovaná bude až 3 dny mezi prvními ve své lokalitě.",
     )
   })
 
