@@ -30,7 +30,7 @@ export function PracticalInfoSection() {
   return (
     <section
       aria-labelledby={id}
-      className="order-13 flex flex-col gap-5 md:order-none md:col-span-2 md:grid md:grid-cols-2 md:gap-x-12"
+      className="order-13 flex flex-col gap-5 md:order-none md:col-span-2 md:grid md:grid-cols-2 md:items-start md:gap-x-12"
     >
       <div className="flex flex-col gap-1 md:col-span-2">
         <h2
@@ -72,6 +72,7 @@ export function PracticalInfoSection() {
             <FormLabel>Co s sebou</FormLabel>
             <FormControl>
               <Input
+                className="h-11"
                 placeholder="např. sálová obuv, pití"
                 {...field}
               />

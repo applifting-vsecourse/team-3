@@ -35,7 +35,7 @@ export function MemberActionsMenu({ userId, name, actions, isDisabled }: MemberA
       <DropdownMenuTrigger asChild>
         <Button
           data-member-actions={userId}
-          variant="outline"
+          variant="ghost"
           size="icon-lg"
           className="size-11"
           disabled={isDisabled}

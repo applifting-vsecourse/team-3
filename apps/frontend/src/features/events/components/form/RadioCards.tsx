@@ -41,7 +41,7 @@ export function RadioCards<T extends string>({
           className={cn(
             "flex items-start gap-3 rounded-lg border border-border bg-card px-4 py-3 transition-colors",
             isDisabled ? "cursor-not-allowed" : "cursor-pointer hover:bg-accent",
-            value === option.value && "border-foreground",
+            value === option.value && "border-hero",
           )}
         >
           <RadioGroupItem

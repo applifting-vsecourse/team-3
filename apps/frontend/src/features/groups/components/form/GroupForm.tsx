@@ -319,7 +319,7 @@ export function GroupForm({
                           htmlFor={`${typeId}-${option.value}`}
                           className={cn(
                             "flex cursor-pointer items-start gap-3 rounded-lg border border-border bg-card px-4 py-3 transition-colors hover:bg-accent",
-                            field.value === option.value && "border-foreground",
+                            field.value === option.value && "border-hero",
                           )}
                         >
                           <RadioGroupItem

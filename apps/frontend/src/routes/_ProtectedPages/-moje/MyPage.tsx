@@ -1,11 +1,10 @@
 import type { ReactNode } from "react"
-import { Link, useNavigate } from "@tanstack/react-router"
-import { Plus } from "lucide-react"
+import { useNavigate } from "@tanstack/react-router"
 
+import { CreateButton } from "@/components/CreateButton/CreateButton"
 import { BandTabs, BandTabsItem } from "@/components/PageBand/BandTabs"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
-import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { PAGE_WITH_NAV } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
@@ -49,18 +48,10 @@ export function MyPage({ section, description, create, children }: MyPageProps) 
           title={title}
           description={description}
           action={
-            <Button
-              asChild
-              size="lg"
-              // mobile: floats above the bottom navigation
-              data-toast-clear
-              className="fixed right-4 bottom-20 z-30 h-11 shadow-md md:static md:shadow-none"
-            >
-              <Link to={create.to}>
-                <Plus />
-                {create.label}
-              </Link>
-            </Button>
+            <CreateButton
+              {...create}
+              placement="band"
+            />
           }
         >
           <BandTabs>
@@ -77,6 +68,10 @@ export function MyPage({ section, description, create, children }: MyPageProps) 
         >
           {children}
         </TabsContent>
+        <CreateButton
+          {...create}
+          placement="floating"
+        />
       </Tabs>
     </>
   )

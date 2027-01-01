@@ -33,7 +33,7 @@ export function PublicAbout({ profile }: { profile: PublicProfile }) {
           id="interests"
           className="text-sm font-semibold"
         >
-          Koníčky
+          Zájmy
         </h3>
         {profile.interests.length ? (
           <ul

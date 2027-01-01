@@ -184,7 +184,7 @@ describe("LocalityFilter", () => {
       renderFilter("praha", { isDefault: true, hint: "odhad", onReset: vi.fn() })
 
       const chip = screen.getByRole("button", { name: "Lokalita: Praha · odhad" })
-      expect(chip).not.toHaveClass("bg-foreground")
+      expect(chip).not.toHaveClass("bg-hero")
     })
 
     it("a guess is dismissed with one tap on the × beside the chip (#299)", async () => {
@@ -223,7 +223,7 @@ describe("LocalityFilter", () => {
     it("shows a pick on the dark chip, without the hint", () => {
       renderFilter("brno", { isDefault: false, onReset: vi.fn() })
 
-      expect(screen.getByRole("button", { name: "Lokalita: Brno" })).toHaveClass("bg-foreground")
+      expect(screen.getByRole("button", { name: "Lokalita: Brno" })).toHaveClass("bg-hero")
     })
 
     it("„Zrušit výběr“ goes back to the default, not to Celé Česko", async () => {
@@ -291,7 +291,7 @@ describe("LocalityFilter", () => {
     )
 
     const chip = screen.getByRole("button", { name: "Lokalita: Výřez mapy" })
-    expect(chip).toHaveClass("bg-foreground")
+    expect(chip).toHaveClass("bg-hero")
     const panel = await openPanel("Lokalita: Výřez mapy")
     await userEvent.click(within(panel).getByRole("button", { name: "Zrušit výběr" }))
     expect(onReset).toHaveBeenCalledOnce()

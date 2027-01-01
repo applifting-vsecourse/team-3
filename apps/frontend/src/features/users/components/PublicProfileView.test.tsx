@@ -88,7 +88,7 @@ describe("public profile", () => {
         .getAllByRole("tab")
         .map((tab) => tab.textContent),
     ).toEqual(["O mně", "Akce", "Hodnocení"])
-    expect(within(screen.getByRole("list", { name: "Koníčky" })).getByText("Běh")).toBeVisible()
+    expect(within(screen.getByRole("list", { name: "Zájmy" })).getByText("Běh")).toBeVisible()
     expect(screen.getByText("Běh").closest(".on-hero")).toBeNull()
     await openTab("Hodnocení")
     // no ratings at all: said once, the empty rating sections left out (#528)

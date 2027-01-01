@@ -62,9 +62,12 @@ export function useProfileEditor({
   const values = useWatch({ control: form.control })
   // a changed field or a newly picked photo, also one not ready yet, not saved (QA-A038)
   const isDirty = form.formState.isDirty || saving.photo !== undefined || isPreparingPhoto
+  // Only new attempts to leave are guarded. A question already open awaits its own save.
+  // Keep the bar in place while saving, and ask again if the server refuses.
+  const shouldAsk = isDirty && !saving.isSaving
   useEffect(() => {
-    onDirtyChange?.(isDirty)
-  }, [isDirty, onDirtyChange])
+    onDirtyChange?.(shouldAsk)
+  }, [shouldAsk, onDirtyChange])
   const save = async () => {
     let hasSaved = false
     await form.handleSubmit(async (settings) => {

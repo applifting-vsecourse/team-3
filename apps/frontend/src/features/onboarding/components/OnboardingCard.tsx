@@ -46,7 +46,7 @@ export function OnboardingCard({
       className={cn(
         "hh-wizard-card group relative isolate flex min-w-0 items-end overflow-hidden rounded-xl border-2 border-transparent bg-hero text-left text-on-hero outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
         "aspect-[5/4] min-h-24 p-3",
-        isSelected && "border-primary ring-2 ring-primary-edge",
+        isSelected && "border-on-hero ring-2 ring-primary-edge",
       )}
     >
       {photo ? (
@@ -75,7 +75,7 @@ export function OnboardingCard({
         aria-hidden
         className={cn(
           "absolute top-2 right-2 grid size-8 place-items-center rounded-full border border-on-hero/70 bg-foreground/85 text-on-hero",
-          isSelected && "hh-wizard-picked border-primary bg-primary text-primary-foreground",
+          isSelected && "hh-wizard-picked border-on-hero bg-on-hero text-hero",
         )}
       >
         <Mark className="size-4" />
