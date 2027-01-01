@@ -56,7 +56,7 @@ describe("PlanSection in Můj profil (#354)", () => {
     ).toBeVisible()
     expect(screen.getByRole("link", { name: "Prodloužit Plus" })).toHaveAttribute(
       "href",
-      "/platba?produkt=plus",
+      "/platba?produkt=plus&odkud=profile",
     )
   })
 

@@ -1,6 +1,6 @@
 # Tarify, topování a promování: zapnutí a demo (#354, #69, #104)
 
-Tarify Free a Plus, simulovaná platba kartou, topování a promování akcí jsou za jedním přepínačem: `PREMIUM_ENABLED` v backendu a `VITE_PREMIUM_ENABLED` ve frontendu, oba vždy stejně. Pravidla a API popisuje [README modulu `premium`](../apps/backend/src/modules/premium/README.md).
+Tarify Free a Plus, testovací platby přes Stripe nebo simulovanou kartou, topování a promování akcí jsou za jedním přepínačem: `PREMIUM_ENABLED` v backendu a `VITE_PREMIUM_ENABLED` ve frontendu, oba vždy stejně. Pravidla a API popisuje [README modulu `premium`](../apps/backend/src/modules/premium/README.md).
 
 ## Lokálně
 
@@ -13,11 +13,17 @@ PREMIUM_ENABLED=true
 VITE_PREMIUM_ENABLED=true
 ```
 
-Po změně jsou potřeba migrace `20261130140000_premium_toppings`, `20261204000000_event_promotions` a `20261206020000_payment_type_subscription_year` (`pnpm backend prisma:migrations:run`, `pnpm dev` ji pustí sám) a restart obou serverů (Vite čte `VITE_` proměnné při startu).
+Po změně jsou potřeba migrace `20261130140000_premium_toppings`, `20261204000000_event_promotions`, `20261206020000_payment_type_subscription_year` a `20261231170000_payment_stripe_session` (`pnpm backend prisma:migrations:run`, `pnpm dev` ji pustí sám) a restart obou serverů (Vite čte `VITE_` proměnné při startu).
 
 ## Staging
 
-Na stagingu je zapnuté od 30. 11. 2026. Proměnné se do obrazů zapékají při buildu v `deploy.yml` (Coolify proměnné týmu měnit nejdou), takže o všem rozhoduje jedna proměnná repozitáře. Zapnutí:
+### Testovací platby
+
+Bez testovacího klíče funguje simulace. Backend čte `STRIPE_SECRET_KEY` při startu. Do frontendu ani do sestavení image klíč nepatří. Správce prostředí musí zajistit předání testovacího klíče (`sk_test_…`) běžícímu backendu. Tým nemůže sám měnit proměnné služby v Coolify. Způsob předání klíče z GitHub Secrets a ověření na stagingu proto zbývá domluvit se správcem. Po nastavení zkontrolujte jako přihlášený uživatel `GET /api/payments/gateway` a projděte testovací nákup včetně návratu. Samotná hodnota `stripe` ještě nepotvrzuje funkčnost klíče.
+
+### Zapnutí tarifů
+
+Tarify jsou na stagingu zapnuté od 30. 11. 2026. Proměnné se do obrazů zapékají při buildu v `deploy.yml` (Coolify proměnné týmu měnit nejdou), takže o všem rozhoduje jedna proměnná repozitáře. Zapnutí:
 
 1. GitHub › Settings › Secrets and variables › Actions › Variables › **New repository variable**: `PREMIUM_ENABLED` = `true`.
 2. Spustit workflow **Build & Deploy** (Actions › Build & Deploy › Run workflow), nebo počkat na další merge do `main`.
@@ -26,8 +32,11 @@ Backend dostane `PREMIUM_ENABLED`, frontend `VITE_PREMIUM_ENABLED` ze stejné pr
 
 ## Demo
 
-- **Platba je simulovaná, nic se neplatí.** Projde jen testovací karta `4242 4242 4242 4242`, platnost libovolná budoucí (např. `12/34`), CVC libovolné tři číslice. `4000 0000 0000 0002` banka zamítne. Jiné číslo aplikace odmítne, aby do dema nikdo nezadával svou kartu. Čísla jsou z dokumentace Stripe (https://docs.stripe.com/testing).
-- Údaje z karty se nikde neukládají ani nelogují; v databázi je jen platba (částka, typ, stav).
+- **Simulace v aplikaci bez Stripe.** Projde jen testovací karta `4242 4242 4242 4242`, platnost libovolná budoucí (např. `12/34`), CVC libovolné tři číslice. `4000 0000 0000 0002` banka zamítne. Jiné číslo aplikace odmítne, aby do dema nikdo nezadával svou kartu. Čísla jsou z dokumentace Stripe (https://docs.stripe.com/testing).
+- Údaje z karty se nikde neukládají ani nelogují; u platby přes Stripe se v databázi ukládá i identifikátor Checkout Session.
+- **Stripe Checkout v testovacím režimu.** S `STRIPE_SECRET_KEY=sk_test_…` v backendu vede „Pořídit Plus“ i „Koupit 1 …“ rovnou na stránku Stripe, bez dalšího kliknutí. Tam projde karta `4242 4242 4242 4242`, zamítnutá je `4000 0000 0000 0002`. Po zaplacení se člověk vrátí na `/zaplaceno`, kde se server zeptá Stripe a teprve potom připíše; adresa sama nic nepřipisuje. Když Stripe ještě nepotvrdil, stránka čeká a sama se ptá znovu. Po koupi Plus je hlavní tlačítko vždy „Podívat se, co s Plus umíš“ (do dokončení stránky HobbyHub Plus v #791 vede na profil) a pod ním „Vrátit se zpátky“ na stránku, kde nákup začal; když ji neznáme, na Akce. Nákup topování nebo promování přidá kredit. Stránka ověří stav akce. Když ho lze využít, nabídne „Topovat akci“ nebo „Promovat akci“ a „Zpět na akci“. Když už je akce zvýrazněná, nabídne jen návrat k ní. Bez konkrétní akce vede na „Moje akce“. Když se `/zaplaceno` otevře znovu později, stránka se serveru zeptá ještě jednou a ukáže dnešní stav: pokud Plus už neplatí nebo žádné topování či promování nezbývá, řekne jen, že platba proběhla, a nabídne cestu zpátky. „Zpět“ na stránce Stripe vrátí tam, kde nákup začal, s hláškou, že se platba nedokončila. Peníze se nestrhnou nikdy; ostrý klíč (`sk_live_…`) backend nepoužije a zůstane u simulace.
+- **Když Stripe nejede.** Bez klíče, nebo když Stripe při zahájení neodpoví, se tentýž nákup zaplatí simulovanou kartou a skončí stejně na `/zaplaceno`. Jakmile už platba na Stripe běží, simulací ji dokončit nejde.
+- Webhook není. Platba se potvrdí při návratu na `/zaplaceno`. Když plátce zavře okno před návratem, při přihlášení se zkontroluje nejnovější čekající platba a až dvě nejdéle neověřené. Starší platby se tak dostanou na řadu i při pozdější návštěvě. Po potvrzení aplikace zobrazí zprávu. Vypršení relace může potvrdit jen Stripe. E-mail „Platba proběhla“ u platby přes Stripe říká, že šlo o testovací režim.
 - Průchod: Můj profil › Tarif › Zobrazit tarify › Měsíčně / Ročně › Pořídit Plus › zaplatit → v profilu „Plus do …“ a 3 topování. Ročně (990 Kč, návrh pro PO) prodlouží Plus o 12 kalendářních měsíců, měsíčně (99 Kč) o jeden; volba jde přepnout i na stránce platby.
-- Po zaplacení přijde e-mail „Platba proběhla“: co se koupilo, částka a u Plus do kdy platí, s poznámkou, že platba byla simulovaná. Lokálně bez `RESEND_API_KEY` a SMTP ho backend jen vypíše do konzole. Opakované potvrzení stejné platby druhý e-mail nepošle a nepovedené odeslání platbu nezruší (jen varování v logu). Na detailu vlastní akce „Zviditelnit akci“ › záložka „Topovat“ › Potvrdit → akce je v seznamu Akce s lokalitou a na úvodní stránce té lokality první se štítkem „Topováno“. Bez topování dialog nabídne Plus nebo jedno topování; platí se přímo v něm a po zaplacení se pokračuje tamtéž.
+- Po zaplacení přijde e-mail „Platba proběhla“: co se koupilo, částka a u Plus do kdy platí, s informací o simulaci nebo testovacím režimu Stripe. Lokálně bez `RESEND_API_KEY` a SMTP ho backend jen vypíše do konzole. Opakované potvrzení stejné platby druhý e-mail nepošle a nepovedené odeslání platbu nezruší (jen varování v logu). Na detailu vlastní akce „Zviditelnit akci“ › záložka „Topovat“ › Potvrdit → akce je v seznamu Akce s lokalitou a na úvodní stránce té lokality první se štítkem „Topováno“. Bez topování dialog nabídne Plus nebo jedno topování; po testovací platbě se z „Zaplaceno“ vrátíš k akci. Samotný nákup ještě akci nezvýrazní.
 - Promování (#104): na detailu vlastní akce „Zviditelnit akci“ › záložka „Promovat“ (u akce, které chybí lidé, je otevřená jako první) › Promovat. Plus má 1 promování měsíčně, jinak jde jedno koupit za 99 Kč. Lidé, kteří mají aktivitu akce v zájmech a domovskou lokalitu do 25 km, ji 3 dny vidí na úvodní stránce své lokality v „Podle tvých zájmů“ (případně „Kousek od tebe“) se štítkem „Promováno“ a dostanou upozornění „Promovaná akce podle tvých zájmů kousek od tebe: …“ (nejvýš 200 nejbližších). E-mail jen se zapnutým „Promované akce v okolí“ v nastavení e-mailů (výchozí vypnutý) a nejvýš jeden za 7 dní. Upozornění a e-maily posílá plánovač hned po promování a pak každých 15 minut.

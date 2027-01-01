@@ -55,7 +55,7 @@ export const paymentSchema = z.object({
   id: z.string(),
   product: z.enum(PRODUCTS),
   amount: z.number(),
-  status: z.enum(["pending", "confirmed"]),
+  status: z.enum(["pending", "confirmed", "rejected"]),
   eventId: z.string().nullable(),
   createdAt: z.coerce.date(),
   confirmedAt: z.coerce.date().nullable(),

@@ -1,13 +1,17 @@
-import { useRef, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useQueryClient } from "@tanstack/react-query"
 
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog"
 
+import { premiumKeys } from "@/features/premium/api/premiumQueryOptions"
 import {
   PurchaseSteps,
   type PurchaseStep,
 } from "@/features/premium/components/payment/PurchaseSteps"
+import { pendingPaymentsQueryOptions } from "@/features/premium/hooks/useCheckout"
 import type { PlusDialogContext } from "@/features/premium/lib/premiumCopy"
 
+const RETURN_WINDOW_MS = 30 * 60 * 1000
 const FIRST_STEP: PurchaseStep = { kind: "offer", product: "plus" }
 
 type PlusDialogProps = {
@@ -47,16 +51,38 @@ export function PlusDialog({
   isTriggerHidden = false,
   onPaid,
   continueLabel,
-  isOverForm = false,
+  isOverForm = context === "membersOnly",
 }: PlusDialogProps) {
   const [isOpen, setIsOpen] = useState(false)
+  const queryClient = useQueryClient()
+  // The group form stays mounted even if its offer closes before the payment tab does.
+  const pendingTab = useRef<{ viewerId: string; until: number } | null>(null)
+  useEffect(() => {
+    if (isTriggerHidden || pendingTab.current?.viewerId !== viewerId) pendingTab.current = null
+    if (!isOverForm || isTriggerHidden) return
+    const refresh = () => void queryClient.invalidateQueries({ queryKey: premiumKeys.all() })
+    const onFocus = () => {
+      if (!pendingTab.current || Date.now() >= pendingTab.current.until) {
+        if (isOpen) refresh()
+        return
+      }
+      // The other tab may have closed before „Zaplaceno“ or already confirmed the payment.
+      // An early visit to this tab must not prevent a later return from unlocking the form.
+      void queryClient
+        .fetchQuery({ ...pendingPaymentsQueryOptions(viewerId), staleTime: 0 })
+        .then(refresh, refresh)
+    }
+    window.addEventListener("focus", onFocus)
+    return () => window.removeEventListener("focus", onFocus)
+  }, [isOverForm, isOpen, isTriggerHidden, queryClient, viewerId])
   const [step, setStep] = useState<PurchaseStep>(FIRST_STEP)
   // read by a payment finishing later, whose callback holds the render it started in
   const isOpenNow = useRef(false)
-  const [hasPaid, setHasPaid] = useState(false)
+  const [hasOpened, setHasOpened] = useState(false)
   const paidNote = useRef<HTMLSpanElement>(null)
   const open = () => {
     isOpenNow.current = true
+    setHasOpened(true)
     setIsOpen(true)
   }
   const close = () => {
@@ -70,7 +96,6 @@ export function PlusDialog({
     if (!next) return close()
     // paid after the dialog was closed: the page refreshes now, the next opening is the offer
     if (next.kind === "paid" && !isOpenNow.current) return onPaid?.()
-    if (next.kind === "paid") setHasPaid(true)
     setStep(next)
   }
   return (
@@ -79,13 +104,13 @@ export function PlusDialog({
       onOpenChange={(isNowOpen) => (isNowOpen ? open() : close())}
     >
       {isTriggerHidden ? null : <DialogTrigger asChild>{trigger}</DialogTrigger>}
-      {isTriggerHidden && hasPaid ? (
+      {isTriggerHidden && hasOpened ? (
         <span
           ref={paidNote}
           tabIndex={-1}
           className="sr-only"
         >
-          Máš Plus
+          {isOverForm ? "Zpět k akci" : "Máš Plus"}
         </span>
       ) : null}
       <DialogContent
@@ -102,6 +127,9 @@ export function PlusDialog({
           step={step}
           onStepChange={changeStep}
           context={context}
+          onBuyInNewTab={() => {
+            pendingTab.current = { viewerId, until: Date.now() + RETURN_WINDOW_MS }
+          }}
           continueLabel={continueLabel}
           onContinue={close}
           isPlansInNewTab={isOverForm}

@@ -8,6 +8,8 @@ import { z } from "zod"
  */
 export const paymentSearchSchema = z.object({
   produkt: z.enum(["plus", "plus-rocne", "topovani", "propagace"]).optional().catch(undefined),
+  /** From the profile: a payment cancelled at Stripe returns there, not to /tarify. */
+  odkud: z.literal("profile").optional().catch(undefined),
 })
 export type PaymentSearch = z.infer<typeof paymentSearchSchema>
 

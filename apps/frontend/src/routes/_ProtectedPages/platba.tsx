@@ -41,6 +41,7 @@ function PaymentRoute() {
       key={`${user.id}:${isPlusProduct(product) ? "plus" : product}`}
       viewerId={user.id}
       product={product}
+      origin={search.odkud ?? "plans"}
       // Plus raises the daily limit of Najdi parťáka (#473)
       onPaid={() => void queryClient.invalidateQueries({ queryKey: partnersKeys.all() })}
       // „Měsíčně / Ročně“: the other Plus goes in the address, a reload keeps it

@@ -16,6 +16,9 @@ import { AgeConfirmationDialog } from "@/features/auth/components/account/AgeCon
 import { EmailVerifiedDialog } from "@/features/auth/components/sign-in/EmailVerifiedDialog"
 import { useAuthLinkFrom } from "@/features/auth/hooks/useAuthLinkFrom"
 import { useSession } from "@/features/auth/hooks/useSession"
+import { useCancelledPaymentNotice } from "@/features/premium/hooks/useCancelledPaymentNotice"
+
+import { usePendingPayments } from "./-platby/usePendingPayments"
 
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient
@@ -26,7 +29,11 @@ export const Route = createRootRouteWithContext<{
 function RootComponent() {
   // a phone's toasts stay above the page's own bottom action, measured (review #443)
   useToastClearance()
+  // back from Stripe without paying, on whichever page the payment was started
+  useCancelledPaymentNotice()
   const { user, isPending } = useSession()
+  // a payment made at Stripe whose return was never seen is confirmed once signed in
+  usePendingPayments(user)
   const signInFrom = useAuthLinkFrom()
   const location = useLocation()
   const pathname = location.pathname.replace(/\/$/, "")

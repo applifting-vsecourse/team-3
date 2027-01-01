@@ -11,7 +11,9 @@ import {
 import { PromotionsController } from './controllers/promotions.controller';
 import { ToppingsController } from './controllers/toppings.controller';
 import { PremiumRepository } from './repositories/premium.repository';
+import { CheckoutService } from './services/checkout.service';
 import { PremiumService } from './services/premium.service';
+import { StripeCheckoutGateway } from './services/stripe-checkout.gateway';
 
 /**
  * Tarify, the simulated payment, topping (#354, #69) and promotion (#104). README.md has the rules.
@@ -27,7 +29,13 @@ import { PremiumService } from './services/premium.service';
     ToppingsController,
     PromotionsController,
   ],
-  providers: [PremiumService, PremiumRepository, PremiumEnabledGuard],
+  providers: [
+    PremiumService,
+    PremiumRepository,
+    PremiumEnabledGuard,
+    CheckoutService,
+    StripeCheckoutGateway,
+  ],
   exports: [PremiumService],
 })
 export class PremiumModule {}

@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { act, useState } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -143,12 +143,14 @@ const renderDialog = (
     initialTab?: "promotion" | "topping"
   } = {},
 ) =>
-  renderWithRouter(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
-      <Harness {...props} />
-    </QueryClientProvider>,
+  act(async () =>
+    renderWithRouter(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <Harness {...props} />
+      </QueryClientProvider>,
+    ),
   )
 
 describe("TopEventDialog (#69, PO 29. 11.)", () => {
@@ -228,27 +230,29 @@ describe("TopEventDialog (#69, PO 29. 11.)", () => {
     expect(within(dialog).getByRole("button", { name: /Koupit 1 topování/ })).toBeInTheDocument()
   })
 
-  it("buys one topping in the dialog, then „Topovat akci“ asks to use it; the page never left", async () => {
+  it("buys one topping with the card: on to „Zaplaceno“ with the payment and the topping tab", async () => {
     let toppings = balance(0)
     toppingAnswer = () => answer(state({ toppings, plan: "free" }))
     api.post.mockImplementation((url: string) => {
       if (url === "payments/p1/confirm") toppings = balance(0, 1)
       return postAnswers("topping", { toppings: balance(0, 1) })(url)
     })
-    await renderDialog({ isInitiallyOpen: true })
+    const { router } = await renderDialog({ isInitiallyOpen: true })
 
     await userEvent.click(await screen.findByRole("button", { name: "Koupit 1 topování · 49 Kč" }))
     expect(await screen.findByRole("heading", { name: "Koupit topování" })).toHaveFocus()
     await fillCard()
     await userEvent.click(screen.getByRole("button", { name: "Zaplatit 49 Kč" }))
 
-    expect(await screen.findByRole("heading", { name: "Zaplaceno" })).toHaveFocus()
+    // „Zaplaceno“ then leads back here to confirm („Topovat akci“, PaidPage's own test)
+    await waitFor(() => expect(router.state.location.pathname).toBe("/zaplaceno"))
+    expect(router.state.location.search).toEqual({ platba: "p1", odkud: "topping" })
     expect(api.post).toHaveBeenCalledWith("payments", {
       json: { product: "topping", eventId: "e1" },
     })
-    expect(screen.getByText("Zbývá 1 topování.")).toBeVisible()
-    await userEvent.click(screen.getByRole("button", { name: "Topovat akci" }))
-    expect(await screen.findByRole("button", { name: "Potvrdit" })).toBeInTheDocument()
+    expect(api.post).toHaveBeenCalledWith("payments/p1/confirm", expect.anything())
+    // paying tops nothing by itself
+    expect(api.post).not.toHaveBeenCalledWith("events/e1/topping")
   })
 
   it("„Co obsahuje Plus“ opens HobbyHub Plus in the dialog; ← from the payment goes back to it", async () => {
@@ -314,17 +318,19 @@ describe("TopEventDialog (#69, PO 29. 11.)", () => {
   })
 
   it("loading, then an error with a way to try again", async () => {
-    let isFailing = true
-    toppingAnswer = () =>
-      isFailing
-        ? { json: () => Promise.reject(new Error("Nepodařilo se spojit se serverem.")) }
-        : answer(state())
+    // Keep the first request pending until the loading state has been observed.
+    let rejectLoad: (error: Error) => void = vi.fn()
+    const loading = new Promise<never>((_, reject) => {
+      rejectLoad = reject
+    })
+    toppingAnswer = () => ({ json: () => loading })
     await renderDialog({ isInitiallyOpen: true })
 
     expect(screen.getByLabelText("Načítám topování")).toHaveAttribute("aria-busy", "true")
+    rejectLoad(new Error("Nepodařilo se spojit se serverem."))
     expect(await screen.findByText("Topování se nepodařilo načíst")).toBeInTheDocument()
 
-    isFailing = false
+    toppingAnswer = () => answer(state())
     await userEvent.click(screen.getByRole("button", { name: "Zkusit znovu" }))
     expect(await screen.findByRole("dialog", { name: "Použít 1 ze 3 topování?" })).toBeVisible()
   })
@@ -402,7 +408,7 @@ describe("TopEventDialog: promování (#104, US-15)", () => {
     expect(onChange).toHaveBeenLastCalledWith(false)
   })
 
-  it("none left on Free: Plus or one promotion, paid for in the dialog, then „Promovat akci“", async () => {
+  it("none left on Free: Plus bought on the promotion tab goes on to „Zaplaceno“ knowing that tab", async () => {
     let promotions = balance(0)
     promotionAnswer = () => answer(promotionState({ promotions, plan: "free" }))
     api.post.mockImplementation((url: string) => {
@@ -414,7 +420,7 @@ describe("TopEventDialog: promování (#104, US-15)", () => {
         promotions: balance(1),
       })(url)
     })
-    await renderDialog({ isInitiallyOpen: true, missingToMin: 3 })
+    const { router } = await renderDialog({ isInitiallyOpen: true, missingToMin: 3 })
 
     expect(
       await screen.findByRole("button", { name: /Koupit 1 promování · 99\sKč/ }),
@@ -429,30 +435,30 @@ describe("TopEventDialog: promování (#104, US-15)", () => {
     await fillCard()
     await userEvent.click(screen.getByRole("button", { name: "Zaplatit 99 Kč" }))
 
-    expect(
-      await screen.findByText("Plus máš do 7. 1. 2027. Zbývají 3 topování. Zbývá 1 promování."),
-    ).toBeVisible()
-    await userEvent.click(screen.getByRole("button", { name: "Promovat akci" }))
-    expect(await screen.findByRole("button", { name: "Promovat" })).toBeInTheDocument()
-    expect(screen.getByRole("tab", { name: "Promovat", selected: true })).toBeInTheDocument()
+    // Plus from the promotion tab: „Zaplaceno“ knows which tab to lead back to
+    await waitFor(() => expect(router.state.location.pathname).toBe("/zaplaceno"))
+    expect(router.state.location.search).toEqual({ platba: "p1", odkud: "promotion" })
+    expect(api.post).toHaveBeenCalledWith("payments", {
+      json: { product: "plus", eventId: "e1" },
+    })
   })
 
-  it("a purchase started on the tab picked by hand comes back to that tab (review #727)", async () => {
+  it("a purchase started on the tab picked by hand carries that tab on (review #727)", async () => {
     let promotions = balance(0)
     promotionAnswer = () => answer(promotionState({ promotions, plan: "free" }))
     api.post.mockImplementation((url: string) => {
       if (url === "payments/p1/confirm") promotions = balance(1)
       return postAnswers("promotion", { ...freeStatus, promotions: balance(1) })(url)
     })
-    await renderDialog({ isInitiallyOpen: true })
+    const { router } = await renderDialog({ isInitiallyOpen: true })
 
     await userEvent.click(await screen.findByRole("tab", { name: "Promovat" }))
     await userEvent.click(await screen.findByRole("button", { name: /Koupit 1 promování/ }))
     await fillCard()
     await userEvent.click(screen.getByRole("button", { name: /^Zaplatit 99/ }))
-    await userEvent.click(await screen.findByRole("button", { name: "Promovat akci" }))
 
-    expect(await screen.findByRole("tab", { name: "Promovat", selected: true })).toBeInTheDocument()
+    await waitFor(() => expect(router.state.location.pathname).toBe("/zaplaceno"))
+    expect(router.state.location.search).toEqual({ platba: "p1", odkud: "promotion" })
   })
 
   it("already promoted: until when, nothing to spend", async () => {

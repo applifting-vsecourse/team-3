@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router"
 import { CirclePlus, Lock, Send, TrendingUp, UserPlus, type LucideIcon } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
-import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 
 import type { Plans } from "@/features/premium/api/premiumSchemas"
@@ -16,6 +15,7 @@ import {
   type PlusProduct,
 } from "@/features/premium/lib/premiumCopy"
 
+import { PlusBuyButton } from "./PlusBuyButton"
 import { PlusPeriodToggle } from "./PlusPeriodToggle"
 
 // each line's icon by what it is about (Figma T-04)
@@ -38,6 +38,11 @@ type PlusOfferStepProps = {
   onBuy: () => void
   /** „Všechny tarify“ in a new tab, so a form under the dialog keeps what is typed (review #727). */
   isPlansInNewTab?: boolean
+  /**
+   * An unsaved form lies under the dialog: paying leaves the page (Stripe, then „Zaplaceno“),
+   * so it happens in a new tab and what is typed stays. Only there; elsewhere no new windows.
+   */
+  isPayInNewTab?: boolean
 }
 
 /**
@@ -54,7 +59,9 @@ export function PlusOfferStep({
   plusValidUntil,
   onBuy,
   isPlansInNewTab = false,
+  isPayInNewTab = false,
 }: PlusOfferStepProps) {
+  const buyLabel = plusValidUntil ? "Prodloužit Plus" : "Pořídit Plus"
   return (
     <>
       <DialogHeader>
@@ -102,15 +109,17 @@ export function PlusOfferStep({
             )
           })}
         </ul>
-        <Button
-          size="lg"
-          className="h-11"
-          onClick={onBuy}
-        >
-          {plusValidUntil ? "Prodloužit Plus" : "Pořídit Plus"}
-        </Button>
+        <PlusBuyButton
+          product={product}
+          isPayInNewTab={isPayInNewTab}
+          buyLabel={buyLabel}
+          onBuy={onBuy}
+        />
         <p className="text-sm text-on-hero-muted">
-          {plusMonthSentence(plusValidUntil, product)}. {TEST_PAYMENT}
+          {plusMonthSentence(plusValidUntil, product)}.{" "}
+          {isPayInNewTab
+            ? "Platba se otevře v novém panelu, rozepsaná akce tady zůstane."
+            : TEST_PAYMENT}
         </p>
       </section>
       <Link

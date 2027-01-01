@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { renderWithRouter } from "@/test/renderWithRouter"
 
 import { premiumStatusQueryOptions } from "@/features/premium/api/premiumQueryOptions"
+import { pendingPaymentsQueryOptions } from "@/features/premium/hooks/useCheckout"
 
 import { PlusDialog } from "./PlusDialog"
 
@@ -57,6 +58,20 @@ beforeEach(() => {
         : answer({ payment: payment("confirmed"), premium: status("plus") }),
     )
 })
+
+// as the group's event form: the trigger is hidden once the plan is Plus (review #727)
+function Unlockable() {
+  const plan = useQuery(premiumStatusQueryOptions("u1")).data?.plan
+  return (
+    <PlusDialog
+      viewerId="u1"
+      context="membersOnly"
+      isOverForm
+      isTriggerHidden={plan === "plus"}
+      trigger={<Button type="button">Co obsahuje Plus</Button>}
+    />
+  )
+}
 
 const renderDialog = ({
   onPaid = vi.fn(),
@@ -128,9 +143,9 @@ describe("PlusDialog: HobbyHub Plus where a paid feature is reached (Figma T-04,
     )
   })
 
-  it("pays inside the dialog, tells the page, and „Hledat dál“ closes it", async () => {
+  it("pays with the card in the dialog and goes on to „Zaplaceno“ with that payment and where it started", async () => {
     const onPaid = vi.fn()
-    await renderDialog({ onPaid })
+    const { router } = await renderDialog({ onPaid })
     await userEvent.click(screen.getByRole("button", { name: "Zobrazit tarify" }))
     expect(await screen.findByText(/Testovací platba, peníze se nestrhnou\./)).toBeInTheDocument()
     await userEvent.click(await screen.findByRole("button", { name: "Pořídit Plus" }))
@@ -138,20 +153,14 @@ describe("PlusDialog: HobbyHub Plus where a paid feature is reached (Figma T-04,
     expect(await screen.findByRole("heading", { name: "Pořídit Plus" })).toHaveFocus()
     await payWithTestCard()
 
-    expect(await screen.findByRole("heading", { name: "Zaplaceno" })).toHaveFocus()
-    expect(screen.getByText(/Testovací platba, peníze se nestrhly\./)).toBeInTheDocument()
-    // the dialog keeps its title, „Zaplaceno“ is under it (Figma T-04zd, review #727)
-    expect(screen.getByRole("dialog", { name: "HobbyHub Plus" })).toBeInTheDocument()
+    // the result is shown where Stripe's is: the whole page, asked from the server
+    await waitFor(() => expect(router.state.location.pathname).toBe("/zaplaceno"))
+    expect(router.state.location.search).toEqual({ platba: "p1", odkud: "partners" })
     expect(api.post).toHaveBeenCalledWith("payments", { json: { product: "plus" } })
-    // the page refreshes only once the dialog closes: its refresh would remove „Zaplaceno“
+    expect(api.post).toHaveBeenCalledWith("payments/p1/confirm", expect.anything())
+    // the old step inside the dialog is gone; the page behind isn't refreshed under it
+    expect(screen.queryByRole("heading", { name: "Zaplaceno" })).not.toBeInTheDocument()
     expect(onPaid).not.toHaveBeenCalled()
-    expect(
-      screen.getByText("Plus máš do 7. 1. 2027. Zbývají 3 topování. Zbývá 1 promování."),
-    ).toBeVisible()
-
-    await userEvent.click(screen.getByRole("button", { name: "Hledat dál" }))
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
-    expect(onPaid).toHaveBeenCalledTimes(1)
   })
 
   it("closed without paying, the page has nothing to refresh", async () => {
@@ -181,35 +190,21 @@ describe("PlusDialog: HobbyHub Plus where a paid feature is reached (Figma T-04,
 
   it("inside another form, paying never submits that form", async () => {
     const onParentSubmit = vi.fn()
-    await renderDialog({ onParentSubmit })
+    const { router } = await renderDialog({ onParentSubmit })
     await userEvent.click(screen.getByRole("button", { name: "Zobrazit tarify" }))
     await userEvent.click(await screen.findByRole("button", { name: "Pořídit Plus" }))
     await payWithTestCard()
 
-    expect(await screen.findByRole("heading", { name: "Zaplaceno" })).toBeInTheDocument()
+    await waitFor(() => expect(router.state.location.pathname).toBe("/zaplaceno"))
     expect(onParentSubmit).not.toHaveBeenCalled()
   })
 
-  it("paying unlocks the feature under the dialog: „Zaplaceno“ stays, the trigger goes on closing", async () => {
-    // as the group's event form: the trigger is hidden once the plan is Plus (review #727)
-    function Unlockable() {
-      const plan = useQuery(premiumStatusQueryOptions("u1")).data?.plan
-      return (
-        <PlusDialog
-          viewerId="u1"
-          context="membersOnly"
-          isOverForm
-          isTriggerHidden={plan === "plus"}
-          trigger={<Button type="button">Co obsahuje Plus</Button>}
-          continueLabel="Zpět k akci"
-        />
-      )
-    }
+  it("over an unsaved form paying opens beside it; back in this tab the feature is unlocked", async () => {
     let plan: "free" | "plus" = "free"
     api.get.mockImplementation((url: string) =>
       url === "plans" ? answer(plans) : answer(status(plan)),
     )
-    await renderWithRouter(
+    const { router } = await renderWithRouter(
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
@@ -221,25 +216,99 @@ describe("PlusDialog: HobbyHub Plus where a paid feature is reached (Figma T-04,
     const plansLink = await screen.findByRole("link", { name: /^Všechny tarify/ })
     expect(plansLink).toHaveAttribute("target", "_blank")
     expect(plansLink).toHaveTextContent("(otevře se v novém panelu)")
-    await userEvent.click(await screen.findByRole("button", { name: "Pořídit Plus" }))
+    // paying leaves the page, so it opens beside the form too, with the product only
+    const buy = await screen.findByRole("link", { name: /^Pořídit Plus/ })
+    expect(buy).toHaveAttribute("target", "_blank")
+    expect(buy).toHaveAttribute("rel", "noopener")
+    expect(buy).toHaveAttribute("href", "/platba?produkt=plus")
+    expect(api.post).not.toHaveBeenCalled()
+    expect(router.state.location.pathname).toBe("/")
+
+    // paid in the other tab; coming back here reads the plan again
     plan = "plus"
-    await payWithTestCard()
-
-    expect(await screen.findByRole("heading", { name: "Zaplaceno" })).toBeVisible()
-    // the paid status has come back and hidden the trigger, the dialog is still there
+    const asked = api.get.mock.calls.filter(([url]) => url !== "plans").length
+    window.dispatchEvent(new Event("focus"))
     await waitFor(() =>
-      expect(api.get.mock.calls.filter(([url]) => url !== "plans").length).toBeGreaterThan(1),
+      expect(api.get.mock.calls.filter(([url]) => url !== "plans").length).toBeGreaterThan(asked),
     )
-    expect(screen.getByRole("heading", { name: "Zaplaceno" })).toBeVisible()
-
-    await userEvent.click(screen.getByRole("button", { name: "Zpět k akci" }))
+    await userEvent.keyboard("{Escape}")
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
     expect(screen.queryByRole("button", { name: "Co obsahuje Plus" })).not.toBeInTheDocument()
-    // the trigger is gone: the focus stays where it was, not at the top of the page
-    expect(screen.getByText("Máš Plus")).toHaveFocus()
+    await waitFor(() => expect(screen.getByText("Zpět k akci")).toHaveFocus())
+    expect(api.post).not.toHaveBeenCalled()
   })
 
-  it("closed while the payment runs: the page refreshes once it is paid, the next opening is the offer", async () => {
+  it("returning before payment does not lose the next chance to unlock the form", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    let plan: "free" | "plus" = "free"
+    api.get.mockImplementation((url: string) =>
+      url === "plans" ? answer(plans) : answer(status(plan)),
+    )
+    api.post.mockImplementation(() => {
+      if (api.post.mock.calls.length === 2) plan = "plus"
+      return answer({ paid: plan === "plus" ? 1 : 0 })
+    })
+    await renderWithRouter(
+      <QueryClientProvider client={client}>
+        <Unlockable />
+      </QueryClientProvider>,
+    )
+    const trigger = { name: "Co obsahuje Plus" }
+    await userEvent.click(await screen.findByRole("button", trigger))
+    await userEvent.click(await screen.findByRole("link", { name: /^Pořídit Plus/ }))
+    await userEvent.keyboard("{Escape}")
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    const reads = () => api.get.mock.calls.filter(([url]) => url === "premium/me").length
+    const before = reads()
+    window.dispatchEvent(new Event("focus"))
+    await waitFor(() => expect(reads()).toBeGreaterThan(before))
+    expect(screen.getByRole("button", trigger)).toBeVisible()
+    window.dispatchEvent(new Event("focus"))
+    await waitFor(() => expect(screen.queryByRole("button", trigger)).not.toBeInTheDocument())
+    window.dispatchEvent(new Event("focus"))
+    expect(api.post).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(["recovered", "already paid", "unavailable"])(
+    "after a purchase click, one fresh check on return and a plan refresh even if %s",
+    async (result) => {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      client.setQueryData(pendingPaymentsQueryOptions("u1").queryKey, { paid: 0 })
+      let plan: "free" | "plus" = "free"
+      api.get.mockImplementation((url: string) =>
+        url === "plans" ? answer(plans) : answer(status(plan)),
+      )
+      api.post.mockReturnValue({
+        json: () => {
+          // The receipt may already have confirmed the payment in the other tab.
+          plan = "plus"
+          if (result === "unavailable") return Promise.reject(new Error("offline"))
+          return Promise.resolve({ paid: result === "recovered" ? 1 : 0 })
+        },
+      })
+      const { router } = await renderWithRouter(
+        <QueryClientProvider client={client}>
+          <Unlockable />
+        </QueryClientProvider>,
+      )
+      await userEvent.click(await screen.findByRole("button", { name: "Co obsahuje Plus" }))
+      await userEvent.click(await screen.findByRole("link", { name: /^Pořídit Plus/ }))
+      expect(api.post).not.toHaveBeenCalled()
+      await userEvent.keyboard("{Escape}")
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+
+      window.dispatchEvent(new Event("focus"))
+      await waitFor(() =>
+        expect(screen.queryByRole("button", { name: "Co obsahuje Plus" })).not.toBeInTheDocument(),
+      )
+      window.dispatchEvent(new Event("focus"))
+      expect(api.post).toHaveBeenCalledTimes(1)
+      expect(api.post.mock.calls[0]?.[0]).toBe("payments/settle-pending")
+      expect(router.state.location.pathname).toBe("/")
+    },
+  )
+
+  it("closed while the payment runs: the page refreshes once it is paid, nobody is taken to „Zaplaceno“", async () => {
     let confirmPayment: () => void = () => undefined
     api.post.mockImplementation((url: string) =>
       url === "payments"
@@ -253,7 +322,7 @@ describe("PlusDialog: HobbyHub Plus where a paid feature is reached (Figma T-04,
           },
     )
     const onPaid = vi.fn()
-    await renderDialog({ onPaid })
+    const { router } = await renderDialog({ onPaid })
     await userEvent.click(screen.getByRole("button", { name: "Zobrazit tarify" }))
     await userEvent.click(await screen.findByRole("button", { name: "Pořídit Plus" }))
     await payWithTestCard()
@@ -265,6 +334,7 @@ describe("PlusDialog: HobbyHub Plus where a paid feature is reached (Figma T-04,
     confirmPayment()
 
     await waitFor(() => expect(onPaid).toHaveBeenCalledTimes(1))
+    expect(router.state.location.pathname).toBe("/")
     await userEvent.click(screen.getByRole("button", { name: "Zobrazit tarify" }))
     expect(await screen.findByRole("dialog", { name: "HobbyHub Plus" })).toBeInTheDocument()
     expect(screen.queryByRole("heading", { name: "Zaplaceno" })).not.toBeInTheDocument()

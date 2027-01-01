@@ -1,4 +1,5 @@
 import { PRICES } from '@/modules/premium/domain/plan';
+import { CheckoutService } from '@/modules/premium/services/checkout.service';
 import { PremiumService } from '@/modules/premium/services/premium.service';
 import { User } from '@/shared/auth/decorators/user.decorator';
 import { Identity } from '@/shared/auth/domain/identity';
@@ -26,7 +27,12 @@ import {
   ConfirmedPaymentResponseDto,
   ConfirmPaymentDto,
   CreatePaymentDto,
+  PaymentGatewayResponseDto,
   PaymentResponseDto,
+  SettledPaymentResponseDto,
+  SettledPendingResponseDto,
+  StartCheckoutDto,
+  StartedCheckoutResponseDto,
 } from './dto/premium.dto';
 import { PremiumEnabledGuard } from './premium-enabled.guard';
 
@@ -47,7 +53,73 @@ import { PremiumEnabledGuard } from './premium-enabled.guard';
   }),
 )
 export class PaymentsController {
-  constructor(private readonly premium: PremiumService) {}
+  constructor(
+    private readonly premium: PremiumService,
+    private readonly checkout: CheckoutService,
+  ) {}
+
+  @Get('gateway')
+  @UseGuards(AuthenticatedUserGuard)
+  @ApiOperation({
+    summary:
+      'How a payment is paid right now: `stripe` (Stripe Checkout in test mode) or `simulated` (the card form in the app)',
+  })
+  @ApiResponse({ status: 200, type: PaymentGatewayResponseDto })
+  @ApiResponse({ status: 401, description: 'Not signed in' })
+  gateway(): PaymentGatewayResponseDto {
+    return { gateway: this.checkout.gateway };
+  }
+
+  @Post('checkout')
+  @UseGuards(VerifiedUserGuard, WriteThrottlerGuard)
+  @ApiOperation({
+    summary:
+      'Starts a test payment at Stripe Checkout: a pending payment with the server’s price and the address of Stripe’s page. Without a test key, or when Stripe doesn’t answer, `checkoutUrl` is null and the payment is paid with the simulated card. No money is taken',
+  })
+  @ApiResponse({ status: 201, type: StartedCheckoutResponseDto })
+  @ApiResponse({ status: 400, description: 'Validation' })
+  @ApiResponse({ status: 401, description: 'Not signed in' })
+  @ApiResponse({
+    status: 404,
+    description:
+      'EVENT_NOT_FOUND: no such event of mine; or PREMIUM_ENABLED is off',
+  })
+  startCheckout(
+    @Body() body: StartCheckoutDto,
+    @User() user: Identity,
+  ): Promise<StartedCheckoutResponseDto> {
+    return this.checkout.start(user.id, body);
+  }
+
+  @Post('settle-pending')
+  @HttpCode(200)
+  @UseGuards(VerifiedUserGuard, WriteThrottlerGuard)
+  @ApiOperation({
+    summary:
+      'Settles up to three of my pending Stripe payments, newest and least recently checked first (the window was closed before coming back), each exactly as :id/settle does. Says how many turned out paid. Without Stripe it asks nothing',
+  })
+  @ApiResponse({ status: 200, type: SettledPendingResponseDto })
+  @ApiResponse({ status: 401, description: 'Not signed in' })
+  settlePending(@User() user: Identity): Promise<SettledPendingResponseDto> {
+    return this.checkout.settlePending(user);
+  }
+
+  @Post(':id/settle')
+  @HttpCode(200)
+  @UseGuards(VerifiedUserGuard, WriteThrottlerGuard)
+  @ApiOperation({
+    summary:
+      'Where my payment stands, for „Zaplaceno“: asks Stripe about the session opened for it and confirms the payment once it is paid there. Idempotent: asking again gives nothing more. The address the browser came back on decides nothing',
+  })
+  @ApiResponse({ status: 200, type: SettledPaymentResponseDto })
+  @ApiResponse({ status: 401, description: 'Not signed in' })
+  @ApiResponse({ status: 404, description: 'PAYMENT_NOT_FOUND' })
+  settle(
+    @Param('id') id: string,
+    @User() user: Identity,
+  ): Promise<SettledPaymentResponseDto> {
+    return this.checkout.settle(user, id);
+  }
 
   @Post()
   @UseGuards(VerifiedUserGuard, WriteThrottlerGuard)
@@ -100,6 +172,11 @@ export class PaymentsController {
   @ApiResponse({ status: 401, description: 'Not signed in' })
   @ApiResponse({ status: 402, description: 'CARD_DECLINED' })
   @ApiResponse({ status: 404, description: 'PAYMENT_NOT_FOUND' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'PAYMENT_AT_STRIPE: the payment was sent to Stripe, the simulated card can’t pay it',
+  })
   confirm(
     @Param('id') id: string,
     @Body() card: ConfirmPaymentDto,

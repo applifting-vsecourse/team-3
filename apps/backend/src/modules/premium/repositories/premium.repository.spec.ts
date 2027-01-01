@@ -202,7 +202,12 @@ describe('PremiumRepository.confirmPayment (#354)', () => {
       'confirmed',
     );
     expect(prisma.payment.updateMany).toHaveBeenCalledWith({
-      where: { id: 'p1', userId: 'u1', status: 'pending' },
+      where: {
+        id: 'p1',
+        userId: 'u1',
+        status: 'pending',
+        stripeSessionId: null,
+      },
       data: { status: 'confirmed', confirmedAt: now },
     });
     const validUntil = new Date('2026-12-29T10:00:00.000Z');
@@ -263,6 +268,45 @@ describe('PremiumRepository.confirmPayment (#354)', () => {
     expect(prisma.subscription.upsert).not.toHaveBeenCalled();
   });
 
+  it('paid at Stripe: only the row bound to that session is confirmed', async () => {
+    const { prisma, repository } = setup();
+    withEvent(prisma, undefined);
+    prisma.payment.updateMany.mockResolvedValue({ count: 1 });
+    prisma.payment.findFirst.mockResolvedValue({
+      type: 'promotion',
+      status: 'confirmed',
+    } as never);
+
+    await expect(
+      repository.confirmPayment('p1', 'u1', now, 'cs_test_1'),
+    ).resolves.toBe('confirmed');
+    expect(prisma.payment.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'p1',
+        userId: 'u1',
+        status: 'pending',
+        stripeSessionId: 'cs_test_1',
+      },
+      data: { status: 'confirmed', confirmedAt: now },
+    });
+  });
+
+  it('a pending payment paid another way than it was started: not found, nothing given', async () => {
+    const { prisma, repository } = setup();
+    withEvent(prisma, undefined);
+    // the simulated card on a payment bound to a session, or a session on a simulated one
+    prisma.payment.updateMany.mockResolvedValue({ count: 0 });
+    prisma.payment.findFirst.mockResolvedValue({
+      type: 'subscription',
+      status: 'pending',
+    } as never);
+
+    await expect(repository.confirmPayment('p1', 'u1', now)).resolves.toBe(
+      'not-found',
+    );
+    expect(prisma.subscription.upsert).not.toHaveBeenCalled();
+  });
+
   it('someone else’s or no payment: not found', async () => {
     const { prisma, repository } = setup();
     withEvent(prisma, undefined);
@@ -272,6 +316,86 @@ describe('PremiumRepository.confirmPayment (#354)', () => {
     await expect(repository.confirmPayment('p1', 'u1', now)).resolves.toBe(
       'not-found',
     );
+  });
+});
+
+describe('PremiumRepository.findPaymentsAtStripe', () => {
+  it('checks the newest and keeps room for older payments even after a day', async () => {
+    const { prisma, repository } = setup();
+    prisma.payment.findFirst.mockResolvedValue({ id: 'new' } as never);
+    prisma.payment.findMany.mockResolvedValue([{ id: 'lost' }] as never);
+    await expect(repository.findPaymentsAtStripe('u1', 3)).resolves.toEqual([
+      { id: 'new' },
+      { id: 'lost' },
+    ]);
+    const owned = {
+      userId: 'u1',
+      status: 'pending',
+      stripeSessionId: { not: null },
+    };
+    expect(prisma.payment.findFirst).toHaveBeenCalledWith({
+      where: owned,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { id: true },
+    });
+    expect(prisma.payment.findMany).toHaveBeenCalledWith({
+      where: { ...owned, id: { not: 'new' } },
+      orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
+      take: 2,
+      select: { id: true },
+    });
+  });
+  it('advances only my still pending checks and closes only a matching expired session', async () => {
+    const { prisma, repository } = setup();
+    await repository.noteStripeChecks('u1', ['p1'], now);
+    expect(prisma.payment.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: { in: ['p1'] },
+        userId: 'u1',
+        status: 'pending',
+        stripeSessionId: { not: null },
+      },
+      data: { updatedAt: now },
+    });
+    await repository.expireStripePayment('u1', 'p1', 'cs_test_1');
+    expect(prisma.payment.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'p1',
+        userId: 'u1',
+        status: 'pending',
+        stripeSessionId: 'cs_test_1',
+      },
+      data: { status: 'rejected' },
+    });
+  });
+});
+
+describe('PremiumRepository.attachStripeSession (#815)', () => {
+  it('binds my pending payment that has no session yet', async () => {
+    const { prisma, repository } = setup();
+    prisma.payment.updateMany.mockResolvedValue({ count: 1 });
+
+    await expect(
+      repository.attachStripeSession('p1', 'u1', 'cs_test_1'),
+    ).resolves.toBe(true);
+    expect(prisma.payment.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'p1',
+        userId: 'u1',
+        status: 'pending',
+        stripeSessionId: null,
+      },
+      data: { stripeSessionId: 'cs_test_1' },
+    });
+  });
+
+  it('not a confirmed one, someone else’s, or one already bound', async () => {
+    const { prisma, repository } = setup();
+    prisma.payment.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(
+      repository.attachStripeSession('p1', 'u1', 'cs_test_2'),
+    ).resolves.toBe(false);
   });
 });
 

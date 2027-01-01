@@ -30,6 +30,8 @@ export type PaymentEmailInput = {
   plusValidUntil: Date | null;
   /** Můj profil, where the plan and the balance are. */
   profileUrl: string;
+  /** Paid on Stripe's test page, not with the simulated card. */
+  isAtStripe?: boolean;
 };
 
 const nextStepOf = (product: Product): string =>
@@ -41,8 +43,9 @@ const nextStepOf = (product: Product): string =>
 
 /**
  * „Platba proběhla“ (#354): what was bought, for how much and, for Plus, until when it lasts.
- * The payment is only simulated, so the e-mail says so. Nothing from the card is ever in it: the
- * card is never stored, and this gets only the payment's product, amount and time.
+ * No money moves either way, so the e-mail says so: a simulated card, or Stripe's test mode,
+ * where the app never sees the card at all. Nothing from the card is ever in it: this gets
+ * only the payment's product, amount and time.
  */
 export function composePaymentEmail(input: PaymentEmailInput): {
   subject: string;
@@ -60,7 +63,9 @@ export function composePaymentEmail(input: PaymentEmailInput): {
       paragraphs: [
         `Díky, máme zaplaceno: ${name} za ${price}.${plusUntil ? ` Plus máš do ${plusUntil}.` : ''}`,
         nextStepOf(input.product),
-        'Testovací platba, peníze se nestrhly. Údaje z karty neukládáme.',
+        input.isAtStripe
+          ? 'Platba proběhla přes Stripe v testovacím režimu, žádné peníze se nestrhly. Údaje z karty jsme vůbec neviděli.'
+          : 'Testovací platba, peníze se nestrhly. Údaje z karty neukládáme.',
       ],
       details: [
         { label: 'Co', value: name },

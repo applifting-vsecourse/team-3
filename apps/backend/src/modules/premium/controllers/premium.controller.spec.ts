@@ -1,3 +1,4 @@
+import type { CheckoutService } from '@/modules/premium/services/checkout.service';
 import { PremiumService } from '@/modules/premium/services/premium.service';
 import type { Config } from '@/shared/config/config.service';
 import { NotFoundException } from '@nestjs/common';
@@ -105,10 +106,21 @@ describe('the premium controllers', () => {
     const premium = mock<PremiumService>();
     const user = { id: 'me' } as never;
 
-    await new PaymentsController(premium).create({ product: 'plus' }, user);
+    const checkout = mock<CheckoutService>();
+    const payments = new PaymentsController(premium, checkout);
+    await payments.create({ product: 'plus' }, user);
     expect(premium.createPayment).toHaveBeenCalledWith('me', {
       product: 'plus',
     });
+
+    await payments.startCheckout({ product: 'plus', origin: 'plans' }, user);
+    expect(checkout.start).toHaveBeenCalledWith('me', {
+      product: 'plus',
+      origin: 'plans',
+    });
+
+    await payments.settle('p1', user);
+    expect(checkout.settle).toHaveBeenCalledWith(user, 'p1');
 
     await new ToppingsController(premium).top('e1', user);
     expect(premium.topEvent).toHaveBeenCalledWith('me', 'e1');

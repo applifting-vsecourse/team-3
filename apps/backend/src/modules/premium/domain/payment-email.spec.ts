@@ -33,6 +33,23 @@ describe('composePaymentEmail (#354)', () => {
     });
   });
 
+  it('paid at Stripe: says the test mode, not the simulation, and still no money', () => {
+    const { email } = composePaymentEmail({
+      product: 'promotion',
+      amount: 99,
+      confirmedAt,
+      plusValidUntil: null,
+      profileUrl,
+      isAtStripe: true,
+    });
+    const text = email.paragraphs.join(' ');
+
+    expect(text).toContain('přes Stripe v testovacím režimu');
+    expect(text).toContain('žádné peníze se nestrhly');
+    expect(text).not.toContain('simulovaná');
+    expect(text).not.toMatch(/cs_test|sk_|session/i);
+  });
+
   it('a topping: no Plus date, where to use it', () => {
     const { subject, email } = composePaymentEmail({
       product: 'topping',
