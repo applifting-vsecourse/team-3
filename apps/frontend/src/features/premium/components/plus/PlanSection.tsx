@@ -9,8 +9,9 @@ import { premiumStatusQueryOptions } from "@/features/premium/api/premiumQueryOp
 import { PlanSummary } from "./PlanSummary"
 
 /**
- * „Tarif“ in Můj profil (#354, PO 29. 11.): the plan, how many toppings are left and when they
- * refill. A block separated by space, not a card (DESIGN.md › Layout), like „Najdi parťáka“.
+ * „Tarif“ in Můj profil (#354, PO 29. 11.): the plan, how many toppings, promotions and
+ * free members-only events are left, and when the plan's refill. A block separated by space, not
+ * a card (DESIGN.md › Layout), like „Najdi parťáka“.
  */
 export function PlanSection({ viewerId }: { viewerId: string }) {
   const status = useQuery(premiumStatusQueryOptions(viewerId))

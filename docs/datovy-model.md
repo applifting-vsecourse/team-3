@@ -32,8 +32,8 @@ Schéma vzniklo v rámci #47 (testovací data), protože bez něj nešla data na
 | `ModerationAction`  | `moderation_action`  | Zásah superadmina a jeho vrácení                                                                                                                         | B-063               | ne       |
 | `Payment`           | `payment`            | Testovací platba přes Stripe nebo simulace za měsíc či rok Plus, jedno topování nebo jedno promování (#354, #104)                                        | B-070, #354         | ne       |
 | `Subscription`      | `subscription`       | Tarif Plus: do kdy je zaplacený (`validUntil`, #354)                                                                                                     | B-071, #354         | ne       |
-| `Topping`           | `topping`            | Jedno použité topování akce: z tarifu Plus (3 za měsíc), nebo dokoupené (enum `topping_source`, #69)                                                     | B-073, #69          | ne       |
-| `EventPromotion`    | `event_promotion`    | Jedna propagace akce lidem se stejným zájmem v okolí: z tarifu Plus (1 za měsíc), nebo dokoupená; `notifiedAt`/`emailedAt` pro plánovač (#104)           | B-074, #104         | ne       |
+| `Topping`           | `topping`            | Jedno použité topování akce: z Plus (3 za měsíc), zdarma, nebo dokoupené (enum `topping_source`, #69)                                                    | B-073, #69          | ne       |
+| `EventPromotion`    | `event_promotion`    | Jedna propagace akce lidem se stejným zájmem v okolí: z Plus (1 za měsíc), zdarma, nebo dokoupená; `notifiedAt`/`emailedAt` pro plánovač (#104)          | B-074, #104         | ne       |
 | `SeedState`         | `seed_state`         | Verze testovacích dat v databázi, podle ní seed pozná, že má data vyměnit                                                                                | #181                | –        |
 
 Tabulky `session`, `account` a `verification` spravuje BetterAuth (přihlášení, ověření e-mailu, obnova hesla).
@@ -70,6 +70,7 @@ erDiagram
         datetime partnersHomeHiddenUntil "Skrýt Parťáky v okolí do (#474)"
         string homeLocalityChangeDay "den poslední změny domova (#84)"
         int homeLocalityChangeCount "změny domova ten den, nejvýš 3"
+        int starterMembersOnlyUsed "akce jen pro členy založené zdarma, bez Plus (#797)"
         datetime ageConfirmedAt
         datetime termsAcceptedAt
         datetime blockedAt
@@ -344,7 +345,7 @@ erDiagram
         string id PK
         string userId FK
         string eventId FK
-        topping_source source "plan / purchased"
+        topping_source source "plan / starter / purchased"
         string period "YYYY-MM pražského měsíce, jen u plan"
         datetime startsAt
         datetime endsAt "nejvýš 3 dny, nejdéle do začátku akce"
@@ -354,7 +355,7 @@ erDiagram
         string id PK
         string userId FK
         string eventId FK
-        topping_source source "plan / purchased"
+        topping_source source "plan / starter / purchased"
         string period "YYYY-MM pražského měsíce, jen u plan"
         datetime startsAt
         datetime endsAt "nejvýš 3 dny, nejdéle do začátku akce"

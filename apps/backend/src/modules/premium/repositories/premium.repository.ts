@@ -33,6 +33,8 @@ export type ToppingCounts = {
   usedFromPlanThisMonth: number;
   /** Plan toppings of an earlier month given back this month (`toppingBalance`). */
   creditedFromPlanThisMonth: number;
+  /** Starter ones used and not given back. */
+  starterUsed: number;
   purchasedPaid: number;
   purchasedUsed: number;
 };
@@ -67,7 +69,14 @@ export type ConfirmResult = 'confirmed' | 'already-confirmed' | 'not-found';
 
 export type PromoteResult =
   | { ok: true; id: string; source: ToppingSource; endsAt: Date }
-  | { ok: false; refusal: PromotionRefusal | 'NO_PROMOTIONS' | 'NOT_FOUND' };
+  | {
+      ok: false;
+      refusal:
+        | PromotionRefusal
+        | 'NO_PROMOTIONS'
+        | 'NOT_FOUND'
+        | 'CREDIT_SOURCE_CHANGED';
+    };
 
 /** The event as the promotion's rules need it (#104), with its running promotion's end. */
 export type PromotionEvent = PromotableEvent & {
@@ -77,7 +86,11 @@ export type PromotionEvent = PromotableEvent & {
 
 export type TopResult =
   | { ok: true; source: ToppingSource; endsAt: Date }
-  | { ok: false; refusal: ToppingRefusal | 'NO_TOPPINGS' | 'NOT_FOUND' };
+  | {
+      ok: false;
+      refusal:
+        ToppingRefusal | 'NO_TOPPINGS' | 'NOT_FOUND' | 'CREDIT_SOURCE_CHANGED';
+    };
 
 /**
  * Plans, simulated payments and toppings (#354, #69). Every change of a user's balance runs in
@@ -112,6 +125,7 @@ export class PremiumRepository {
       purchasedPaid,
       purchasedUsed,
       creditedFromPlanThisMonth,
+      starterUsed,
     ] = await Promise.all([
       db.topping.count({
         where: {
@@ -135,13 +149,26 @@ export class PremiumRepository {
           refundedAt: { gte: startOfPragueMonth(now) },
         },
       }),
+      db.topping.count({
+        where: { userId, source: 'starter', refundedAt: null },
+      }),
     ]);
     return {
       usedFromPlanThisMonth,
       creditedFromPlanThisMonth,
+      starterUsed,
       purchasedPaid,
       purchasedUsed,
     };
+  }
+
+  /** How many members-only events the account founded without Plus (`claimMembersOnlyEvent`). */
+  async starterMembersOnlyUsed(userId: string): Promise<number> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { starterMembersOnlyUsed: true },
+    });
+    return user?.starterMembersOnlyUsed ?? 0;
   }
 
   /** The event as the topping's rules need it; null when it doesn't exist. */
@@ -170,6 +197,7 @@ export class PremiumRepository {
       purchasedPaid,
       purchasedUsed,
       creditedFromPlanThisMonth,
+      starterUsed,
     ] = await Promise.all([
       db.eventPromotion.count({
         where: { userId, source: 'plan', period: month, refundedAt: null },
@@ -188,10 +216,14 @@ export class PremiumRepository {
           refundedAt: { gte: startOfPragueMonth(now) },
         },
       }),
+      db.eventPromotion.count({
+        where: { userId, source: 'starter', refundedAt: null },
+      }),
     ]);
     return {
       usedFromPlanThisMonth,
       creditedFromPlanThisMonth,
+      starterUsed,
       purchasedPaid,
       purchasedUsed,
     };
@@ -378,13 +410,14 @@ export class PremiumRepository {
 
   /**
    * Tops the event with one of the user's toppings: the event's row and the user's balance are
-   * locked, checked and written in one transaction. The plan's toppings go first.
+   * locked, checked and written in one transaction (which topping goes: `pickToppingSource`).
    */
   topEvent(
     eventId: string,
     userId: string,
     now: Date,
     isPremiumEnabled: boolean,
+    expectedSource?: ToppingSource,
   ): Promise<TopResult> {
     return this.prisma.$transaction(async (db) => {
       await this.lockUser(db, userId);
@@ -407,6 +440,9 @@ export class PremiumRepository {
         }),
       );
       if (!source) return { ok: false, refusal: 'NO_TOPPINGS' };
+      if (expectedSource !== undefined && expectedSource !== source) {
+        return { ok: false, refusal: 'CREDIT_SOURCE_CHANGED' };
+      }
       const endsAt = toppingEndsAt(now, event.startsAt);
       await db.topping.create({
         data: {
@@ -437,6 +473,7 @@ export class PremiumRepository {
     userId: string,
     now: Date,
     isPremiumEnabled: boolean,
+    expectedSource?: ToppingSource,
   ): Promise<PromoteResult> {
     return this.prisma.$transaction(async (db) => {
       await this.lockUser(db, userId);
@@ -472,6 +509,9 @@ export class PremiumRepository {
         }),
       );
       if (!source) return { ok: false, refusal: 'NO_PROMOTIONS' };
+      if (expectedSource !== undefined && expectedSource !== source) {
+        return { ok: false, refusal: 'CREDIT_SOURCE_CHANGED' };
+      }
       const endsAt = promotionEndsAt(now, event.startsAt);
       const { id } = await db.eventPromotion.create({
         data: {

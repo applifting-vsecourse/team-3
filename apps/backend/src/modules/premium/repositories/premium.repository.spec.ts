@@ -20,6 +20,20 @@ const setup = (): { prisma: Mocked; repository: PremiumRepository } => {
   return { prisma, repository: new PremiumRepository(prisma) };
 };
 
+type Used = { plan?: number; starter?: number; purchased?: number };
+
+/** How many of each source were used and not given back, whatever the order of the queries. */
+const usedBySource = (used: Used): never => {
+  type Args = { where: { source: keyof Used; period?: unknown } };
+  const count = ({ where }: Args): Promise<number> => {
+    const spent = used[where.source] ?? 0;
+    // the plan's ones given back this month (`period: { not }`) are another count: none
+    return Promise.resolve(typeof where.period === 'object' ? 0 : spent);
+  };
+  return count as never;
+};
+const STARTER_SPENT = { starter: 3 };
+
 /** The event row `FOR UPDATE` returns, after the advisory lock (the first raw query). */
 const withEvent = (
   prisma: Mocked,
@@ -51,6 +65,7 @@ describe('PremiumRepository.topEvent (#69)', () => {
     const order: string[] = [];
     withEvent(prisma, anEvent, order);
     prisma.payment.count.mockResolvedValue(1);
+    prisma.topping.count.mockImplementation(usedBySource(STARTER_SPENT));
     prisma.topping.create.mockImplementation((() => {
       order.push('topping');
       return Promise.resolve({});
@@ -108,12 +123,43 @@ describe('PremiumRepository.topEvent (#69)', () => {
     });
   });
 
+  it('another tab used the last free topping: never take a bought one without confirmation', async () => {
+    const { prisma, repository } = setup();
+    withEvent(prisma, anEvent);
+    prisma.payment.count.mockResolvedValue(1);
+    prisma.topping.count.mockImplementation(usedBySource(STARTER_SPENT));
+
+    await expect(
+      repository.topEvent('e1', 'org', now, true, 'starter'),
+    ).resolves.toEqual({ ok: false, refusal: 'CREDIT_SOURCE_CHANGED' });
+    expect(prisma.topping.create).not.toHaveBeenCalled();
+    expect(prisma.event.update).not.toHaveBeenCalled();
+
+    await expect(
+      repository.topEvent('e1', 'org', now, true, 'purchased'),
+    ).resolves.toMatchObject({ ok: true, source: 'purchased' });
+    expect(prisma.topping.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('the client cannot choose a bought topping ahead of a free one', async () => {
+    const { prisma, repository } = setup();
+    withEvent(prisma, anEvent);
+    prisma.payment.count.mockResolvedValue(1);
+
+    await expect(
+      repository.topEvent('e1', 'org', now, true, 'purchased'),
+    ).resolves.toEqual({ ok: false, refusal: 'CREDIT_SOURCE_CHANGED' });
+    expect(prisma.topping.create).not.toHaveBeenCalled();
+  });
+
   it('no topping left: nothing written (no double spend)', async () => {
     const { prisma, repository } = setup();
     withEvent(prisma, anEvent);
     // one bought, one used already (the other tab got there first)
     prisma.payment.count.mockResolvedValue(1);
-    prisma.topping.count.mockResolvedValue(1);
+    prisma.topping.count.mockImplementation(
+      usedBySource({ ...STARTER_SPENT, purchased: 1 }),
+    );
 
     await expect(repository.topEvent('e1', 'org', now, true)).resolves.toEqual({
       ok: false,
@@ -127,10 +173,10 @@ describe('PremiumRepository.topEvent (#69)', () => {
     const { prisma, repository } = setup();
     withEvent(prisma, anEvent);
     prisma.payment.count.mockResolvedValue(1);
-    let used = 0;
-    prisma.topping.count.mockImplementation((async () => used) as never);
+    const used = { ...STARTER_SPENT, purchased: 0 };
+    prisma.topping.count.mockImplementation(usedBySource(used));
     prisma.topping.create.mockImplementation((async () => {
-      used += 1;
+      used.purchased += 1;
     }) as never);
     // the advisory lock: one transaction after the other, as Postgres runs them
     let queue: Promise<unknown> = Promise.resolve();
@@ -155,9 +201,31 @@ describe('PremiumRepository.topEvent (#69)', () => {
     expect(prisma.event.update).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['free ones left: a free one goes, the bought one stays', 2, 'starter'],
+    ['the free ones used up: the bought one goes', 3, 'purchased'],
+  ])('Free with a bought one, %s', async (_, starter, source) => {
+    const { prisma, repository } = setup();
+    withEvent(prisma, anEvent);
+    prisma.payment.count.mockResolvedValue(1);
+    prisma.topping.count.mockImplementation(usedBySource({ starter }));
+
+    await expect(repository.topEvent('e1', 'org', now, true)).resolves.toEqual(
+      expect.objectContaining({ ok: true, source }),
+    );
+    expect(prisma.topping.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ source, period: null }),
+    });
+    // one given back (a cancelled event) is not counted, so it is there again
+    expect(prisma.topping.count).toHaveBeenCalledWith({
+      where: { userId: 'org', source: 'starter', refundedAt: null },
+    });
+  });
+
   it('Plus paid but the paid plan switched off: its toppings are not there', async () => {
     const { prisma, repository } = setup();
     withEvent(prisma, anEvent);
+    prisma.topping.count.mockImplementation(usedBySource(STARTER_SPENT));
     prisma.subscription.findUnique.mockResolvedValue({
       validUntil: inDays(20),
     } as never);
@@ -455,7 +523,10 @@ describe('refundEventToppings', () => {
 describe('PremiumRepository.promoteEvent (#104)', () => {
   const promoting = (): ReturnType<typeof setup> => {
     const context = setup();
-    context.prisma.eventPromotion.count.mockResolvedValue(0);
+    // the free one used up, unless a test says otherwise
+    context.prisma.eventPromotion.count.mockImplementation(
+      usedBySource({ starter: 1 }),
+    );
     context.prisma.eventPromotion.findMany.mockResolvedValue([]);
     context.prisma.eventPromotion.create.mockResolvedValue({
       id: 'pr1',
@@ -516,6 +587,38 @@ describe('PremiumRepository.promoteEvent (#104)', () => {
     );
   });
 
+  it('the free one goes before a bought one', async () => {
+    const { prisma, repository } = promoting();
+    withEvent(prisma, anEvent);
+    prisma.payment.count.mockResolvedValue(1);
+    prisma.eventPromotion.count.mockImplementation(usedBySource({}));
+
+    await expect(
+      repository.promoteEvent('e1', 'org', now, true),
+    ).resolves.toMatchObject({ ok: true, source: 'starter' });
+    expect(prisma.eventPromotion.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ source: 'starter', period: null }),
+      }),
+    );
+  });
+
+  it('another tab used the free promotion: first ask again, then take the bought one', async () => {
+    const { prisma, repository } = promoting();
+    withEvent(prisma, anEvent);
+    prisma.payment.count.mockResolvedValue(1);
+
+    await expect(
+      repository.promoteEvent('e1', 'org', now, true, 'starter'),
+    ).resolves.toEqual({ ok: false, refusal: 'CREDIT_SOURCE_CHANGED' });
+    expect(prisma.eventPromotion.create).not.toHaveBeenCalled();
+
+    await expect(
+      repository.promoteEvent('e1', 'org', now, true, 'purchased'),
+    ).resolves.toMatchObject({ ok: true, source: 'purchased' });
+    expect(prisma.eventPromotion.create).toHaveBeenCalledTimes(1);
+  });
+
   it('none left: NO_PROMOTIONS, nothing written', async () => {
     const { prisma, repository } = promoting();
     withEvent(prisma, anEvent);
@@ -561,5 +664,18 @@ describe('refundEventPromotions (#104)', () => {
       where: { eventId: { in: ['e1'] }, refundedAt: null, endsAt: { gt: now } },
       data: { refundedAt: now },
     });
+  });
+});
+
+describe('PremiumRepository.starterMembersOnlyUsed', () => {
+  it('reads the account’s own count, 0 for no such account', async () => {
+    const { prisma, repository } = setup();
+    prisma.user.findUnique.mockResolvedValueOnce({
+      starterMembersOnlyUsed: 2,
+    } as never);
+    prisma.user.findUnique.mockResolvedValueOnce(null);
+
+    await expect(repository.starterMembersOnlyUsed('u1')).resolves.toBe(2);
+    await expect(repository.starterMembersOnlyUsed('u2')).resolves.toBe(0);
   });
 });

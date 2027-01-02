@@ -11,9 +11,16 @@ import {
   paidTitle,
 } from "./checkout"
 
-const balance = (total: number) => ({ fromPlan: 0, purchased: total, total, refillsAt: null })
+const balance = (total: number) => ({
+  starter: 0,
+  fromPlan: 0,
+  purchased: total,
+  total,
+  refillsAt: null,
+})
 const premium = (overrides: Partial<PremiumStatus> = {}): PremiumStatus => ({
   plan: "free",
+  starterMembersOnlyLeft: 0,
   plusValidUntil: null,
   toppings: balance(0),
   promotions: balance(0),

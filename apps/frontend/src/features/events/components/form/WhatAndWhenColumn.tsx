@@ -36,6 +36,7 @@ type WhatAndWhenColumnProps = {
   canSetEmailOnJoin: boolean
   hasRequestEmailsOff: boolean
   isMembersOnlyLocked: boolean
+  membersOnlyNote?: string
   membersOnlyPlus?: ReactNode
   onPreparingImageChange: (isPreparing: boolean) => void
 }
@@ -101,6 +102,7 @@ export function WhatAndWhenColumn(props: WhatAndWhenColumnProps) {
       {props.isGroupCreate ? (
         <VisibilityField
           isMembersOnlyLocked={props.isMembersOnlyLocked}
+          membersOnlyNote={props.membersOnlyNote}
           membersOnlyPlus={props.membersOnlyPlus}
         />
       ) : null}

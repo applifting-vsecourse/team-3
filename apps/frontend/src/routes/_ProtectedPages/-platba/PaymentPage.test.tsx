@@ -22,6 +22,9 @@ const plans = {
   promotionAudienceCap: 200,
   toppingDays: 3,
   friendRequestsPerDay: { free: 20, plus: 50 },
+  starterToppings: 3,
+  starterPromotions: 1,
+  starterMembersOnlyEvents: 3,
 }
 const answer = (body: unknown) => ({ json: () => Promise.resolve(body) })
 const refusal = (code: string, message: string) => ({
@@ -49,24 +52,28 @@ const paid = (product = "topping") =>
             : null,
       toppings: {
         fromPlan: product.startsWith("plus") ? 3 : 0,
+        starter: 0,
         purchased: product.startsWith("plus") ? 0 : 1,
         total: product.startsWith("plus") ? 3 : 1,
         refillsAt: null,
       },
       promotions: {
         fromPlan: product.startsWith("plus") ? 1 : 0,
+        starter: 0,
         purchased: product === "promotion" ? 1 : 0,
         total: product.startsWith("plus") || product === "promotion" ? 1 : 0,
         refillsAt: null,
       },
+      starterMembersOnlyLeft: 0,
     },
   })
 
 const freeStatus = {
   plan: "free",
   plusValidUntil: null,
-  toppings: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
-  promotions: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
+  toppings: { fromPlan: 0, starter: 0, purchased: 0, total: 0, refillsAt: null },
+  promotions: { fromPlan: 0, starter: 0, purchased: 0, total: 0, refillsAt: null },
+  starterMembersOnlyLeft: 0,
 }
 
 let confirm: () => unknown
@@ -338,7 +345,7 @@ describe("PaymentPage: the simulated payment (#354)", () => {
     await renderPage()
     expect(
       await screen.findByText(
-        "Akce bude 3 dny první v seznamu akcí ve své lokalitě a na úvodní stránce, nejdéle do začátku",
+        "Akce bude 3 dny mezi prvními v seznamu akcí ve své lokalitě a na úvodní stránce, nejdéle do začátku",
       ),
     ).toBeVisible()
   })

@@ -363,6 +363,9 @@ model User {
   payments               Payment[]           @relation("PaymentPayer")
   confirmedPayments      Payment[]           @relation("PaymentConfirmer")
   subscription           Subscription?
+  /// Kolik akcí jen pro členy skupiny účet založil zdarma, bez Plus (limit `STARTER_MEMBERS_ONLY_EVENTS`).
+  /// Jen přibývá: zrušení akce ani předání skupiny ho nemění
+  starterMembersOnlyUsed Int                 @default(0)
   toppings               Topping[]
   eventPromotions        EventPromotion[]
   sentEventMessages      EventMessage[]
@@ -905,10 +908,12 @@ model Subscription {
   @@map("subscription")
 }
 
-/// Odkud topování je (#69): z měsíčních 3 v tarifu Plus, nebo jednorázově dokoupené.
+/// Odkud topování nebo promování je: z měsíčních v tarifu Plus, jednorázově dokoupené,
+/// nebo z těch, která má každý účet na začátek zdarma.
 enum ToppingSource {
   plan
   purchased
+  starter
 
   @@map("topping_source")
 }

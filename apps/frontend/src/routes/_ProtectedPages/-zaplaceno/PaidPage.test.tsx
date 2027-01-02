@@ -19,6 +19,9 @@ vi.mock("@/lib/api-client", () => ({
 const plans = {
   prices: { plus: 99, plus_year: 990, topping: 49, promotion: 99 },
   plusToppingsPerMonth: 3,
+  starterToppings: 3,
+  starterPromotions: 1,
+  starterMembersOnlyEvents: 3,
   plusPromotionsPerMonth: 1,
   promotionDays: 3,
   promotionRadiusKm: 25,
@@ -47,14 +50,17 @@ const settled = (
     },
     premium: {
       plan: isPaid && isPlus ? "plus" : "free",
+      starterMembersOnlyLeft: 0,
       plusValidUntil: isPaid && isPlus ? "2027-01-31T10:00:00.000Z" : null,
       toppings: {
+        starter: 0,
         fromPlan: isPaid && isPlus ? 3 : 0,
         purchased: isPaid && product === "topping" ? 1 : 0,
         total: isPaid && isPlus ? 3 : isPaid && product === "topping" ? 1 : 0,
         refillsAt: null,
       },
       promotions: {
+        starter: 0,
         fromPlan: isPaid && isPlus ? 1 : 0,
         purchased: isPaid && product === "promotion" ? 1 : 0,
         total: isPaid && isPlus ? 1 : isPaid && product === "promotion" ? 1 : 0,

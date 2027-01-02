@@ -9,6 +9,7 @@ import {
   paymentSchema,
   promotedSchema,
   toppedSchema,
+  type CreditSource,
   type Plans,
   type Product,
 } from "@/features/premium/api/premiumSchemas"
@@ -101,11 +102,16 @@ export function useTopEvent(
 ) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async () =>
-      toppedSchema.parse(await api.post(`events/${encodeURIComponent(eventId)}/topping`).json()),
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: premiumKeys.all() })
+    mutationFn: async (expectedSource: CreditSource) =>
+      toppedSchema.parse(
+        await api
+          .post(`events/${encodeURIComponent(eventId)}/topping`, { json: { expectedSource } })
+          .json(),
+      ),
+    onSettled: async (_result, error) => {
+      const refreshed = queryClient.invalidateQueries({ queryKey: premiumKeys.all() })
       onTopped?.()
+      if (error) await refreshed
     },
   })
 }
@@ -117,13 +123,16 @@ export function useTopEvent(
 export function usePromoteEvent(eventId: string, onPromoted?: () => void) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async () =>
+    mutationFn: async (expectedSource: CreditSource) =>
       promotedSchema.parse(
-        await api.post(`events/${encodeURIComponent(eventId)}/promotion`).json(),
+        await api
+          .post(`events/${encodeURIComponent(eventId)}/promotion`, { json: { expectedSource } })
+          .json(),
       ),
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: premiumKeys.all() })
+    onSettled: async (_result, error) => {
+      const refreshed = queryClient.invalidateQueries({ queryKey: premiumKeys.all() })
       onPromoted?.()
+      if (error) await refreshed
     },
   })
 }

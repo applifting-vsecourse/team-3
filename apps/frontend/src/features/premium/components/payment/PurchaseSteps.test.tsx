@@ -23,6 +23,9 @@ const NB = "\u00a0"
 const plans = {
   prices: { plus: 99, plus_year: 990, topping: 49, promotion: 199 },
   plusToppingsPerMonth: 3,
+  starterToppings: 3,
+  starterPromotions: 1,
+  starterMembersOnlyEvents: 3,
   plusPromotionsPerMonth: 1,
   promotionDays: 3,
   promotionRadiusKm: 25,
@@ -30,8 +33,14 @@ const plans = {
   toppingDays: 3,
   friendRequestsPerDay: { free: 3, plus: 50 },
 }
-const balance = { fromPlan: 0, purchased: 0, total: 0, refillsAt: null }
-const free = { plan: "free", plusValidUntil: null, toppings: balance, promotions: balance }
+const balance = { starter: 0, fromPlan: 0, purchased: 0, total: 0, refillsAt: null }
+const free = {
+  plan: "free",
+  starterMembersOnlyLeft: 0,
+  plusValidUntil: null,
+  toppings: balance,
+  promotions: balance,
+}
 const answer = (body: unknown) => ({ json: () => Promise.resolve(body) })
 const payment = (status: "pending" | "confirmed") => ({
   id: "p1",
@@ -81,7 +90,7 @@ function Steps({
   const [step, setStep] = useState(first)
   return (
     <Dialog open>
-      <DialogContent shape="panel">
+      <DialogContent>
         <PurchaseSteps
           viewerId="u1"
           step={step}

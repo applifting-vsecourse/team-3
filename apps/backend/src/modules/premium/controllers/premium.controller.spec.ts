@@ -6,10 +6,15 @@ import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { mock } from 'jest-mock-extended';
-import { ConfirmPaymentDto, CreatePaymentDto } from './dto/premium.dto';
+import {
+  ConfirmPaymentDto,
+  CreatePaymentDto,
+  SpendCreditDto,
+} from './dto/premium.dto';
 import { PaymentsController } from './payments.controller';
 import { PremiumEnabledGuard } from './premium-enabled.guard';
 import { PlansController, PremiumController } from './premium.controller';
+import { PromotionsController } from './promotions.controller';
 import { ToppingsController } from './toppings.controller';
 
 // the real guards pull in BetterAuth (ESM); the controllers are called directly here
@@ -77,7 +82,33 @@ describe('ConfirmPaymentDto (#354)', () => {
   });
 });
 
+describe('SpendCreditDto', () => {
+  it('accepts a legacy request or a known source and rejects an invalid one', () => {
+    expect(invalidOf(SpendCreditDto, {})).toEqual([]);
+    for (const expectedSource of ['plan', 'starter', 'purchased']) {
+      expect(invalidOf(SpendCreditDto, { expectedSource })).toEqual([]);
+    }
+    for (const expectedSource of [null, 'free', '']) {
+      expect(invalidOf(SpendCreditDto, { expectedSource })).toEqual([
+        'expectedSource',
+      ]);
+    }
+  });
+});
+
 describe('the premium controllers', () => {
+  it('passes the source the organizer confirmed for both actions', async () => {
+    const premium = mock<PremiumService>();
+    const user = { id: 'me' } as never;
+    const body = { expectedSource: 'starter' } as const;
+
+    await new ToppingsController(premium).top('e1', user, body);
+    await new PromotionsController(premium).promote('e2', user, body);
+
+    expect(premium.topEvent).toHaveBeenCalledWith('me', 'e1', 'starter');
+    expect(premium.promoteEvent).toHaveBeenCalledWith('me', 'e2', 'starter');
+  });
+
   it('every one is behind PREMIUM_ENABLED', () => {
     for (const controller of [
       PlansController,
@@ -123,7 +154,7 @@ describe('the premium controllers', () => {
     expect(checkout.settle).toHaveBeenCalledWith(user, 'p1');
 
     await new ToppingsController(premium).top('e1', user);
-    expect(premium.topEvent).toHaveBeenCalledWith('me', 'e1');
+    expect(premium.topEvent).toHaveBeenCalledWith('me', 'e1', undefined);
 
     await new PremiumController(premium).me(user);
     expect(premium.status).toHaveBeenCalledWith('me');
