@@ -1,3 +1,4 @@
+import { isWithinRatingWindow } from '@/modules/rating/domain/rating-window';
 import {
   communityEvents,
   communityGroups,
@@ -200,6 +201,24 @@ describe('buildContentRows', () => {
       expect(new Date(announcement.createdAt!).getTime()).toBeLessThan(
         now.getTime(),
       );
+    }
+  });
+
+  it('dates each rating after its event ended, within the time to rate it', () => {
+    const rows = build();
+    const events = new Map(
+      rows.events.map((e) => [
+        e.id,
+        { startsAt: e.startsAt as Date, endsAt: e.endsAt as Date },
+      ]),
+    );
+
+    for (const rating of [...rows.ratings, ...rows.participantRatings]) {
+      const event = events.get(rating.eventId)!;
+      const ratedAt = rating.createdAt as Date;
+      expect(ratedAt.getTime()).toBeGreaterThan(event.endsAt.getTime());
+      expect(ratedAt.getTime()).toBeLessThanOrEqual(now.getTime());
+      expect(isWithinRatingWindow(event, ratedAt)).toBe(true);
     }
   });
 

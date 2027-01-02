@@ -108,7 +108,7 @@ export function buildContentRows(refs: ContentRefs): ContentRows {
   // #460: what the notifications point at, by the data's keys
   const events = new Map<
     string,
-    { id: string; title: string; startsAt: Date }
+    { id: string; title: string; startsAt: Date; organizerId: string }
   >();
   const groups = new Map<string, { id: string; name: string }>();
 
@@ -166,6 +166,7 @@ export function buildContentRows(refs: ContentRefs): ContentRows {
       id: eventId,
       title: event.title,
       startsAt: event.startsAt,
+      organizerId: userId(event.organizerKey),
     });
     rows.events.push({
       id: eventId,
@@ -214,6 +215,7 @@ export function buildContentRows(refs: ContentRefs): ContentRows {
       id: eventId,
       title: event.title,
       startsAt: event.startsAt,
+      organizerId: userId(event.organizerKey),
     });
     rows.events.push({
       id: eventId,
@@ -256,8 +258,16 @@ export function buildContentRows(refs: ContentRefs): ContentRows {
         approvedAt: participation.approvedAt,
       })),
     );
+    // one an hour from the end, before anyone could report them or hear of them
+    const ratedAt = (index: number): Date =>
+      new Date(
+        Math.min(
+          event.endsAt.getTime() + (index + 1) * HOUR_IN_MS,
+          now.getTime(),
+        ),
+      );
     rows.ratings.push(
-      ...event.ratings.map((rating) => ({
+      ...event.ratings.map((rating, index) => ({
         id: newId(),
         eventId,
         userId: userId(rating.userKey),
@@ -265,15 +275,19 @@ export function buildContentRows(refs: ContentRefs): ContentRows {
         organizerStars: rating.organizerStars,
         comment: rating.comment,
         deletedAt: rating.deleted ? now : null,
+        createdAt: ratedAt(index),
+        updatedAt: ratedAt(index),
       })),
     );
     rows.participantRatings.push(
-      ...event.participantRatings.map((rating) => ({
+      ...event.participantRatings.map((rating, index) => ({
         eventId,
         participantId: userId(rating.userKey),
         stars: rating.stars,
         comment: rating.comment,
         deletedAt: rating.deleted ? now : null,
+        createdAt: ratedAt(index),
+        updatedAt: ratedAt(index),
       })),
     );
   }
