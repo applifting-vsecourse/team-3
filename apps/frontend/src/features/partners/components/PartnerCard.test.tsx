@@ -26,8 +26,15 @@ const card = async (changes: Partial<Partner> = {}) => {
       nameId="name"
     />,
   )
-  return screen.getByRole("article", { name: "Tomáš Novák" })
+  return screen.getByRole("article", { name: changes.nickname ?? "Tomáš Novák" })
 }
+
+it("lets a long nickname wrap without widening the deck on a phone", async () => {
+  const nickname = "W".repeat(30)
+  const article = await card({ nickname })
+
+  expect(within(article).getByRole("heading", { name: nickname })).toHaveClass("wrap-anywhere")
+})
 
 describe("PartnerCard: společní přátelé (#473)", () => {
   it("shows how many, under Oba vás baví, with the icon hidden from screen readers", async () => {

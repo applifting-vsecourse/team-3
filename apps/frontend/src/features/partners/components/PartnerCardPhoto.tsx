@@ -71,7 +71,7 @@ export function PartnerCardPhoto({
       ) : null}
       <h3
         id={nameId}
-        className={cn("min-w-0 type-feature break-words", !portraitKey && "pr-16")}
+        className={cn("min-w-0 type-feature wrap-anywhere", !portraitKey && "pr-16")}
       >
         {isInteractive ? (
           <Link
