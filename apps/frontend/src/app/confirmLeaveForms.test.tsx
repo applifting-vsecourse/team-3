@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router"
-import { act, render, screen } from "@testing-library/react"
+import { act, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -105,6 +105,20 @@ const leave = (app: Awaited<ReturnType<typeof open>>) =>
 afterEach(() => {
   save.isOk = false
   vi.unstubAllGlobals()
+})
+
+it.each([
+  ["/akce/e1/upravit", ["Akce", event.title]],
+  ["/skupiny/nova", ["Skupiny"]],
+])("%s has the path to it above its title", async (url, path) => {
+  await open(url)
+
+  const nav = screen.getByRole("navigation", { name: "Drobečková navigace" })
+  expect(
+    within(nav)
+      .getAllByRole("link")
+      .map((link) => link.title || link.textContent),
+  ).toEqual(path)
 })
 
 describe.each([

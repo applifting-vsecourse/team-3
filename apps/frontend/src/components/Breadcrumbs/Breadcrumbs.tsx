@@ -20,8 +20,8 @@ export const CRUMB_MAX_LENGTH = 28
  * Where the page sits (N27, Figma Drobečky, #596 › Navigace): the pages above it, each a link,
  * „›“ between them — never the page itself, its title is right under them. A longer path folds
  * its middle into „…“, a button that opens the rest: on a phone from three parts, from `md`
- * from four, so it stays one line. The first part comes back to the list as it was left —
- * filters included — when the user came from there (as `BackLink`, QA-02).
+ * from four, so it stays one line. The part the user came from goes back in the history (as
+ * `BackLink`, QA-02), so the list comes back as it was left, filters included.
  * On the dark band: `on-hero` text, underlined, every part a 40 px target. Built from the kit's
  * breadcrumb (AGENTS.md › UI controls come from the kit, review #599).
  */
@@ -105,11 +105,20 @@ function CrumbLink({ crumb, isFirst }: { crumb: Crumb; isFirst: boolean }) {
   ) : (
     crumb.label
   )
-  // the list the user came from, with its filters: a plain click goes back in the history,
-  // so it comes back with its scroll position too
-  const previous = isFirst && canGoBack ? previousEntry(index) : undefined
-  const target = router.buildLocation({ to: crumb.to, params: crumb.params })
-  if (previous?.pathname === target.pathname) {
+  // the page the user came from: a plain click goes back in the history, so a list comes back
+  // with its filters and scroll position, and the page's own way back still leads to its list
+  const previous = canGoBack ? previousEntry(index) : undefined
+  const target = router.buildLocation({
+    to: crumb.to,
+    params: crumb.params,
+    search: crumb.search,
+  })
+  // two parts can share a path (Moje › Proběhlé): after the first one the search decides too
+  const isPrevious =
+    isFirst || !crumb.search
+      ? previous?.pathname === target.pathname
+      : previous?.href === target.href
+  if (previous && isPrevious) {
     return (
       <BreadcrumbLink asChild>
         <a

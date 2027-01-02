@@ -24,7 +24,7 @@ import { InactiveGroupNotice } from "@/features/groups/components/profile/Inacti
 import { useFreshRequestCount } from "@/features/groups/hooks/useFreshRequestCount"
 import { useUpdateGroup } from "@/features/groups/hooks/useGroupMutations"
 import { useOpenSavedGroup } from "@/features/groups/hooks/useOpenSavedGroup"
-import { groupEditCrumbs } from "@/features/groups/lib/groupCrumbs"
+import { groupEditCrumbs, groupPageCrumbs } from "@/features/groups/lib/groupCrumbs"
 
 export const Route = createFileRoute("/_ProtectedPages/skupiny/$groupId/upravit")({
   component: EditGroupPage,
@@ -96,7 +96,10 @@ function EditGroupPage() {
           params: { groupId },
           fallbackLabel: "Správa skupiny",
         }}
-        breadcrumbs={groupEditCrumbs(group)}
+        // the management opens only to an admin of an active group
+        breadcrumbs={
+          isAdmin && group.status === "active" ? groupEditCrumbs(group) : groupPageCrumbs(group)
+        }
         isCompactOnMobile
       />
       <div className={cn(PAGE, "gap-4")}>
