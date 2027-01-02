@@ -12,14 +12,11 @@ import { EventAbout } from "./EventAbout"
 import { EventCapacity } from "./EventCapacity"
 import { EventDetailBand } from "./EventDetailBand"
 import { EventDetailDesktop } from "./EventDetailDesktop"
-import { EventDetailError } from "./EventDetailError"
 import { EventDetailParticipants } from "./EventDetailParticipants"
 import { EventDetailPhone } from "./EventDetailPhone"
 import { EventDetailPhoto } from "./EventDetailPhoto"
-import { EventDetailSkeleton } from "./EventDetailSkeleton"
 import { EventDetailStatePage } from "./EventDetailStatePage"
 import { EventFacts } from "./EventFacts"
-import { EventNotFound } from "./EventNotFound"
 import { EventOrganizer } from "./EventOrganizer"
 import { EventPlaceMap } from "./EventPlaceMap"
 import { HiddenEventNotice } from "./HiddenEventNotice"
@@ -105,15 +102,12 @@ export function EventDetailView({
 
   if (isNotFound || error || isLoading || !event) {
     return (
-      <EventDetailStatePage isDesktop={isDesktop}>
-        {isNotFound ? (
-          <EventNotFound />
-        ) : error ? (
-          <EventDetailError onRetry={onRetry} />
-        ) : (
-          <EventDetailSkeleton isDesktop={isDesktop} />
-        )}
-      </EventDetailStatePage>
+      <EventDetailStatePage
+        isDesktop={isDesktop}
+        isNotFound={isNotFound}
+        isError={Boolean(error)}
+        onRetry={onRetry}
+      />
     )
   }
 
