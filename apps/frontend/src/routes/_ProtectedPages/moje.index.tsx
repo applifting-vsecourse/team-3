@@ -1,31 +1,11 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
 
-import { authSessionQueryOptions } from "@/features/auth/api/authSessionQueryOptions"
-import { myEventsQueryOptions } from "@/features/events/api/eventsQueryOptions"
-import { myGroupsQueryOptions } from "@/features/groups/api/groupsQueryOptions"
-
-import { initialMySection } from "./-moje/initialMySection"
-
 /**
- * „Moje“ from the navigation (#304): Akce, or Skupiny when the only requests to decide wait
- * there (`initialMySection`). The lists are the ones the page shows; fetchQuery (not
- * ensureQueryData) loads them again when stale or invalidated, so a request just decided in
- * the management doesn't send the user to a tab with nothing waiting (review #318). A
- * signed-out visitor is sent to the sign-in by the protected layout.
+ * „Moje“ from the navigation: always Akce. Requests waiting in my groups are a number on the tab
+ * Skupiny: opening that tab instead looked like a mistake. /moje/akce asks for the sign-in itself.
  */
 export const Route = createFileRoute("/_ProtectedPages/moje/")({
-  loader: async ({ context: { queryClient } }) => {
-    const session = await queryClient.ensureQueryData(authSessionQueryOptions())
-    if (!session) return
-    const viewerId = session.user.id
-    // a list that fails to load counts as unknown: the page then opens on Akce
-    const [organizing, groups] = await Promise.all([
-      queryClient.fetchQuery(myEventsQueryOptions("organizing", viewerId)).catch(() => undefined),
-      queryClient.fetchQuery(myGroupsQueryOptions(viewerId)).catch(() => undefined),
-    ])
-    throw redirect({
-      to: initialMySection(organizing, groups) === "skupiny" ? "/moje/skupiny" : "/moje/akce",
-      replace: true,
-    })
+  beforeLoad: () => {
+    throw redirect({ to: "/moje/akce", replace: true })
   },
 })

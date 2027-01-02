@@ -8,7 +8,6 @@ import { router } from "@/app/router"
 import { authKeys } from "@/lib/auth-keys"
 
 import { aMyEvent } from "@/features/events/test/anEvent"
-import { groupKeys } from "@/features/groups/api/groupsQueryOptions"
 
 vi.mock("@/features/auth/lib/auth-client", () => ({
   authClient: { getSession: vi.fn().mockResolvedValue({ data: null, error: null }) },
@@ -33,7 +32,7 @@ type Answers = {
 }
 
 /** Moje on `url` for a signed-in user, the API answering the events and the groups. */
-async function renderMy(url: string, answers: Answers, seed?: (client: QueryClient) => void) {
+async function renderMy(url: string, answers: Answers) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
@@ -57,7 +56,6 @@ async function renderMy(url: string, answers: Answers, seed?: (client: QueryClie
   )
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   queryClient.setQueryData(authKeys.session(), { user })
-  seed?.(queryClient)
   const app = createRouter({
     ...router.options,
     context: { queryClient },
@@ -283,12 +281,12 @@ describe("Moje › Akce › Uložené", () => {
 })
 
 describe("Moje: Akce and Skupiny (#304)", () => {
-  // #469: a count on the band (Přihlášen ∪ Pořádám) matched no chip; the chips count what they list
+  // a count on the band (Přihlášen ∪ Pořádám) matched no chip; the chips count what they list
   it("the band has both tabs without a count; the chips under it carry the counts", async () => {
     await renderMy("/moje/akce", {
       attending: [going, noRequests],
       organizing: [noRequests],
-      groups: [deskovky, volejbal],
+      groups: [deskovky, { ...volejbal, pendingRequests: 0 }],
     })
 
     expect(await screen.findByRole("heading", { level: 1, name: "Moje akce" })).toBeInTheDocument()
@@ -303,6 +301,16 @@ describe("Moje: Akce and Skupiny (#304)", () => {
       ["/akce/nova", true],
       ["/akce/nova", false],
     ])
+  })
+
+  it("the tab Skupiny adds up the requests in all the groups I run, on both tabs", async () => {
+    await renderMy("/moje/akce", {
+      groups: [deskovky, volejbal, { ...volejbal, id: "g-beh", pendingRequests: 4 }],
+    })
+
+    const skupiny = await tab(/^Skupiny 5 žádostí čeká$/)
+    await userEvent.click(skupiny)
+    expect(await tab(/^Skupiny 5 žádostí čeká$/)).toHaveAttribute("aria-selected", "true")
   })
 
   it("the heading names the section: Moje akce, Moje skupiny (#596)", async () => {
@@ -369,25 +377,11 @@ describe("Moje: the old addresses lead there (#304)", () => {
     expect(app.state.location.pathname).toBe("/moje/akce")
   })
 
-  it("/moje asks again instead of trusting a stale cache: the request was decided meanwhile (review #318)", async () => {
-    const app = await renderMy(
-      "/moje",
-      { groups: [{ ...volejbal, pendingRequests: 0 }] },
-      (client) => {
-        // seen in Moje a while ago, then invalidated by deciding the request in the management
-        client.setQueryData(groupKeys.mine(user.id), [{ ...volejbal, pendingRequests: 1 }])
-        void client.invalidateQueries({ queryKey: groupKeys.mine(user.id) })
-      },
-    )
-
-    expect(app.state.location.pathname).toBe("/moje/akce")
-  })
-
-  it("/moje opens on Skupiny when only requests to join my groups wait", async () => {
+  it("/moje opens on Akce even when only requests to join my groups wait, and says so on Skupiny", async () => {
     const app = await renderMy("/moje", { organizing: [noRequests], groups: [volejbal] })
 
-    expect(app.state.location.pathname).toBe("/moje/skupiny")
-    expect(await tab(/Spravuju · 1/)).toHaveAttribute("aria-selected", "true")
+    expect(app.state.location.pathname).toBe("/moje/akce")
+    expect(await tab(/^Skupiny 1 žádost čeká$/)).toHaveAttribute("aria-selected", "false")
   })
 
   it("/skupiny?tab=moje is Moje › Skupiny; /skupiny itself has no tabs", async () => {

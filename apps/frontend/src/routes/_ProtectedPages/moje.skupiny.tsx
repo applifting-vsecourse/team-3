@@ -8,7 +8,12 @@ import { MemberGroups } from "@/features/groups/components/list/MemberGroups"
 import { MyGroupsLoading } from "@/features/groups/components/list/MyGroupsLoading"
 import { RunningGroups } from "@/features/groups/components/list/RunningGroups"
 import { useMyGroups, useMyGroupsTab } from "@/features/groups/hooks/useMyGroups"
-import { memberLine, myGroupsSearchSchema, runningLine } from "@/features/groups/lib/myGroups"
+import {
+  memberLine,
+  myGroupsSearchSchema,
+  requestsInGroups,
+  runningLine,
+} from "@/features/groups/lib/myGroups"
 
 import { MyPage } from "./-moje/MyPage"
 
@@ -45,6 +50,7 @@ function MyGroupsPage() {
               " "
       }
       create={{ label: "Založit skupinu", to: "/skupiny/nova" }}
+      groupRequests={requestsInGroups(myGroups.groups ?? [])}
     >
       <Tabs
         value={tab ?? ""}

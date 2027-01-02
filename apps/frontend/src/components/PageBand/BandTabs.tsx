@@ -43,6 +43,11 @@ type BandTabsItemProps = ComponentProps<typeof TabsTrigger> & {
   /** The number in the pill, or „200+“ at the API's limit; left out while it is not known. */
   count?: number | string
   /**
+   * How many things behind the tab wait for the user, in lime; `label` says it to a screen
+   * reader („1 žádost čeká“). Not how much the tab lists: that is `count`. None at 0.
+   */
+  waiting?: { count: number; label: string }
+  /**
    * `page`: the same tabs on the page's background (Figma Tab/Rychlý výběr, Pozadí=Světlé —
    * „Pro tebe“ on the landing page, A-01p): the active one with a `foreground` underline.
    */
@@ -51,6 +56,7 @@ type BandTabsItemProps = ComponentProps<typeof TabsTrigger> & {
 
 export function BandTabsItem({
   count,
+  waiting,
   surface = "band",
   children,
   className,
@@ -96,6 +102,18 @@ export function BandTabsItem({
           {count}
         </span>
       )}
+      {waiting && waiting.count > 0 ? (
+        <>
+          {" "}
+          <span
+            aria-hidden
+            className="flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary px-1 text-xs leading-none font-semibold text-primary-foreground"
+          >
+            {waiting.count}
+          </span>
+          <span className="sr-only">{waiting.label}</span>
+        </>
+      ) : null}
     </TabsTrigger>
   )
 }

@@ -38,6 +38,10 @@ export type MyGroupsSections = ReturnType<typeof myGroupsSections>
 /** Requests waiting in a group I run; none in any other (the API sends null there). */
 const waitingRequests = (group: MyGroup): number => group.pendingRequests ?? 0
 
+/** Requests to decide in all the groups I run. */
+export const requestsInGroups = (groups: MyGroup[]): number =>
+  groups.reduce((sum, group) => sum + waitingRequests(group), 0)
+
 /**
  * The chip Moje › Skupiny opens on without `?tab`, as Moje › Akce does (#188): Spravuju while
  * requests wait there, or when I am in nothing and run something; otherwise Jsem členem.
@@ -96,7 +100,7 @@ export function memberLine(sections: MyGroupsSections | undefined): string {
 /** The band's line in Spravuju (Figma C-05d): „… Na schválení čeká 1 žádost o členství.“ */
 export function runningLine(groups: MyGroup[] | undefined): string {
   const line = "Skupiny, které spravuješ."
-  const total = (groups ?? []).reduce((sum, group) => sum + waitingRequests(group), 0)
+  const total = requestsInGroups(groups ?? [])
   if (total === 0) return line
   return `${line} Na schválení ${waitVerb(total)} ${requestCountLabel(total)} o členství.`
 }

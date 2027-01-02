@@ -24,6 +24,7 @@ import {
   type MyEventsTabName,
 } from "@/features/events/lib/myEvents"
 import { useMyGroups } from "@/features/groups/hooks/useMyGroups"
+import { requestsInGroups } from "@/features/groups/lib/myGroups"
 
 import { attentionRows, eventsToShare } from "./-moje/attentionRows"
 import { MyPage } from "./-moje/MyPage"
@@ -105,6 +106,7 @@ function MyEventsPage() {
                   " "
       }
       create={{ label: "Založit akci", to: ROUTES.newEvent }}
+      groupRequests={requestsInGroups(myGroups.groups ?? [])}
     >
       <Tabs
         // none selected while the chip is being picked
