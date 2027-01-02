@@ -59,14 +59,14 @@ function show(shown: SelfProfile = profile) {
     <QueryClientProvider client={client}>
       <ProfileForm
         profile={shown}
-        interestChoice={({ categories, selected, onToggle }) =>
+        interestChoice={({ categories, picked, onToggle }) =>
           categories
             .flatMap((category) => category.activities)
             .map((activity) => (
               <button
                 key={activity.id}
                 type="button"
-                aria-pressed={selected.includes(activity.id)}
+                aria-pressed={picked.some(({ id }) => id === activity.id)}
                 onClick={() => onToggle(activity)}
               >
                 {activity.name}
@@ -96,7 +96,7 @@ describe("profile editing (#178)", () => {
     const user = userEvent.setup()
     show()
     await user.click(screen.getByRole("button", { name: "Vymazat lokalitu" }))
-    await user.click(screen.getByRole("button", { name: "Odebrat zájem Běh" }))
+    await user.click(screen.getByRole("button", { name: "Běh" }))
     await user.click(screen.getByRole("button", { name: "Uložit změny" }))
     // #346: the first name and surname only when changed
     expect(save).toHaveBeenCalledWith({
@@ -121,7 +121,7 @@ describe("profile editing (#178)", () => {
     rememberLocality("brno")
     show()
 
-    await user.click(screen.getByRole("button", { name: "Odebrat zájem Běh" }))
+    await user.click(screen.getByRole("button", { name: "Běh" }))
     await user.click(screen.getByRole("button", { name: "Uložit změny" }))
 
     await vi.waitFor(() => expect(save).toHaveBeenCalled())
@@ -139,11 +139,11 @@ describe("profile editing (#178)", () => {
     expect(save).toHaveBeenCalledOnce()
     expect(save.mock.calls[0]?.[0]).not.toHaveProperty("partnerDiscoverable")
   })
-  // PO 26. 11.: the onboarding's picker by category (the route's; InterestPicker has its tests)
+  // the route's dialog has its own tests (InterestsDialog)
   it("picks and unpicks interests in the picker it is given", async () => {
     const user = userEvent.setup()
     show()
-    await user.click(screen.getByRole("button", { name: "Odebrat zájem Běh" }))
+    await user.click(screen.getByRole("button", { name: "Běh" }))
     const running = screen.getByRole("button", { name: /Běh/, pressed: false })
     await user.click(running)
     expect(screen.getByRole("button", { name: /Běh/, pressed: true })).toBeInTheDocument()
@@ -154,17 +154,23 @@ describe("profile editing (#178)", () => {
       interestIds: ["running"],
     })
   })
-  it("says why a 51st interest can't be picked", () => {
+  it("the card shows what is picked, without a choice nobody asked for", async () => {
+    show()
+    expect(screen.getByRole("list", { name: "Vybrané zájmy" })).toHaveTextContent("Běh")
+    await userEvent.click(screen.getByRole("button", { name: "Běh" }))
+    expect(screen.queryByRole("list", { name: "Vybrané zájmy" })).not.toBeInTheDocument()
+    expect(
+      screen.getByText("Vyber, co tě baví. Podle toho ti ukážeme akce a parťáky."),
+    ).toBeInTheDocument()
+  })
+
+  it("never adds a 51st interest", async () => {
     show({
       ...profile,
       interests: Array.from({ length: 50 }, (_, index) => ({ id: `a${index}`, name: `A${index}` })),
     })
-    expect(screen.getByRole("status")).toHaveTextContent("Víc než 50 zájmů vybrat nejde.")
-  })
-
-  it("no limit note while there is room", () => {
-    show()
-    expect(screen.queryByText(/Víc než 50 zájmů/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Běh" }))
+    expect(screen.getByRole("button", { name: "Běh" })).toHaveAttribute("aria-pressed", "false")
   })
 
   it("explains an invalid name before sending any update", async () => {
@@ -202,7 +208,7 @@ describe("profile editing (#178)", () => {
   it("an account without a surname still saves the rest, and sends no surname", async () => {
     const user = userEvent.setup()
     show({ ...profile, lastName: "" })
-    await user.click(screen.getByRole("button", { name: "Odebrat zájem Běh" }))
+    await user.click(screen.getByRole("button", { name: "Běh" }))
     await user.click(screen.getByRole("button", { name: "Uložit změny" }))
     expect(save).toHaveBeenCalledOnce()
     expect(save.mock.calls[0]?.[0]).not.toHaveProperty("lastName")
