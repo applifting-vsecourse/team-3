@@ -58,10 +58,10 @@ describe("returning from Stripe without paying", () => {
     await waitFor(() => expect(router.state.location.href).toBe(path))
     expect(router.history.length).toBe(1)
     expect(toast).toHaveBeenCalledTimes(1)
-    const reopensDialog = path.includes("topovat=1") || path.includes("propagovat=1")
+    const doesReopenDialog = path.includes("topovat=1") || path.includes("propagovat=1")
     expect(toast).toHaveBeenCalledWith(CANCELLED_MESSAGE, {
       id: "payment-cancelled",
-      position: reopensDialog ? "top-center" : "bottom-right",
+      position: doesReopenDialog ? "top-center" : "bottom-right",
     })
   })
   it("does not mistake an id for a cancellation", async () => {

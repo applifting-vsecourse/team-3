@@ -12,7 +12,7 @@ import { CANCELLED_MESSAGE } from "@/features/premium/lib/checkout"
 export function useCancelledPaymentNotice() {
   const navigate = useNavigate()
   const position = useLocation({
-    select: (location) => {
+    select: (location): "top-center" | "bottom-right" | null => {
       const search = location.search as Record<string, unknown>
       if (search.platba !== "zrusena") return null
       // The reopened sheet has its buy buttons at the bottom, where a toast would cover them.
