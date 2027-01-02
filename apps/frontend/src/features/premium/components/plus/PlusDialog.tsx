@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog"
@@ -20,6 +20,12 @@ type PlusDialogProps = {
   context: PlusDialogContext
   /** The control that opens it (a link-looking button where „Zobrazit tarify“ was). */
   trigger: ReactNode
+  /**
+   * The page's own control that opened it, not the trigger (Najdi parťáka: „Přidat“ over the
+   * limit): the dialog is open while there is one, and closing it gives the focus back to it.
+   */
+  opener?: HTMLElement | null
+  onClose?: () => void
   /**
    * The feature is unlocked (Plus just bought): the trigger goes, the dialog stays mounted, so an
    * open „Zaplaceno“ isn't torn away by the page changing under it.
@@ -48,12 +54,15 @@ export function PlusDialog({
   viewerId,
   context,
   trigger,
+  opener = null,
+  onClose,
   isTriggerHidden = false,
   onPaid,
   continueLabel,
   isOverForm = context === "membersOnly",
 }: PlusDialogProps) {
-  const [isOpen, setIsOpen] = useState(false)
+  const [isOpenHere, setIsOpenHere] = useState(false)
+  const isOpen = isOpenHere || opener !== null
   const queryClient = useQueryClient()
   // The group form stays mounted even if its offer closes before the payment tab does.
   const pendingTab = useRef<{ viewerId: string; until: number } | null>(null)
@@ -80,14 +89,20 @@ export function PlusDialog({
   const isOpenNow = useRef(false)
   const [hasOpened, setHasOpened] = useState(false)
   const paidNote = useRef<HTMLSpanElement>(null)
-  const open = () => {
-    isOpenNow.current = true
+  // outlives `opener`: the focus moves only after the closing animation
+  const returnFocusTo = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    isOpenNow.current = isOpen
+    if (opener) returnFocusTo.current = opener
+  }, [isOpen, opener])
+  const openFromTrigger = () => {
+    returnFocusTo.current = null
     setHasOpened(true)
-    setIsOpen(true)
+    setIsOpenHere(true)
   }
   const close = () => {
-    isOpenNow.current = false
-    setIsOpen(false)
+    setIsOpenHere(false)
+    onClose?.()
     if (step.kind === "paid") onPaid?.()
     setStep(FIRST_STEP)
   }
@@ -101,7 +116,7 @@ export function PlusDialog({
   return (
     <Dialog
       open={isOpen}
-      onOpenChange={(isNowOpen) => (isNowOpen ? open() : close())}
+      onOpenChange={(isNowOpen) => (isNowOpen ? openFromTrigger() : close())}
     >
       {isTriggerHidden ? null : <DialogTrigger asChild>{trigger}</DialogTrigger>}
       {isTriggerHidden && hasOpened ? (
@@ -116,10 +131,11 @@ export function PlusDialog({
       <DialogContent
         shape="panel"
         onCloseAutoFocus={(event) => {
-          // paid, the trigger is gone: the focus stays at its place, not on <body>
-          if (!paidNote.current) return
+          // The opener can be the deck button. After a form unlocks the trigger is gone.
+          const target = paidNote.current ?? returnFocusTo.current
+          if (!target?.isConnected) return
           event.preventDefault()
-          paidNote.current.focus()
+          target.focus({ preventScroll: true })
         }}
       >
         <PurchaseSteps

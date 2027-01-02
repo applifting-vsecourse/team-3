@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -47,9 +48,10 @@ const payment = (state: "pending" | "confirmed") => ({
 })
 
 beforeEach(() => {
-  api.get
-    .mockReset()
-    .mockImplementation((url: string) => (url === "plans" ? answer(plans) : answer(status("free"))))
+  api.get.mockReset().mockImplementation((url: string) => {
+    if (url === "payments/gateway") return answer({ gateway: "simulated" })
+    return url === "plans" ? answer(plans) : answer(status("free"))
+  })
   api.post
     .mockReset()
     .mockImplementation((url: string) =>
@@ -161,6 +163,58 @@ describe("PlusDialog: HobbyHub Plus where a paid feature is reached (Figma T-04,
     // the old step inside the dialog is gone; the page behind isn't refreshed under it
     expect(screen.queryByRole("heading", { name: "Zaplaceno" })).not.toBeInTheDocument()
     expect(onPaid).not.toHaveBeenCalled()
+  })
+
+  describe("opened by the page's own button too, not only by its trigger (#354)", () => {
+    const Page = ({ onPaid }: { onPaid?: () => void }) => {
+      const [opener, setOpener] = useState<HTMLElement | null>(null)
+      return (
+        <>
+          <button onClick={(event) => setOpener(event.currentTarget)}>Přidat</button>
+          <PlusDialog
+            viewerId="u1"
+            context="partners"
+            trigger={<Button type="button">Zobrazit tarify</Button>}
+            opener={opener}
+            onClose={() => setOpener(null)}
+            onPaid={onPaid}
+            continueLabel="Hledat dál"
+          />
+        </>
+      )
+    }
+    const renderPage = (onPaid?: () => void) =>
+      renderWithRouter(
+        <QueryClientProvider client={new QueryClient()}>
+          <Page onPaid={onPaid} />
+        </QueryClientProvider>,
+      )
+
+    it("uses the same receipt and return path when opened by Přidat", async () => {
+      const onPaid = vi.fn()
+      const { router } = await renderPage(onPaid)
+      await userEvent.click(screen.getByRole("button", { name: "Přidat" }))
+      await userEvent.click(await screen.findByRole("button", { name: "Pořídit Plus" }))
+      await payWithTestCard()
+
+      await waitFor(() => expect(router.state.location.pathname).toBe("/zaplaceno"))
+      expect(router.state.location.search).toEqual({ platba: "p1", odkud: "partners" })
+      expect(api.post).toHaveBeenCalledWith("payments/p1/confirm", expect.anything())
+      expect(onPaid).not.toHaveBeenCalled()
+    })
+
+    it("Esc gives the focus back to whichever of the two opened it", async () => {
+      await renderPage()
+
+      for (const name of ["Přidat", "Zobrazit tarify", "Přidat"]) {
+        await userEvent.click(screen.getByRole("button", { name }))
+        await screen.findByRole("dialog", { name: "HobbyHub Plus" })
+        await userEvent.keyboard("{Escape}")
+
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+        await waitFor(() => expect(screen.getByRole("button", { name })).toHaveFocus())
+      }
+    })
   })
 
   it("closed without paying, the page has nothing to refresh", async () => {
