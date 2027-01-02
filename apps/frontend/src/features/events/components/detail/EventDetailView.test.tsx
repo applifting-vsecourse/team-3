@@ -625,12 +625,16 @@ describe("EventDetailView", () => {
           event={anEventDetail({ approvedCount: 3, missingToMin: 1, description: "Hrajeme." })}
           management={<h2>Správa akce</h2>}
           isManagementFirst={isManagementFirst}
+          promotionOffer={<button type="button">Promovat akci</button>}
         />,
       )
 
       const management = screen.getByRole("heading", { name: "Správa akce" })
       const about = screen.getByRole("heading", { name: "O akci" })
       expect(inOrder(screen.getByText("Chybí ještě 1"), management)).toBe(true)
+      const offer = screen.getByRole("button", { name: "Promovat akci" })
+      expect(inOrder(management, offer)).toBe(isManagementFirst)
+      expect(inOrder(offer, screen.getByText("Kdy"))).toBe(true)
       expect(inOrder(management, screen.getByText("Kdy"))).toBe(isManagementFirst)
       expect(inOrder(about, management)).toBe(!isManagementFirst)
     })

@@ -50,8 +50,8 @@ export function EventDetailPhone({
           {parts.hiddenNotice}
           {parts.capacity}
           {/* what to do about the missing people, right under how many are missing */}
-          {parts.promotionOffer}
           {isManagementFirst ? parts.participants : null}
+          {parts.promotionOffer}
           {parts.facts}
           {parts.map}
           {parts.calendar}
