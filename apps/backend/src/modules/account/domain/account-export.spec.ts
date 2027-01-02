@@ -191,7 +191,6 @@ const rows = (): AccountExportRows => ({
   eventPromotions: [
     {
       source: 'plan',
-      period: '2026-11',
       startsAt: at,
       endsAt: at,
       refundedAt: null,
@@ -202,7 +201,6 @@ const rows = (): AccountExportRows => ({
   toppings: [
     {
       source: 'purchased',
-      period: null,
       startsAt: at,
       endsAt: at,
       refundedAt: null,

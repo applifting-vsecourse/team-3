@@ -672,13 +672,15 @@ export class EventsService {
       isEventOver(event, now)
         ? this.eventRepository.hasNotifiedPast(event.id)
         : false,
-      // until when it is topped and promoted: only for who pays for it, not a fellow admin
-      viewer?.isOrganizer && event.status === 'published'
+      canManageEvent(viewer) && event.status === 'published'
         ? this.eventRepository.findPlacement(event.id, now)
         : null,
     ]);
     // someone who withdrew is simply not in
     const mine = viewer?.participation ?? null;
+    // until when it is topped and promoted: only for who pays for it. A fellow admin of the
+    // group may cancel the event too, so they learn that it would cost the promotion.
+    const paid = viewer?.isOrganizer ? placement : null;
     const myParticipation = mine === 'withdrawn' ? null : mine;
     return {
       ...event,
@@ -695,8 +697,9 @@ export class EventsService {
       hiddenWithGroup: hiddenGroup?.status === 'hidden',
       saved,
       nextEvent: nextEvents?.get(event.id) ?? null,
-      promotedUntil: placement?.promotedUntil ?? null,
-      recommendedUntil: placement?.recommendedUntil ?? null,
+      promotedUntil: paid?.promotedUntil ?? null,
+      recommendedUntil: paid?.recommendedUntil ?? null,
+      hasPromotionReachedPeople: placement?.hasPromotionReachedPeople ?? false,
     };
   }
 

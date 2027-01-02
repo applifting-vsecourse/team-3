@@ -17,6 +17,8 @@ export const isPromotedAt = (
 export type EventPlacement = {
   promotedUntil: Date | null;
   recommendedUntil: Date | null;
+  /** People got the running promotion's upozornění: cancelling the event won't give it back. */
+  hasPromotionReachedPeople: boolean;
 };
 
 /**
@@ -29,21 +31,23 @@ export const placementOf = (
     promotedUntil: Date | null;
     startsAt: Date;
     status: string;
-    promotions: readonly { endsAt: Date }[];
+    promotions: readonly { endsAt: Date; notifiedCount: number }[];
   },
   now: Date,
 ): EventPlacement => {
   // The organizer may have moved the start closer since paying.
   const untilStart = (end: Date | null): Date | null =>
     end && end > event.startsAt ? event.startsAt : end;
+  const promotion =
+    event.status === 'published' && event.startsAt > now
+      ? event.promotions[0]
+      : undefined;
   return {
     promotedUntil: isPromotedAt(event, now)
       ? untilStart(event.promotedUntil)
       : null,
-    recommendedUntil:
-      event.status === 'published' && event.startsAt > now
-        ? untilStart(event.promotions[0]?.endsAt ?? null)
-        : null,
+    recommendedUntil: untilStart(promotion?.endsAt ?? null),
+    hasPromotionReachedPeople: (promotion?.notifiedCount ?? 0) > 0,
   };
 };
 

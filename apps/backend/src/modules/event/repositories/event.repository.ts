@@ -232,12 +232,12 @@ const runningPromotions = (
   now: Date,
 ): {
   where: Prisma.EventPromotionWhereInput;
-  select: { endsAt: true };
+  select: { endsAt: true; notifiedCount: true };
   orderBy: { endsAt: 'desc' };
   take: number;
 } => ({
   where: { refundedAt: null, startsAt: { lte: now }, endsAt: { gt: now } },
-  select: { endsAt: true },
+  select: { endsAt: true, notifiedCount: true },
   orderBy: { endsAt: 'desc' },
   take: 1,
 });
@@ -571,7 +571,7 @@ export class EventRepository {
   }
 
   /**
-   * Until when the event is topped and promoted, for its organizer (the caller checks who asks).
+   * Until when the event is topped and promoted, for who manages it (the caller checks who asks).
    * Nothing runs with the paid plan off.
    */
   async findPlacement(id: string, now: Date): Promise<EventPlacement | null> {
@@ -762,8 +762,8 @@ export class EventRepository {
    * Cancels the event (B-028): it is never deleted, only marked, with the
    * reason the participants see. Conditional on it still being published and
    * ahead, so of two cancels at once only one writes; false when none did.
-   * Cancelling ends the event's topping (#69) and promotion (#104) and gives the running ones
-   * back to its organizer, in the same transaction: either all happen or none.
+   * Cancelling ends the event's topping and promotion in the same transaction: either all happen
+   * or none. What the organizer gets back is decided in `premium/repositories/topping-refund`.
    */
   async cancelEvent(id: string, reason: string, now: Date): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {

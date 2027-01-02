@@ -96,7 +96,7 @@ export const plusYearSavingLabel = (prices: Plans["prices"]): string | null => {
   return `${months} ${months === 1 ? "měsíc" : months <= 4 ? "měsíce" : "měsíců"} zdarma`
 }
 
-/** „99 Kč měsíčně“, „990 Kč ročně“: Plus's price with its period. */
+/** „149 Kč měsíčně“, „1 490 Kč ročně“: Plus's price with its period. */
 export const plusPriceLabel = (product: PlusProduct, prices: Plans["prices"]): string =>
   `${formatPrice(prices[product])} ${product === "plus_year" ? "ročně" : "měsíčně"}`
 
@@ -145,6 +145,41 @@ export const balanceRefillSentence = (
   const subject = word === "topování" ? "Topování" : "Promování"
   return `${subject} z tarifu Plus se ${formatPlanDay(refillsAt)} doplní na ${perMonth}, ostatní ti zůstanou.`
 }
+
+/**
+ * When the toppings and promotions of a running Plus refill: its date, or — when Plus ends
+ * sooner — that they come with extending it. Null on Free.
+ */
+export const plusRefillSentence = (
+  { refillsIfExtendedAt, toppings }: PremiumStatus,
+  plans: Pick<Plans, "plusToppingsPerMonth" | "plusPromotionsPerMonth">,
+): string | null => {
+  if (toppings.refillsAt) return `Tobě se doplní ${formatPlanDay(toppings.refillsAt)}.`
+  return refillsIfExtendedAt ? refillIfExtendedSentence(refillsIfExtendedAt, plans) : null
+}
+
+/**
+ * The same in the window where the plan's ones ran out: when `perMonth` of them come back, or —
+ * when Plus ends sooner — that they come with extending it. Empty before the plans have loaded.
+ */
+export const usedUpRefillSentence = (
+  refillsAt: Date | null,
+  refillsIfExtendedAt: Date | null | undefined,
+  perMonth: number,
+  plans: Parameters<typeof refillIfExtendedSentence>[1] | undefined,
+): string => {
+  if (refillsAt) return ` ${refillSentence(refillsAt, perMonth)}`
+  return refillsIfExtendedAt && plans
+    ? ` ${refillIfExtendedSentence(refillsIfExtendedAt, plans)}`
+    : ""
+}
+
+/** „z Plus“: free and bought ones stay beside them, so the numbers aren't the whole balance. */
+export const refillIfExtendedSentence = (
+  refillsAt: Date,
+  plans: Pick<Plans, "plusToppingsPerMonth" | "plusPromotionsPerMonth">,
+): string =>
+  `Když Plus prodloužíš, ${formatPlanDay(refillsAt)} budeš mít z Plus zase ${plans.plusToppingsPerMonth} topování a ${promotionsCount(plans.plusPromotionsPerMonth)}.`
 
 export const PRODUCT_NAMES: Record<Product, string> = {
   plus: "Tarif Plus na měsíc",

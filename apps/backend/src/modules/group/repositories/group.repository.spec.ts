@@ -97,8 +97,8 @@ describe('GroupRepository', () => {
         'published',
         'hidden',
       ]);
-      // the published events give their running topping and promotion back, in the same
-      // transaction; the hidden ones don't, as when an organizer is blocked
+      // the published events give their running topping back, and a promotion nobody heard of,
+      // in the same transaction; the hidden ones don't, as when an organizer is blocked
       expect(prisma.topping.updateMany).toHaveBeenCalledWith({
         where: {
           eventId: { in: ['e1', 'e2'] },
@@ -112,6 +112,7 @@ describe('GroupRepository', () => {
           eventId: { in: ['e1', 'e2'] },
           refundedAt: null,
           endsAt: { gt: at },
+          notifiedCount: 0,
         },
         data: { refundedAt: at },
       });

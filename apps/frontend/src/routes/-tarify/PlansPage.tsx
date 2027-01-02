@@ -16,12 +16,13 @@ import {
   plansQueryOptions,
   premiumStatusQueryOptions,
 } from "@/features/premium/api/premiumQueryOptions"
-import type { Plans } from "@/features/premium/api/premiumSchemas"
+import type { Plans, PremiumStatus } from "@/features/premium/api/premiumSchemas"
 import { PlusPeriodToggle } from "@/features/premium/components/plus/PlusPeriodToggle"
 import {
   formatPlanDay,
   formatPrice,
   plusPriceLabel,
+  plusRefillSentence,
   plusYearSavingLabel,
   PRODUCT_SEARCH,
   TEST_PAYMENT,
@@ -75,7 +76,10 @@ const rowsOf = (plans: Plans): Row[] => [
 ]
 
 /** The questions a plan raises, answered beside the table on desktop (review #567). */
-const questionsOf = (plans: Plans): { question: string; answer: string }[] => [
+const questionsOf = (
+  plans: Plans,
+  status: PremiumStatus | undefined,
+): { question: string; answer: string }[] => [
   {
     question: "Co topování udělá?",
     answer: `${toppingFirstSentence(plans.toppingDays)}, nejdéle do svého začátku, se štítkem „Topováno“ a značkou na mapě. Topovat jde jen veřejnou akci.`,
@@ -90,15 +94,27 @@ const questionsOf = (plans: Plans): { question: string; answer: string }[] => [
   },
   {
     question: "Kdy se topování a promování z Plus doplní?",
-    answer: `Prvního dne každého měsíce, dokud máš Plus: topování na ${plans.plusToppingsPerMonth}, promování na ${plans.plusPromotionsPerMonth}. Nevyužité se do dalšího měsíce nepřevádějí, dokoupené nepropadají.`,
+    answer: [
+      `Vždycky po měsíci ode dne, kdy ti Plus začalo: když ho koupíš 22. října, doplní se 22. listopadu. Když ten den v měsíci není, platí poslední den měsíce. Topování se doplní na ${plans.plusToppingsPerMonth}, promování na ${plans.plusPromotionsPerMonth}.`,
+      status ? plusRefillSentence(status, plans) : null,
+      "Nevyužitá z Plus se nepřevádějí, dokoupená a ta zdarma na začátek nepropadají.",
+    ]
+      .filter(Boolean)
+      .join(" "),
   },
   {
     question: "Co když topovanou akci zruším?",
-    answer: "Pokud topování ještě běží, vrátí se ti.",
+    answer:
+      "Topování, které ještě běží, se ti vrátí. Promování se ti vrátí, jen když o něm ještě nikdo nedostal upozornění.",
   },
   {
     question: "Co když nemám Plus a skupina už akce jen pro členy má?",
     answer: `Zůstanou, jak jsou. Nové můžeš zakládat, dokud ti zbývají akce jen pro členy zdarma (na začátek ${plans.starterMembersOnlyEvents}), pak s Plus. Veřejné akce skupiny založíš vždycky i bez něj.`,
+  },
+  {
+    question: "Co se stane, až Plus skončí?",
+    answer:
+      "Topování a promování, která zrovna běží, doběhnou. Dokoupená a ta zdarma na začátek ti zůstanou, nevyužitá z Plus propadnou.",
   },
   {
     question: "Obnoví se Plus sám?",
@@ -264,7 +280,7 @@ export function PlansPage({ viewerId }: { viewerId: string | null }) {
                 Časté otázky
               </h2>
               <dl className="flex flex-col gap-4 text-body">
-                {questionsOf(plans.data).map(({ question, answer }) => (
+                {questionsOf(plans.data, status.data).map(({ question, answer }) => (
                   <div
                     key={question}
                     className="flex flex-col gap-1"

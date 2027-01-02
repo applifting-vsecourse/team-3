@@ -7,16 +7,16 @@ import { plansQueryOptions } from "@/features/premium/api/premiumQueryOptions"
 import type { Product, ToppingState } from "@/features/premium/api/premiumSchemas"
 import {
   formatPrice,
-  refillSentence,
   TEST_PAYMENT,
   TOPPING_WHERE,
   toppingDaysLabel,
+  usedUpRefillSentence,
 } from "@/features/premium/lib/premiumCopy"
 
 /**
  * No topping left (PO 29. 11.): Plus with 3 a month, or one topping. Both are paid for right
  * here in the dialog (PO 7. 12.), „Co obsahuje Plus“ opens the offer in it too. Plus already
- * running offers only the single one and says when the month's 3 come back.
+ * running offers only the single one and says when the 3 from Plus come back.
  */
 export function BuyTopping({
   state,
@@ -37,7 +37,7 @@ export function BuyTopping({
         <DialogTitle>{hasPlus ? "Topování ti došlo" : "Topovat akci"}</DialogTitle>
         <DialogDescription>
           {hasPlus
-            ? `Tento měsíc máš všechna topování z Plus použitá.${state.toppings.refillsAt ? ` ${refillSentence(state.toppings.refillsAt, perMonth)}` : ""} Další můžeš dokoupit.`
+            ? `Tento měsíc máš všechna topování z Plus použitá.${usedUpRefillSentence(state.toppings.refillsAt, state.refillsIfExtendedAt, perMonth, plans.data)} Další můžeš dokoupit.`
             : `Topovaná akce je ${plans.data ? `až ${toppingDaysLabel(plans.data.toppingDays)} ` : ""}${TOPPING_WHERE}, se štítkem „Topováno“. Plus má ${perMonth} topování každý měsíc, jedno jde dokoupit i bez něj.`}
         </DialogDescription>
       </DialogHeader>

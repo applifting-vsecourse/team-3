@@ -53,6 +53,12 @@ class PlacementDto {
   isRefunded!: boolean;
 
   @ApiProperty({
+    description:
+      'The event was cancelled and the promotion didn’t go back: people had been told of it',
+  })
+  isCutShort!: boolean;
+
+  @ApiProperty({
     type: Number,
     nullable: true,
     description:

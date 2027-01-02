@@ -590,6 +590,7 @@ describe('EventsService.getEventDetail', () => {
     const placement = {
       promotedUntil: new Date('2026-10-24T10:00:00.000Z'),
       recommendedUntil: new Date('2026-10-23T10:00:00.000Z'),
+      hasPromotionReachedPeople: true,
     };
 
     it('the organizer gets both ends', async () => {
@@ -602,10 +603,7 @@ describe('EventsService.getEventDetail', () => {
       expect(repository.findPlacement).toHaveBeenCalledWith('e1', now);
     });
 
-    it.each([
-      ['a visitor', null],
-      ['a fellow admin of the group', 'u9'],
-    ])('%s doesn’t, and it isn’t even read', async (_, viewerId) => {
+    it('a fellow admin of the group, who may cancel it, only that people were told', async () => {
       const { repository, service } = setup(
         aDetail({ group: { id: 'g1', name: 'Deskovkáři Karlín' } }),
       );
@@ -613,8 +611,31 @@ describe('EventsService.getEventDetail', () => {
       repository.findPlacement.mockResolvedValue(placement);
 
       await expect(
+        service.getEventDetail('e1', 'u9', now),
+      ).resolves.toMatchObject({
+        promotedUntil: null,
+        recommendedUntil: null,
+        hasPromotionReachedPeople: true,
+      });
+    });
+
+    it.each([
+      ['a visitor', null],
+      ['a member of the group', 'u9'],
+    ])('%s doesn’t, and it isn’t even read', async (_, viewerId) => {
+      const { repository, service } = setup(
+        aDetail({ group: { id: 'g1', name: 'Deskovkáři Karlín' } }),
+      );
+      repository.findGroupStanding.mockResolvedValue('member');
+      repository.findPlacement.mockResolvedValue(placement);
+
+      await expect(
         service.getEventDetail('e1', viewerId, now),
-      ).resolves.toMatchObject({ promotedUntil: null, recommendedUntil: null });
+      ).resolves.toMatchObject({
+        promotedUntil: null,
+        recommendedUntil: null,
+        hasPromotionReachedPeople: false,
+      });
       expect(repository.findPlacement).not.toHaveBeenCalled();
     });
   });

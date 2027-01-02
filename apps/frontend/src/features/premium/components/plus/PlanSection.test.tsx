@@ -12,7 +12,7 @@ vi.mock("@/lib/api-client", () => ({ api }))
 
 const answer = (body: unknown) => ({ json: () => Promise.resolve(body) })
 const plans = {
-  prices: { plus: 99, plus_year: 990, topping: 49, promotion: 99 },
+  prices: { plus: 149, plus_year: 1490, topping: 49, promotion: 99 },
   plusToppingsPerMonth: 3,
   plusPromotionsPerMonth: 1,
   promotionDays: 3,
@@ -95,6 +95,26 @@ describe("PlanSection in Můj profil (#354)", () => {
 
     expect(
       await screen.findByText("Žádné promování ti nezbývá. Doplní se 1. 12. 2026 na 1."),
+    ).toBeVisible()
+  })
+
+  it("Plus ending before the refill: it comes with extending Plus", async () => {
+    const used = { fromPlan: 1, starter: 0, purchased: 0, total: 1, refillsAt: null }
+    status = () =>
+      answer({
+        plan: "plus",
+        plusValidUntil: "2026-11-22T10:00:00.000Z",
+        toppings: used,
+        promotions: used,
+        refillsIfExtendedAt: "2026-11-22T10:00:00.000Z",
+        starterMembersOnlyLeft: 0,
+      })
+    await renderSection()
+
+    expect(
+      await screen.findByText(
+        "Když Plus prodloužíš, 22. 11. 2026 budeš mít z Plus zase 3 topování a 1 promování.",
+      ),
     ).toBeVisible()
   })
 

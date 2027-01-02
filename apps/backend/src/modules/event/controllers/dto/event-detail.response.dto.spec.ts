@@ -173,13 +173,22 @@ describe('EventDetailResponseDto.fromDomain', () => {
     const recommendedUntil = new Date('2026-10-23T16:30:00.000Z');
     expect(
       EventDetailResponseDto.fromDomain(
-        aView({ promotedUntil, recommendedUntil }),
+        aView({
+          promotedUntil,
+          recommendedUntil,
+          hasPromotionReachedPeople: true,
+        }),
         NOBODY,
       ),
-    ).toMatchObject({ promotedUntil, recommendedUntil });
+    ).toMatchObject({
+      promotedUntil,
+      recommendedUntil,
+      hasPromotionReachedPeople: true,
+    });
     expect(EventDetailResponseDto.fromDomain(aView(), NOBODY)).toMatchObject({
       promotedUntil: null,
       recommendedUntil: null,
+      hasPromotionReachedPeople: false,
     });
   });
 });

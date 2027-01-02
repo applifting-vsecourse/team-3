@@ -10,6 +10,7 @@ import { BandButton } from "@/components/PageBand/BandButton"
 import { Button } from "@/components/ui/button"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
+import { cancelPromotionNote } from "@/features/events/lib/cancelPromotionNote"
 import { editRefusal } from "@/features/events/lib/editRefusal"
 
 import { CANCEL_EVENT_NOTICE, CancelEventDialog } from "./CancelEventDialog"
@@ -120,6 +121,7 @@ export function EventCancelSection({
         isPending={isCancelling}
         onCancel={onCancel}
         triggerVariant="ghost"
+        promotionNote={cancelPromotionNote(event)}
         className={DESTRUCTIVE_TRIGGER_CLASS}
       />
     </DestructiveSection>

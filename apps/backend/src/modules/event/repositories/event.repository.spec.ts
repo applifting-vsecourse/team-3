@@ -252,14 +252,20 @@ describe('EventRepository.cancelEvent', () => {
     expect(prisma.eventPromotion.updateMany).not.toHaveBeenCalled();
   });
 
-  it('ends the promotion and gives the running one back in the same transaction (#104)', async () => {
+  it('gives back a promotion nobody heard of, in the same transaction', async () => {
     const prisma = setup(1);
 
     await expect(
       new EventRepository(prisma, premiumOn).cancelEvent('e1', 'Důvod', now),
     ).resolves.toBe(true);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     expect(prisma.eventPromotion.updateMany).toHaveBeenCalledWith({
-      where: { eventId: { in: ['e1'] }, refundedAt: null, endsAt: { gt: now } },
+      where: {
+        eventId: { in: ['e1'] },
+        refundedAt: null,
+        endsAt: { gt: now },
+        notifiedCount: 0,
+      },
       data: { refundedAt: now },
     });
   });
@@ -1409,12 +1415,16 @@ describe('EventRepository.findPlacement', () => {
       status: 'published',
       startsAt: new Date('2026-10-25T10:00:00.000Z'),
       promotedUntil: null,
-      promotions: [{ endsAt: until }],
+      promotions: [{ endsAt: until, notifiedCount: 3 }],
     } as never);
 
     await expect(
       new EventRepository(prisma, premiumOn).findPlacement('e1', now),
-    ).resolves.toEqual({ promotedUntil: null, recommendedUntil: until });
+    ).resolves.toEqual({
+      promotedUntil: null,
+      recommendedUntil: until,
+      hasPromotionReachedPeople: true,
+    });
   });
 
   it('nothing with the paid plan off, without asking', async () => {

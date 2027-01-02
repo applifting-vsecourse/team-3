@@ -44,7 +44,7 @@ describe("placementStatus", () => {
     )
   })
 
-  it("a cancelled event: it came back", () => {
+  it("a cancelled event: whether it came back", () => {
     const refunded = { ...ended, isRefunded: true }
     expect(placementStatus(aPlacement(refunded), now)).toBe(
       "Akce je zrušená, topování se ti vrátilo",
@@ -52,6 +52,8 @@ describe("placementStatus", () => {
     expect(placementStatus(aPlacement({ ...refunded, kind: "promotion" }), now)).toBe(
       "Akce je zrušená, promování se ti vrátilo",
     )
+    const cutShort = aPlacement({ ...ended, kind: "promotion", isCutShort: true })
+    expect(placementStatus(cutShort, now)).toBe("Akce je zrušená, promování se nevrátilo")
   })
 })
 

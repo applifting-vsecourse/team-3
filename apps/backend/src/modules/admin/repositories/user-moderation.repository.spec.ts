@@ -253,9 +253,9 @@ describe('UserModerationRepository.blockUser (PO 26. 11., B-063)', () => {
         select: { id: true },
       });
     }
-    // the published one gives its topping and promotion back, as a cancellation does (#69, #104)
+    // the published one ends its topping and promotion, as a cancellation does
     expect(prisma.topping.updateMany).toHaveBeenCalledTimes(1);
-    expect(prisma.eventPromotion.updateMany).toHaveBeenCalledTimes(1);
+    expect(prisma.eventPromotion.updateMany).toHaveBeenCalledTimes(2);
     // nothing deactivated, so nothing comes back with unblocking
     expect(prisma.event.updateMany).not.toHaveBeenCalled();
     expect(prisma.report.updateMany).toHaveBeenLastCalledWith({

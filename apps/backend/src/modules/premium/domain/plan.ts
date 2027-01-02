@@ -1,12 +1,12 @@
 import {
+  addPragueMonths,
   pragueDayOf,
-  startOfPragueDay,
 } from '@/modules/event/domain/prague-day';
 import type { RequestPlan } from '@/modules/friendship/domain/request-limit';
 
 /**
- * Tarify (#354, PO 29. 11.): Free and Plus. Plus is monthly and holds 3 toppings a calendar
- * month in Prague (#69); unused ones don't carry over (Tinder Gold, Bumble Premium alike).
+ * Tarify: Free and Plus. Plus holds 3 toppings a month, counted from the day it was bought;
+ * unused ones don't carry over (Tinder Gold, Bumble Premium alike).
  * A topping can also be bought one at a time, without Plus.
  */
 export const PLANS = ['free', 'plus'] as const satisfies readonly RequestPlan[];
@@ -20,13 +20,14 @@ export const PRODUCTS = ['plus', 'plus_year', 'topping', 'promotion'] as const;
 export type Product = (typeof PRODUCTS)[number];
 
 /**
- * Kč, whole crowns. A proposal for the PO (#354), in one place. A promotion reaches up to 200
- * people with an upozornění, so it costs more than a topping; a month of Plus holds one. A year
- * of Plus costs ten months („2 měsíce zdarma“, as Spotify, Strava and Duolingo price theirs).
+ * Kč, whole crowns, by the team's pricing model. A promotion reaches up to 200 people with an
+ * upozornění, so it costs more than a topping. A month of Plus costs more than one promotion and
+ * less than what it holds bought one by one. A year costs ten months („2 měsíce zdarma“, as
+ * Spotify, Strava and Duolingo price theirs). A payment keeps the amount it was created with.
  */
 export const PRICES: Record<Product, number> = {
-  plus: 99,
-  plus_year: 990,
+  plus: 149,
+  plus_year: 1490,
   topping: 49,
   promotion: 99,
 };
@@ -75,53 +76,90 @@ export const planOf = (
     ? 'plus'
     : 'free';
 
-/** „2026-11“: the Prague calendar month of the instant, the period of the plan's toppings. */
-export const pragueMonthOf = (instant: Date): string =>
-  pragueDayOf(instant).slice(0, 7);
-
-/** Prague midnight starting the instant's month. */
-export const startOfPragueMonth = (instant: Date): Date =>
-  startOfPragueDay(`${pragueMonthOf(instant)}-01`);
-
-/** Prague midnight starting the month after the instant's: when the plan's toppings refill. */
-export const startOfNextPragueMonth = (instant: Date): Date => {
-  const [year, month] = pragueMonthOf(instant).split('-').map(Number);
-  const next = month === 12 ? [year + 1, 1] : [year, month + 1];
-  return startOfPragueDay(`${next[0]}-${String(next[1]).padStart(2, '0')}-01`);
-};
+/** The user's Plus: since when it runs without a break and until when it is paid. */
+export type PlusSubscription = { startedAt: Date; validUntil: Date };
 
 /**
  * Until when Plus lasts after one more paid month (or `months`, 12 for a year): calendar months
  * from now, or from the end of the period still running (paying early never loses days).
- * 31. 1. + 1 month is the last day of February, not 3. 3.; 29. 2. + 12 months is 28. 2.
  */
 export const plusValidUntilAfterPayment = (
   current: Date | null,
   now: Date,
   months = 1,
-): Date => {
-  const from = current !== null && current > now ? current : now;
-  const next = new Date(from.getTime());
-  const day = next.getUTCDate();
-  next.setUTCDate(1);
-  next.setUTCMonth(next.getUTCMonth() + months);
-  const lastDay = new Date(
-    Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0),
-  ).getUTCDate();
-  next.setUTCDate(Math.min(day, lastDay));
-  return next;
+): Date =>
+  addPragueMonths(current !== null && current > now ? current : now, months);
+
+/**
+ * Plus after a payment. Extended while it still runs, it keeps its start, so its toppings refill
+ * on the same day of the month as before; bought anew, it starts now.
+ */
+export const plusAfterPayment = (
+  current: PlusSubscription | null,
+  now: Date,
+  months: number,
+): PlusSubscription => ({
+  startedAt:
+    current !== null && current.validUntil > now ? current.startedAt : now,
+  validUntil: plusValidUntilAfterPayment(
+    current?.validUntil ?? null,
+    now,
+    months,
+  ),
+});
+
+/** How many whole months of Plus have passed since it started. */
+const plusMonthsPassed = (startedAt: Date, now: Date): number => {
+  const [fromYear, fromMonth] = pragueDayOf(startedAt).split('-').map(Number);
+  const [year, month] = pragueDayOf(now).split('-').map(Number);
+  const months = (year - fromYear) * 12 + month - fromMonth;
+  // this calendar month's refill may still be ahead
+  return Math.max(
+    0,
+    addPragueMonths(startedAt, months) > now ? months - 1 : months,
+  );
 };
 
 /**
- * When the plan's toppings refill: the next Prague month, while Plus still lasts then;
- * null on Free or when Plus ends before it (the profile then says until when Plus lasts).
+ * When the running month of Plus began: what the plan holds is counted from then. Each month is
+ * counted from the start of Plus, not from the previous refill, so 31. 1. → 28. 2. → 31. 3.
+ * Without Plus nothing comes from the plan, whatever the period is.
  */
-export const nextRefillAt = (
-  plan: Plan,
-  plusValidUntil: Date | null,
+export const planPeriodStart = (
+  subscription: PlusSubscription | null,
   now: Date,
-): Date | null => {
-  if (plan !== 'plus' || plusValidUntil === null) return null;
-  const refill = startOfNextPragueMonth(now);
-  return plusValidUntil > refill ? refill : null;
+): Date =>
+  subscription === null
+    ? now
+    : addPragueMonths(
+        subscription.startedAt,
+        plusMonthsPassed(subscription.startedAt, now),
+      );
+
+/** When the plan's toppings and promotions refill; both null on Free. */
+export type PlanRefill = {
+  /** The next refill, while Plus is paid beyond it. */
+  refillsAt: Date | null;
+  /** Plus ends first: when they would refill if it was extended. */
+  refillsIfExtendedAt: Date | null;
+};
+
+/** The next refill: a month of Plus after the last one (`planPeriodStart`). */
+export const planRefill = (
+  plan: Plan,
+  subscription: PlusSubscription | null,
+  now: Date,
+): PlanRefill => {
+  if (plan !== 'plus' || subscription === null) {
+    return { refillsAt: null, refillsIfExtendedAt: null };
+  }
+  const { startedAt, validUntil } = subscription;
+  const refill = addPragueMonths(
+    startedAt,
+    plusMonthsPassed(startedAt, now) + 1,
+  );
+  // ending exactly then, the paid months are used up
+  return validUntil > refill
+    ? { refillsAt: refill, refillsIfExtendedAt: null }
+    : { refillsAt: null, refillsIfExtendedAt: refill };
 };

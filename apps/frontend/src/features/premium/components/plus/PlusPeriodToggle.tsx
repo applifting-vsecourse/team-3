@@ -3,7 +3,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import type { PlusProduct } from "@/features/premium/lib/premiumCopy"
 
 /**
- * „Měsíčně / Ročně · 990 Kč“ for Plus (#354) on /tarify and /platba, as Figma T-02r / T-02rd
+ * „Měsíčně / Ročně · 1 490 Kč“ for Plus (#354) on /tarify and /platba, as Figma T-02r / T-02rd
  * draw it: one rounded control with two segments of the same width, the picked one dark, the
  * year's price in its segment. `saving` („2 měsíce zdarma“) follows under it as a quiet line.
  * The kit's single-choice `ToggleGroup`, so it reads as one choice of two; 40 px high for touch.
@@ -18,7 +18,7 @@ export function PlusPeriodToggle({
   value: PlusProduct
   onChange: (product: PlusProduct) => void
   saving: string | null
-  /** „990 Kč“: a year of Plus, from the API's prices. */
+  /** „1 490 Kč“: a year of Plus, from the API's prices. */
   yearPrice: string
   /** While paying: the payment under way is for the period picked when „Zaplatit“ was clicked. */
   isDisabled?: boolean

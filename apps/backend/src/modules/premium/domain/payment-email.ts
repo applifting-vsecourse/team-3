@@ -17,7 +17,7 @@ const dayOf = new Intl.DateTimeFormat('cs-CZ', {
   timeZone: 'Europe/Prague',
 });
 
-/** „990 Kč“, the space before Kč unbreakable. */
+/** „1 490 Kč“, the space before Kč unbreakable. */
 export const formatCrowns = (crowns: number): string =>
   `${crowns.toLocaleString('cs-CZ')}\u00a0Kč`;
 

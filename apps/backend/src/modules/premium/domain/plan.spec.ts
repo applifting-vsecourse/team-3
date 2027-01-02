@@ -1,15 +1,14 @@
 import {
-  nextRefillAt,
   PAYMENT_TYPE_OF,
   planOf,
+  planPeriodStart,
+  planRefill,
+  plusAfterPayment,
   plusMonthsOf,
   plusValidUntilAfterPayment,
-  pragueMonthOf,
   PRICES,
   productOf,
   PRODUCTS,
-  startOfNextPragueMonth,
-  startOfPragueMonth,
 } from './plan';
 
 const at = (iso: string): Date => new Date(iso);
@@ -28,35 +27,6 @@ describe('planOf (#354)', () => {
     ['the paid plan is switched off', at('2026-12-29T10:00:00.000Z'), false],
   ])('Free when %s', (_, validUntil, isEnabled) => {
     expect(planOf(validUntil, now, isEnabled)).toBe('free');
-  });
-});
-
-describe('Prague months', () => {
-  it('the month is Prague’s: 30. 11. 23:30 UTC is already December there', () => {
-    expect(pragueMonthOf(at('2026-11-30T22:59:00.000Z'))).toBe('2026-11');
-    expect(pragueMonthOf(at('2026-11-30T23:00:00.000Z'))).toBe('2026-12');
-  });
-
-  it('the month starts at Prague midnight of the 1st', () => {
-    expect(startOfPragueMonth(at('2026-12-01T09:00:00.000Z'))).toEqual(
-      at('2026-11-30T23:00:00.000Z'),
-    );
-    expect(startOfPragueMonth(at('2026-06-10T12:00:00.000Z'))).toEqual(
-      at('2026-05-31T22:00:00.000Z'),
-    );
-  });
-
-  it('the refill is Prague midnight of the next month, also over the new year', () => {
-    expect(startOfNextPragueMonth(at('2026-11-15T12:00:00.000Z'))).toEqual(
-      at('2026-11-30T23:00:00.000Z'),
-    );
-    expect(startOfNextPragueMonth(at('2026-12-31T12:00:00.000Z'))).toEqual(
-      at('2026-12-31T23:00:00.000Z'),
-    );
-    // summer time: midnight is 22:00 UTC
-    expect(startOfNextPragueMonth(at('2026-06-10T12:00:00.000Z'))).toEqual(
-      at('2026-06-30T22:00:00.000Z'),
-    );
   });
 });
 
@@ -123,25 +93,117 @@ describe('products and payment types (#354)', () => {
   it('a year costs ten months: 2 months free', () => {
     expect(PRICES.plus_year).toBe(PRICES.plus * 10);
   });
+
+  it('a month of Plus costs more than one promotion, less than what it holds', () => {
+    expect(PRICES.plus).toBeGreaterThan(PRICES.promotion);
+    expect(PRICES.plus).toBeLessThan(3 * PRICES.topping + PRICES.promotion);
+  });
 });
 
-describe('nextRefillAt', () => {
-  const now = at('2026-11-29T10:00:00.000Z');
-  const december = at('2026-11-30T23:00:00.000Z');
+describe('plusAfterPayment', () => {
+  const bought = at('2026-10-22T10:00:00.000Z');
 
-  it('Plus lasting into the next month refills at its start', () => {
-    expect(nextRefillAt('plus', at('2026-12-29T10:00:00.000Z'), now)).toEqual(
-      december,
+  it('bought for the first time: Plus starts now', () => {
+    expect(plusAfterPayment(null, bought, 1)).toEqual({
+      startedAt: bought,
+      validUntil: at('2026-11-22T11:00:00.000Z'),
+    });
+  });
+
+  it('extended before it ends: the start stays, so does the day of the refill', () => {
+    const plus = plusAfterPayment(null, bought, 1);
+    expect(plusAfterPayment(plus, at('2026-11-10T09:00:00.000Z'), 1)).toEqual({
+      startedAt: bought,
+      validUntil: at('2026-12-22T11:00:00.000Z'),
+    });
+  });
+
+  it('bought again after it ended: a new start', () => {
+    const again = at('2026-12-05T09:00:00.000Z');
+    const plus = plusAfterPayment(null, bought, 1);
+    expect(plusAfterPayment(plus, again, 1)).toEqual({
+      startedAt: again,
+      validUntil: at('2027-01-05T09:00:00.000Z'),
+    });
+  });
+});
+
+describe('the month of Plus: planPeriodStart and planRefill', () => {
+  const startedAt = at('2026-10-22T10:00:00.000Z');
+  const aYear = { startedAt, validUntil: at('2027-10-22T10:00:00.000Z') };
+
+  it('bought 22. 10.: the 1st of the month changes nothing, the refill is on 22. 11.', () => {
+    const now = at('2026-11-01T12:00:00.000Z');
+    expect(planPeriodStart(aYear, now)).toEqual(startedAt);
+    expect(planRefill('plus', aYear, now)).toEqual({
+      refillsAt: at('2026-11-22T11:00:00.000Z'),
+      refillsIfExtendedAt: null,
+    });
+  });
+
+  it('from the refill on a new month runs', () => {
+    const refill = at('2026-11-22T11:00:00.000Z');
+    expect(planPeriodStart(aYear, new Date(refill.getTime() - 1))).toEqual(
+      startedAt,
+    );
+    expect(planPeriodStart(aYear, refill)).toEqual(refill);
+    expect(planRefill('plus', aYear, refill).refillsAt).toEqual(
+      at('2026-12-22T11:00:00.000Z'),
     );
   });
 
-  it('Plus ending before then: no refill (the profile says until when it lasts)', () => {
+  it('bought on the 31st: the last day of a shorter month, then the 31st again', () => {
+    const plus = {
+      startedAt: at('2027-01-31T10:00:00.000Z'),
+      validUntil: at('2028-01-31T10:00:00.000Z'),
+    };
+    const february = at('2027-02-28T10:00:00.000Z');
     expect(
-      nextRefillAt('plus', at('2026-11-30T20:00:00.000Z'), now),
-    ).toBeNull();
+      planRefill('plus', plus, at('2027-02-10T10:00:00.000Z')).refillsAt,
+    ).toEqual(february);
+    expect(planPeriodStart(plus, at('2027-03-30T10:00:00.000Z'))).toEqual(
+      february,
+    );
+    // summer time since 28. 3.
+    expect(planRefill('plus', plus, february).refillsAt).toEqual(
+      at('2027-03-31T09:00:00.000Z'),
+    );
+  });
+
+  it.each(['2026-10-01T08:00:00.000Z', '2026-10-22T08:00:00.000Z'])(
+    'one month of Plus is one refill, whenever it was bought (%s)',
+    (bought) => {
+      const plus = plusAfterPayment(null, at(bought), 1);
+      const periods = new Set<number>();
+      for (
+        let time = plus.startedAt.getTime();
+        time < plus.validUntil.getTime();
+        time += 60 * 60 * 1000
+      ) {
+        periods.add(planPeriodStart(plus, new Date(time)).getTime());
+      }
+      expect(periods.size).toBe(1);
+    },
+  );
+
+  it('Plus ends first: no refill, and when it would come if extended', () => {
+    const plus = plusAfterPayment(null, startedAt, 1);
+    const now = at('2026-11-10T09:00:00.000Z');
+    const november = at('2026-11-22T11:00:00.000Z');
+    expect(planRefill('plus', plus, now)).toEqual({
+      refillsAt: null,
+      refillsIfExtendedAt: november,
+    });
+    expect(planRefill('plus', plusAfterPayment(plus, now, 1), now)).toEqual({
+      refillsAt: november,
+      refillsIfExtendedAt: null,
+    });
   });
 
   it('Free never refills', () => {
-    expect(nextRefillAt('free', null, now)).toBeNull();
+    const none = { refillsAt: null, refillsIfExtendedAt: null };
+    const now = at('2027-11-01T09:00:00.000Z');
+    expect(planRefill('free', null, now)).toEqual(none);
+    expect(planRefill('free', aYear, now)).toEqual(none);
   });
 });

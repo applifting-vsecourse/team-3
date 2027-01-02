@@ -18,9 +18,10 @@ import {
   type Placement,
 } from '@/modules/premium/domain/placement';
 import {
-  nextRefillAt,
   PAYMENT_TYPE_OF,
   planOf,
+  planPeriodStart,
+  planRefill,
   PLUS_TOPPINGS_PER_MONTH,
   PRICES,
   productOf,
@@ -74,6 +75,8 @@ export type PremiumStatus = {
   toppings: ToppingBalance & { refillsAt: Date | null };
   /** Promotions (#104): 1 a month in Plus, starter and bought ones never expire. */
   promotions: ToppingBalance & { refillsAt: Date | null };
+  /** Plus ends before the next refill: when both would refill if it was extended. */
+  refillsIfExtendedAt: Date | null;
   /** Members-only events left without Plus; the same number while Plus runs and after it. */
   starterMembersOnlyLeft: number;
 };
@@ -96,6 +99,7 @@ export type ToppingState = {
   promotedUntil: Date | null;
   endsAtIfToppedNow: Date | null;
   toppings: PremiumStatus['toppings'];
+  refillsIfExtendedAt: Date | null;
   plan: Plan;
 };
 
@@ -110,6 +114,7 @@ export type PromotionState = {
   recommendedUntil: Date | null;
   endsAtIfPromotedNow: Date | null;
   promotions: PremiumStatus['promotions'];
+  refillsIfExtendedAt: Date | null;
   plan: Plan;
 };
 
@@ -313,7 +318,7 @@ export class PremiumService {
   async planOf(userId: string, now: Date = new Date()): Promise<Plan> {
     if (!this.isEnabled) return 'free';
     return planOf(
-      await this.repository.plusValidUntil(userId),
+      (await this.repository.plusSubscription(userId))?.validUntil ?? null,
       now,
       this.isEnabled,
     );
@@ -321,15 +326,20 @@ export class PremiumService {
 
   /** Můj profil: the plan, the toppings left and when they refill. */
   async status(userId: string, now: Date = new Date()): Promise<PremiumStatus> {
-    const [plusValidUntil, counts, promotionCounts, membersOnlyUsed] =
-      await Promise.all([
-        this.repository.plusValidUntil(userId),
-        this.repository.toppingCounts(userId, now),
-        this.repository.promotionCounts(userId, now),
-        this.repository.starterMembersOnlyUsed(userId),
-      ]);
+    const subscription = await this.repository.plusSubscription(userId);
+    const plusValidUntil = subscription?.validUntil ?? null;
+    const periodStart = planPeriodStart(subscription, now);
+    const [counts, promotionCounts, membersOnlyUsed] = await Promise.all([
+      this.repository.toppingCounts(userId, periodStart),
+      this.repository.promotionCounts(userId, periodStart),
+      this.repository.starterMembersOnlyUsed(userId),
+    ]);
     const plan = planOf(plusValidUntil, now, this.isEnabled);
-    const refillsAt = nextRefillAt(plan, plusValidUntil, now);
+    const { refillsAt, refillsIfExtendedAt } = planRefill(
+      plan,
+      subscription,
+      now,
+    );
     return {
       plan,
       // an ended Plus is no Plus: it isn't shown as „do 3. 11.“
@@ -339,6 +349,7 @@ export class PremiumService {
         ...promotionBalance({ plan, ...promotionCounts }),
         refillsAt,
       },
+      refillsIfExtendedAt,
       starterMembersOnlyLeft: starterMembersOnlyLeft(membersOnlyUsed),
     };
   }
@@ -456,6 +467,7 @@ export class PremiumService {
       endsAtIfToppedNow:
         refusal === null ? toppingEndsAt(now, event.startsAt) : null,
       toppings: status.toppings,
+      refillsIfExtendedAt: status.refillsIfExtendedAt,
       plan: status.plan,
     };
   }
@@ -512,6 +524,7 @@ export class PremiumService {
       endsAtIfPromotedNow:
         refusal === null ? promotionEndsAt(now, event.startsAt) : null,
       promotions: status.promotions,
+      refillsIfExtendedAt: status.refillsIfExtendedAt,
       plan: status.plan,
     };
   }
