@@ -19,7 +19,7 @@ export function ActivityCards({
   onToggle: (activity: Activity) => void
 }) {
   return (
-    <ul className="grid grid-cols-2 gap-3 p-1 md:grid-cols-4">
+    <ul className="grid grid-cols-2 gap-3 p-1">
       {choices.map(({ activity, category }, index) => {
         const isPicked = pickedIds.includes(activity.id)
         const isOut = isFull && !isPicked

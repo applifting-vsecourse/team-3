@@ -14,7 +14,7 @@ export function CategoryCards({
   onOpen: (id: string) => void
 }) {
   return (
-    <ul className="grid grid-cols-2 gap-3 p-1 md:grid-cols-4">
+    <ul className="grid grid-cols-2 gap-3 p-1">
       {categories.map((category, index) => {
         const count = category.activities.filter(({ id }) => pickedIds.includes(id)).length
         return (

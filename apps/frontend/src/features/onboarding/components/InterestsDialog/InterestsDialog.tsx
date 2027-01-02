@@ -45,7 +45,7 @@ export function InterestsDialog(props: Omit<InterestsBrowserProps, "searchRef" |
   const done = (
     <Button
       type="button"
-      className="min-h-11 w-full shrink-0 font-semibold"
+      className="min-h-11 w-full shrink-0 font-semibold md:w-auto md:self-start"
     >
       Hotovo
     </Button>
