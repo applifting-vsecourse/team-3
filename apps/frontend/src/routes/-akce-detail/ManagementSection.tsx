@@ -14,15 +14,24 @@ type ManagementSectionProps = {
   /** Who may report a rating. */
   user: ReportViewer
   state: EventManagementState
+  /** The offer to promote says how many are missing, so the section doesn't. */
+  hasPromotionOffer: boolean
 }
 
 /** The organizer's „Správa akce“, with „Nahlásit“ from the reports feature at the ratings. */
-export function ManagementSection({ event, viewerId, user, state }: ManagementSectionProps) {
+export function ManagementSection({
+  event,
+  viewerId,
+  user,
+  state,
+  hasPromotionOffer,
+}: ManagementSectionProps) {
   return (
     <EventManagement
       event={event}
       viewerId={viewerId}
       state={state}
+      isShareStepHidden={hasPromotionOffer}
       // #67: a participant's rating the organizer finds offensive, spam or spiteful
       renderRatingReport={(rating) =>
         canReportRating({ authorId: rating.author.id }, user) ? (

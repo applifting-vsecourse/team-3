@@ -13,6 +13,40 @@ export const isPromotedAt = (
   event.promotedUntil > now &&
   event.startsAt > now;
 
+/** Until when the event's topping and promotion run; null for what doesn't run. */
+export type EventPlacement = {
+  promotedUntil: Date | null;
+  recommendedUntil: Date | null;
+};
+
+/**
+ * What the organizer sees of the event they pay for: until when it is topped and promoted.
+ * `promotions` are the running ones, the last to end first. A promotion shows the event only
+ * while it is published and ahead, the same as a topping.
+ */
+export const placementOf = (
+  event: {
+    promotedUntil: Date | null;
+    startsAt: Date;
+    status: string;
+    promotions: readonly { endsAt: Date }[];
+  },
+  now: Date,
+): EventPlacement => {
+  // The organizer may have moved the start closer since paying.
+  const untilStart = (end: Date | null): Date | null =>
+    end && end > event.startsAt ? event.startsAt : end;
+  return {
+    promotedUntil: isPromotedAt(event, now)
+      ? untilStart(event.promotedUntil)
+      : null,
+    recommendedUntil:
+      event.status === 'published' && event.startsAt > now
+        ? untilStart(event.promotions[0]?.endsAt ?? null)
+        : null,
+  };
+};
+
 /**
  * Whether a list puts topped events first (#69): an upcoming list with a place — a locality, an
  * okolí or a map area. Without one it is all of Czechia, e.g. the nearest events of an empty
