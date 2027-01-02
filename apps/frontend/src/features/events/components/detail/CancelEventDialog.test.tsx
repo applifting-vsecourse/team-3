@@ -66,6 +66,20 @@ describe("CancelEventDialog", () => {
     expect(screen.getByLabelText("Důvod zrušení *")).toHaveValue("Pozdě")
   })
 
+  it("says what happens to a running promotion before it is confirmed", async () => {
+    render(
+      <CancelEventDialog
+        isPending={false}
+        onCancel={vi.fn()}
+        promotionNote="Promování se nevrátí, lidem v okolí už jsme o akci řekli."
+      />,
+    )
+
+    expect(await open()).toHaveAccessibleDescription(
+      /volné místo\. Promování se nevrátí, lidem v okolí už jsme o akci řekli\.$/,
+    )
+  })
+
   it("the confirming button is the destructive one, disabled while cancelling", async () => {
     render(
       <CancelEventDialog

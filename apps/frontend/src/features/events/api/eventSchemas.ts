@@ -124,6 +124,8 @@ export const eventDetailSchema = publicEventSchema.extend({
   /** Until when the topping and the promotion run: only for its organizer, who pays for them. */
   promotedUntil: z.coerce.date().nullish(),
   recommendedUntil: z.coerce.date().nullish(),
+  /** People got the running promotion's upozornění: cancelling the event won't give it back. */
+  hasPromotionReachedPeople: z.boolean().nullish(),
 })
 
 export type EventDetail = z.infer<typeof eventDetailSchema>

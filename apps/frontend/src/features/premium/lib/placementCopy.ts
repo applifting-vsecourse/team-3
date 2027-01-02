@@ -11,7 +11,7 @@ const KINDS = {
 /**
  * A row's line under the event's title: „Topováno do so 24. 10.“ while it runs, „Topováno
  * 9.–12. 10.“ once over, „Topování skončilo, chybí 1 do minima“ where the row offers to make
- * the event visible again, and that it came back with a cancelled event.
+ * the event visible again, and whether it came back with a cancelled event.
  */
 export function placementStatus(placement: Placement, now: Date): string {
   const { done, name } = KINDS[placement.kind]
@@ -22,6 +22,7 @@ export function placementStatus(placement: Placement, now: Date): string {
     return pendingCount > 0 ? `${status} · ${pendingCount} ${waitingLabel(pendingCount)}` : status
   }
   if (placement.isRefunded) return `Akce je zrušená, ${name.toLowerCase()} se ti vrátilo`
+  if (placement.isCutShort) return `Akce je zrušená, ${name.toLowerCase()} se nevrátilo`
   if (placement.isRunning) return `${done} do ${placementEndWeekday(placement.endsAt)}`
   return `${done} ${placementRange(placement.startsAt, placement.endsAt, now)}`
 }
