@@ -1,4 +1,5 @@
 import { useRef, useState, type RefObject } from "react"
+import { Loader2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -16,11 +17,12 @@ type ConfirmLeaveDialogProps = {
   guard: ConfirmLeave
   /** What is lost, e.g. „Neuložená hodnocení se ztratí.“ */
   description: string
+  /** Gets the focus after „Zůstat“, where the browser would have lost it. */
+  returnFocusRef?: RefObject<HTMLElement | null>
   /**
    * Offers „Uložit a odejít“ too. Resolves to whether it saved: when not, the user stays with the
    * form, which says why.
    */
-  returnFocusRef?: RefObject<HTMLElement | null>
   onSave?: () => Promise<boolean>
 }
 
@@ -54,9 +56,9 @@ export function ConfirmLeaveDialog({
   return (
     <Dialog
       open={guard.isAsking}
+      isSending={isSaving}
       onOpenChange={(isOpen) => {
-        // the save under way decides whether the user leaves
-        if (!isOpen && !isSaving) guard.stay()
+        if (!isOpen) guard.stay()
       }}
     >
       <DialogContent
@@ -88,7 +90,8 @@ export function ConfirmLeaveDialog({
               className="min-h-11"
               onClick={() => void saveAndLeave(onSave)}
             >
-              {isSaving ? "Ukládám…" : "Uložit a odejít"}
+              {isSaving ? <Loader2 className="animate-spin" /> : null}
+              Uložit a odejít
             </Button>
           ) : (
             <Button

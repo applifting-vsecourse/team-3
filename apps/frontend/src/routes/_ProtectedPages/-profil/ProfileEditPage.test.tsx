@@ -126,6 +126,7 @@ describe("/profil/upravit: unsaved changes (#761)", () => {
     const confirmation = await screen.findByText("Změny jsou uložené")
     expect(confirmation).toHaveAttribute("role", "status")
     expect(bar).toContainElement(confirmation)
+    expect(back()).toHaveFocus()
     expect(bar).toContainElement(back())
     expect(screen.queryByRole("button", { name: "Uložit změny" })).toBeNull()
 
@@ -135,6 +136,22 @@ describe("/profil/upravit: unsaved changes (#761)", () => {
     await userEvent.click(back())
     expect(await screen.findByRole("dialog", { name: "Máš neuložené změny" })).toBeVisible()
     expect(api.patch).toHaveBeenCalledTimes(1)
+  })
+
+  it("does not move the focus back if the user moved on while saving", async () => {
+    let finish!: (value: SelfProfile) => void
+    const response = new Promise<SelfProfile>((resolve) => (finish = resolve))
+    api.patch.mockReturnValue({ json: () => response })
+    await open()
+    await userEvent.type(await screen.findByLabelText("Přezdívka"), "X")
+    await userEvent.click(screen.getByRole("button", { name: "Uložit změny" }))
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1))
+
+    const settings = screen.getByRole("link", { name: "Nastavení" })
+    settings.focus()
+    act(() => finish({ ...profile, nickname: "Jana N.X" }))
+    await screen.findByText("Změny jsou uložené")
+    expect(settings).toHaveFocus()
   })
 
   it("goes straight back to the profile from the saved bar without another save", async () => {
@@ -183,37 +200,47 @@ describe("/profil/upravit: unsaved changes (#761)", () => {
     expect(api.patch).toHaveBeenCalledTimes(1)
   })
 
-  it("„Uložit a odejít“ has the focus, saves and goes on", async () => {
-    let finish!: (value: SelfProfile) => void
-    const response = new Promise<SelfProfile>((resolve) => (finish = resolve))
-    api.patch.mockReturnValue({ json: () => response })
-    const { router, dialog } = await editAndLeave()
-    expect(within(dialog).getByRole("button", { name: "Uložit a odejít" })).toHaveFocus()
-    expect(api.patch).not.toHaveBeenCalled()
+  it.each(["saved", "refused"])(
+    "„Uložit a odejít“ covers the bottom menu and waits for the server: %s",
+    async (result) => {
+      let finish!: () => void
+      const response = new Promise<SelfProfile>((resolve, reject) => {
+        finish = () => {
+          if (result === "saved") resolve({ ...profile, nickname: "Ja" })
+          else reject(new Error("Server neodpovídá."))
+        }
+      })
+      api.patch.mockReturnValue({ json: () => response })
+      const { router, dialog } = await editAndLeave()
+      const button = (name: string) => within(dialog).getByRole("button", { name })
+      const overlay = () => document.querySelector("[data-slot=dialog-overlay]")
+      expect(button("Uložit a odejít")).toHaveFocus()
+      expect(overlay()).toHaveClass("max-md:bottom-16")
+      expect(api.patch).not.toHaveBeenCalled()
 
-    await click(dialog, "Uložit a odejít")
-    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1))
-    expect(within(dialog).getByRole("button", { name: "Ukládám…" })).toBeDisabled()
-    expect(router.state.location.pathname).toBe("/profil/upravit")
-    await act(async () => {
-      finish({ ...profile, nickname: "Ja" })
-      await response
-    })
+      await click(dialog, "Uložit a odejít")
+      await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1))
+      expect(button("Uložit a odejít")).toBeDisabled()
+      expect(button("Uložit a odejít").querySelector(".animate-spin")).toBeInTheDocument()
+      expect(button("Odejít bez uložení")).toBeDisabled()
+      expect(button("Zavřít")).toBeDisabled()
+      expect(overlay()).not.toHaveClass("max-md:bottom-16")
+      await userEvent.keyboard("{Escape}")
+      expect(dialog).toBeVisible()
+      expect(router.state.location.pathname).toBe("/profil/upravit")
 
-    await waitFor(() => expect(router.state.location.pathname).toBe("/profil"))
-    expect(api.patch).toHaveBeenCalledTimes(1)
-  })
-
-  it("a refused save stays and says why", async () => {
-    api.patch.mockReturnValue({ json: () => Promise.reject(new Error("Server neodpovídá.")) })
-    const { router, dialog } = await editAndLeave()
-
-    await click(dialog, "Uložit a odejít")
-
-    await isClosed()
-    expect(screen.getByRole("alert")).toHaveTextContent("Server neodpovídá.")
-    expect(router.state.location.pathname).toBe("/profil/upravit")
-  })
+      act(() => finish())
+      await isClosed()
+      if (result === "saved") {
+        await waitFor(() => expect(router.state.location.pathname).toBe("/profil"))
+      } else {
+        expect(screen.getByRole("alert")).toHaveTextContent("Server neodpovídá.")
+        expect(screen.getByLabelText("Přezdívka")).toHaveValue("Ja")
+        expect(router.state.location.pathname).toBe("/profil/upravit")
+      }
+      expect(api.patch).toHaveBeenCalledTimes(1)
+    },
+  )
 
   it("a field that isn't right stays without asking the API, in view and with the focus", async () => {
     const { router, dialog } = await editAndLeave("")

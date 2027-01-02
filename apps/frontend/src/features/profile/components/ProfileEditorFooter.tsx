@@ -1,4 +1,4 @@
-import type { ReactElement } from "react"
+import { useLayoutEffect, useRef, type ReactElement } from "react"
 import { Loader2 } from "lucide-react"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -18,6 +18,24 @@ type ProfileEditorFooterProps = {
   onboarding?: { onBack: () => void; onSkip: () => void }
 }
 
+/** Disabling the submit button can drop the focus even before the saved message replaces it. */
+function useSaveFocus(isBusy: boolean, isSaved: boolean) {
+  const backRef = useRef<HTMLButtonElement>(null)
+  const hadFocus = useRef(false)
+  useLayoutEffect(() => {
+    if (isBusy) return
+    // Someone who moved on while waiting keeps their place.
+    if (isSaved && hadFocus.current && document.activeElement === document.body) {
+      backRef.current?.focus({ preventScroll: true })
+    }
+    hadFocus.current = false
+  }, [isBusy, isSaved])
+  const rememberFocus = (button: HTMLButtonElement) => {
+    hadFocus.current = document.activeElement === button
+  }
+  return { backRef, rememberFocus }
+}
+
 /** Under both columns: how the save went and the buttons. */
 export function ProfileEditorFooter({
   errorMessage,
@@ -28,6 +46,7 @@ export function ProfileEditorFooter({
   isPreparingPhoto,
   onboarding,
 }: ProfileEditorFooterProps) {
+  const { backRef, rememberFocus } = useSaveFocus(isBusy, isSaved)
   const isFloating = (isDirty || isSaved) && !onboarding
   return (
     <div
@@ -86,6 +105,7 @@ export function ProfileEditorFooter({
         ) : (
           <Button
             type="submit"
+            onClick={(event) => rememberFocus(event.currentTarget)}
             className={cn("min-h-11", isFloating && "flex-1 md:flex-none")}
             disabled={isBusy || isPreparingPhoto}
           >
@@ -96,6 +116,7 @@ export function ProfileEditorFooter({
         {isFloating && backToProfile ? (
           <Button
             asChild
+            ref={backRef}
             variant={isSaved ? "outline" : "ghost"}
             className={cn("min-h-11", !isSaved && "max-md:order-first")}
           >
