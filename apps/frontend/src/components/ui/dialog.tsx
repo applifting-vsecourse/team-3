@@ -208,7 +208,8 @@ function DialogContent({
           if (event.defaultPrevented || !(from instanceof HTMLElement)) return
           if (!from.isConnected || from === document.body) return
           event.preventDefault()
-          from.focus()
+          // the page didn't move under the window, so the opener is where it was
+          from.focus({ preventScroll: true })
         }}
         {...props}
       >
