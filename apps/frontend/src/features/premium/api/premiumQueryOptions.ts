@@ -3,6 +3,7 @@ import { queryOptions } from "@tanstack/react-query"
 import { api } from "@/lib/api-client"
 
 import {
+  placementsSchema,
   plansSchema,
   premiumStatusSchema,
   promotionStateSchema,
@@ -14,6 +15,7 @@ export const premiumKeys = {
   all: () => ["premium"] as const,
   plans: () => [...premiumKeys.all(), "plans"] as const,
   status: (viewerId: string) => [...premiumKeys.all(), "status", viewerId] as const,
+  placements: (viewerId: string) => [...premiumKeys.all(), "placements", viewerId] as const,
   topping: (eventId: string, viewerId: string) =>
     [...premiumKeys.all(), "topping", eventId, viewerId] as const,
   promotion: (eventId: string, viewerId: string) =>
@@ -33,6 +35,13 @@ export const premiumStatusQueryOptions = (viewerId: string) =>
   queryOptions({
     queryKey: premiumKeys.status(viewerId),
     queryFn: async () => premiumStatusSchema.parse(await api.get("premium/me").json()),
+  })
+
+/** GET /api/premium/me/placements: what I have topped and promoted, and what is over. */
+export const placementsQueryOptions = (viewerId: string) =>
+  queryOptions({
+    queryKey: premiumKeys.placements(viewerId),
+    queryFn: async () => placementsSchema.parse(await api.get("premium/me/placements").json()),
   })
 
 /** GET /api/events/:id/topping: whether the organizer can top it now and with what (#69). */

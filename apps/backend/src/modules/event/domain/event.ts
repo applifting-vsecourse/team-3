@@ -218,6 +218,12 @@ export type EventDetailView = Omit<EventDetail, 'emailOnJoin'> & {
    * it once it is over (`pickNextEvent`); null or missing otherwise.
    */
   nextEvent?: NextEvent | null;
+  /**
+   * Until when its topping and promotion run (`placementOf`): only for the event's organizer,
+   * who pays for them. Null or missing for anyone else, who gets just `isPromoted`.
+   */
+  promotedUntil?: Date | null;
+  recommendedUntil?: Date | null;
 };
 
 /** The two sections of a group's page (B-055): Nadcházející and Proběhlé. */
@@ -275,6 +281,12 @@ export type MyEvent = PublicEvent & {
   myRatingDeleted: boolean;
   /** „Příště“ (#548) under `past`, for the events I attended; null or missing otherwise. */
   nextEvent?: NextEvent | null;
+  /**
+   * Until when its topping and promotion run (`placementOf`): only for the event's organizer,
+   * who pays for them. Null or missing for anyone else, who gets just `isPromoted`.
+   */
+  promotedUntil?: Date | null;
+  recommendedUntil?: Date | null;
 };
 
 /**

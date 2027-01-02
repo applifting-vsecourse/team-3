@@ -153,6 +153,22 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
   })
   nextEvent!: NextEventResponseDto | null;
 
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description:
+      "Until when the topping runs; only for the event's organizer, null for anyone else or when none runs",
+  })
+  promotedUntil!: Date | null;
+
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description:
+      "Until when the promotion runs; only for the event's organizer, null for anyone else or when none runs",
+  })
+  recommendedUntil!: Date | null;
+
   @ApiPropertyOptional({
     description:
       'When it was last saved; the edit form sends it back as expectedUpdatedAt (QA-A266)',
@@ -193,6 +209,9 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
       hiddenWithGroup: event.hiddenWithGroup,
       saved: event.saved,
       nextEvent: NextEventResponseDto.fromDomain(event.nextEvent),
+      // already null for anyone but the organizer (getEventDetail)
+      promotedUntil: event.promotedUntil ?? null,
+      recommendedUntil: event.recommendedUntil ?? null,
       updatedAt: event.updatedAt,
     };
   }

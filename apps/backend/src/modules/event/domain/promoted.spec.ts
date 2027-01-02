@@ -1,6 +1,7 @@
 import {
   isPromotedAt,
   isPromotingList,
+  placementOf,
   promotedFirst,
   withPromoted,
 } from './promoted';
@@ -25,6 +26,54 @@ describe('isPromotedAt (#69)', () => {
     ['deactivated', { ...topped, status: 'hidden' }],
   ])('not when %s', (_, event) => {
     expect(isPromotedAt(event, now)).toBe(false);
+  });
+});
+
+describe('placementOf', () => {
+  const event = {
+    promotedUntil: later,
+    startsAt: later,
+    status: 'published',
+    promotions: [{ endsAt: later }],
+  };
+
+  it('both run: until when each of them does', () => {
+    expect(placementOf(event, now)).toEqual({
+      promotedUntil: later,
+      recommendedUntil: later,
+    });
+  });
+
+  it('both stop at the new start when the event moves closer', () => {
+    const startsAt = new Date('2026-11-29T18:00:00.000Z');
+    expect(placementOf({ ...event, startsAt }, now)).toEqual({
+      promotedUntil: startsAt,
+      recommendedUntil: startsAt,
+    });
+  });
+
+  it('moving the event later does not extend either placement', () => {
+    const startsAt = new Date('2026-12-01T10:00:00.000Z');
+    expect(placementOf({ ...event, startsAt }, now)).toEqual({
+      promotedUntil: later,
+      recommendedUntil: later,
+    });
+  });
+
+  it('what doesn’t run is null', () => {
+    expect(
+      placementOf({ ...event, promotedUntil: earlier, promotions: [] }, now),
+    ).toEqual({ promotedUntil: null, recommendedUntil: null });
+  });
+
+  it.each([
+    ['cancelled', { ...event, status: 'cancelled' }],
+    ['begun', { ...event, startsAt: now }],
+  ])('nothing for an event %s', (_, over) => {
+    expect(placementOf(over, now)).toEqual({
+      promotedUntil: null,
+      recommendedUntil: null,
+    });
   });
 });
 

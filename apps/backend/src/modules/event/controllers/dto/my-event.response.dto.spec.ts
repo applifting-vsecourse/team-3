@@ -76,4 +76,19 @@ describe('MyEventResponseDto (B-035, #367)', () => {
       MyEventResponseDto.fromDomain(anEvent(), NOBODY).nextEvent,
     ).toBeNull();
   });
+
+  it('until when it is topped and promoted, null when the event carries neither', () => {
+    const promotedUntil = new Date('2026-10-24T16:00:00.000Z');
+    const recommendedUntil = new Date('2026-10-23T16:30:00.000Z');
+    expect(
+      MyEventResponseDto.fromDomain(
+        anEvent({ promotedUntil, recommendedUntil }),
+        NOBODY,
+      ),
+    ).toMatchObject({ promotedUntil, recommendedUntil });
+    expect(MyEventResponseDto.fromDomain(anEvent(), NOBODY)).toMatchObject({
+      promotedUntil: null,
+      recommendedUntil: null,
+    });
+  });
 });
