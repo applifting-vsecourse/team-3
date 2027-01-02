@@ -2,6 +2,9 @@ import { Ban } from "lucide-react"
 
 import { ReasonDialog } from "./ReasonDialog"
 
+export const CANCEL_EVENT_NOTICE =
+  "Akce zmizí ze seznamu a z mapy. Kdo má k akci přístup, uvidí přes odkaz i tvůj důvod zrušení."
+
 type CancelEventDialogProps = {
   isPending: boolean
   /** Figma D-03d: a quiet ghost with its icon beside „Upravit akci“; outline elsewhere. */
@@ -28,7 +31,7 @@ export function CancelEventDialog({
     <ReasonDialog
       trigger={{ label: "Zrušit akci", icon: <Ban />, variant: triggerVariant, className }}
       title="Zrušit akci?"
-      description="Akce zmizí ze seznamu a z mapy. Přes odkaz zůstane vidět se štítkem „Zrušeno“ a s tvým důvodem. Přihlášení i ti, kdo čekají na schválení nebo na volné místo, o zrušení dostanou upozornění."
+      description={`${CANCEL_EVENT_NOTICE} Upozornění dostanou přihlášení i ti, kdo si akci uložili nebo čekají na schválení či volné místo.`}
       label="Důvod zrušení *"
       placeholder="např. Herna má ten den zavřeno."
       requiredMessage="Napiš, proč se akce ruší"

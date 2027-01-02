@@ -11,6 +11,8 @@ type EventsListPaneProps = {
   page: ReturnType<typeof useEventsPage>
   isDesktop: boolean
   hasSearchRow: boolean
+  /** A signed-in phone has „Založit akci“ floating over the sheet's bottom right corner. */
+  hasFloatingAction: boolean
   onPeekHeightChange: (height: number) => void
 }
 
@@ -39,6 +41,9 @@ export function EventsListPane({ page, isDesktop, ...props }: EventsListPaneProp
         hasLoadMoreFailed={list.hasLoadMoreFailed}
         isLoading={list.isPending}
         error={list.error}
+        // only the lowered sheet ends under the floating button; the pulled-up list and
+        // desktop stay as they are
+        isUnderFloatingAction={props.hasFloatingAction && !isDesktop && panelSnap !== "list"}
         // Only the error state offers a retry; refocusing the tab refetches.
         onRetry={list.retry}
         highlightedId={highlightedId}

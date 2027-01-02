@@ -43,6 +43,12 @@ type EventListProps = {
    * the filters and ways on (/akce). Marks its own `data-peek-end`.
    */
   empty?: ReactNode
+  /**
+   * A phone's lowered sheet with „Založit akci“ floating over its bottom right corner: the
+   * error keeps room under itself, so the sheet peeks high enough for „Zkusit znovu“ to stay
+   * clear of that button.
+   */
+  isUnderFloatingAction?: boolean
   /** Under a list that has events, before „Načíst další“: e.g. the nearest beyond it (QA-A004). */
   after?: ReactNode
   /** „Řadit: …“ beside the count (SortMenu, #57); a plain label without it. */
@@ -78,29 +84,34 @@ export function EventList({
   onLoadMore,
   isLoadingMore = false,
   hasLoadMoreFailed = false,
+  isUnderFloatingAction = false,
 }: EventListProps) {
   if (error) {
     return (
-      <Alert
-        variant="destructive"
+      // the sheet peeks to this wrapper's end: the floating button is 44 px high, 16 px from
+      // the bottom, and the reserve of 64 px leaves the alert above it
+      <div
         data-peek-end
+        className={isUnderFloatingAction ? "pb-16" : undefined}
       >
-        <AlertTitle>Akce se nepodařilo načíst</AlertTitle>
-        <AlertDescription className="flex items-center justify-between gap-3">
-          {/* ky's message is a URL and a status code; it stays in the console */}
-          <span>Zkontroluj připojení a zkus to znovu.</span>
-          {onRetry ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onRetry}
-            >
-              <RefreshCw className="size-4" />
-              Zkusit znovu
-            </Button>
-          ) : null}
-        </AlertDescription>
-      </Alert>
+        <Alert variant="destructive">
+          <AlertTitle>Akce se nepodařilo načíst</AlertTitle>
+          <AlertDescription className="flex items-center justify-between gap-3">
+            {/* ky's message is a URL and a status code; it stays in the console */}
+            <span>Zkontroluj připojení a zkus to znovu.</span>
+            {onRetry ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onRetry}
+              >
+                <RefreshCw className="size-4" />
+                Zkusit znovu
+              </Button>
+            ) : null}
+          </AlertDescription>
+        </Alert>
+      </div>
     )
   }
 
