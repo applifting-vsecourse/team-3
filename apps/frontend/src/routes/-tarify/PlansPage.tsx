@@ -97,7 +97,7 @@ const questionsOf = (
     answer: [
       `Vždycky po měsíci ode dne, kdy ti Plus začalo: když ho koupíš 22. října, doplní se 22. listopadu. Když ten den v měsíci není, platí poslední den měsíce. Topování se doplní na ${plans.plusToppingsPerMonth}, promování na ${plans.plusPromotionsPerMonth}.`,
       status ? plusRefillSentence(status, plans) : null,
-      "Nevyužitá z Plus se nepřevádějí, dokoupená a zdarma na začátek nepropadají.",
+      "Nevyužitá z Plus se nepřevádějí, dokoupená a ta zdarma na začátek nepropadají.",
     ]
       .filter(Boolean)
       .join(" "),
@@ -114,7 +114,7 @@ const questionsOf = (
   {
     question: "Co se stane, až Plus skončí?",
     answer:
-      "Topování a promování, která zrovna běží, doběhnou. Dokoupená a zdarma na začátek ti zůstanou, nevyužitá z Plus propadnou.",
+      "Topování a promování, která zrovna běží, doběhnou. Dokoupená a ta zdarma na začátek ti zůstanou, nevyužitá z Plus propadnou.",
   },
   {
     question: "Obnoví se Plus sám?",

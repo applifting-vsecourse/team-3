@@ -120,7 +120,7 @@ describe("PlansPage (#354)", () => {
     ).toBeVisible()
     expect(within(questions).getByText("Co se stane, až Plus skončí?")).toBeVisible()
     expect(
-      within(questions).getByText(/Dokoupená a zdarma na začátek ti zůstanou, nevyužitá z Plus/),
+      within(questions).getByText(/Dokoupená a ta zdarma na začátek ti zůstanou, nevyužitá z Plus/),
     ).toBeVisible()
     expect(
       within(questions).getByText(/nové období se přidá až za konec toho, které ti běží/),

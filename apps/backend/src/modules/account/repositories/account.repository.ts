@@ -419,8 +419,7 @@ export class AccountRepository {
       // senders skip a deleted account anyway
       await tx.notificationLog.deleteMany({ where: { userId } });
       // the promotions of the person's events (#104): the row is only anonymized, so the
-      // cascade never fires; the upcoming events are cancelled (their promotions given back)
-      // before this, the payments stay as the record of what was paid
+      // cascade never fires; the upcoming events are cancelled before this, the payments stay as the record of what was paid
       await tx.eventPromotion.deleteMany({ where: { userId } });
       // the toppings of the person's events (#69): the same, a usage record, not a payment
       await tx.topping.deleteMany({ where: { userId } });

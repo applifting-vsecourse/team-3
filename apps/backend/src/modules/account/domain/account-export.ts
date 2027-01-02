@@ -80,7 +80,9 @@ export const exportProfileSelect = {
     orderBy: { activity: { name: 'asc' } },
   },
   accounts: { select: { providerId: true, createdAt: true } },
-  subscription: { select: { validUntil: true, createdAt: true } },
+  subscription: {
+    select: { startedAt: true, validUntil: true, createdAt: true },
+  },
   starterMembersOnlyUsed: true,
 } satisfies Prisma.UserSelect;
 
