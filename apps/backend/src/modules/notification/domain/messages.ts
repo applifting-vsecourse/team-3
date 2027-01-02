@@ -28,6 +28,8 @@ export type MessageContext = {
    * #694): theirs to know of, not a hint to sign out of their own event.
    */
   isForOrganizer?: boolean;
+  /** The copy of a change for who waits for a place: they have none to give up. */
+  isForWaiting?: boolean;
 };
 
 /** One e-mail as the user will read it. */
@@ -115,7 +117,13 @@ export const removedByGroupText = (name: string, title: string): string =>
  */
 export const composeMessage = (
   notification: EventNotification,
-  { event, person, frontendUrl, isForOrganizer = false }: MessageContext,
+  {
+    event,
+    person,
+    frontendUrl,
+    isForOrganizer = false,
+    isForWaiting = false,
+  }: MessageContext,
 ): ComposedMessage => {
   const title = quoted(event.title);
   const when = formatRange(event.startsAt, event.endsAt);
@@ -220,7 +228,9 @@ export const composeMessage = (
               ]
             : [
                 `U akce ${title} ${whatChanged(notification.change)}.`,
-                'Zkontroluj, jestli ti nové podmínky vyhovují. Když ne, odhlas se z akce nebo stáhni žádost.',
+                isForWaiting
+                  ? 'Pořád na ní čekáš na místo. Když ti nové podmínky nevyhovují, přestaň na něj čekat.'
+                  : 'Zkontroluj, jestli ti nové podmínky vyhovují. Když ne, odhlas se z akce nebo stáhni žádost.',
               ],
           details: changeDetails(notification.change),
           quote: null,

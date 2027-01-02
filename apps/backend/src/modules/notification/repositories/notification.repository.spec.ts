@@ -578,6 +578,26 @@ describe('NotificationRepository', () => {
     });
   });
 
+  it('findWaitlist: who waits, the earliest first, without who made the change', async () => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.eventWaitlist.findMany.mockResolvedValue([
+      { user: { id: 'u7' } },
+    ] as never);
+
+    await expect(
+      new NotificationRepository(prisma).findWaitlist('e1', 'u1'),
+    ).resolves.toEqual([{ id: 'u7' }]);
+    expect(prisma.eventWaitlist.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          eventId: 'e1',
+          userId: { not: 'u1' },
+        }),
+        orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
+      }),
+    );
+  });
+
   describe('takeCancelledWaitlist (PO-08, review #550)', () => {
     it('reads who waited on the cancelled event and clears the waitlist, in one transaction', async () => {
       const prisma = mockDeep<PrismaService>();

@@ -140,6 +140,22 @@ export class NotificationRepository {
   }
 
   /**
+   * Who waits for a place on the event, the earliest first, except `exceptUserId` who changed it:
+   * the place can come to them by itself, so they must know when and where it is.
+   */
+  async findWaitlist(
+    eventId: string,
+    exceptUserId: string,
+  ): Promise<Recipient[]> {
+    const entries = await this.prisma.eventWaitlist.findMany({
+      where: { eventId, userId: { not: exceptUserId }, user: deliverable },
+      select: { user: { select: recipientSelect } },
+      orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
+    });
+    return entries.map((entry) => entry.user);
+  }
+
+  /**
    * Who took part in `fromEventId` and may hear of its next event `eventId` (QA-A062): an
    * approved place there, the account still reachable, not who runs the new event, nobody
    * already in it (a place, a request or the waitlist), and for a group's event never someone the

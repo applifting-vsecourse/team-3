@@ -65,6 +65,8 @@ type Audience = {
   recipients: Recipient[];
   person: { name: string } | null;
   waitlistClaim?: Date;
+  /** Those of `recipients` who only wait for a place: a change tells them so. */
+  waitingIds?: string[];
   /** Told in the centre only, no e-mail, in their own words: who saved the event and isn't going (#80). */
   savers?: string[];
 };
@@ -76,8 +78,11 @@ type Audience = {
 type Prepared = InAppOnly & {
   recipients: Recipient[];
   message: ComposedMessage;
-  /** The organizer's own copy, when someone else changed or cancelled their event (QA-A177). */
-  organizerCopy?: { userId: string; message: ComposedMessage };
+  /**
+   * Other words for some of `recipients`: the organizer, when someone else changed or cancelled
+   * their event (QA-A177), and who waits for a place on a changed one.
+   */
+  copies?: { userIds: string[]; message: ComposedMessage }[];
 };
 
 /** An upozornění that goes only to the centre, without an e-mail (a rating, #432). */
@@ -244,31 +249,30 @@ export class NotificationService {
       );
       if (recipients.length === 0) return;
 
-      const { message, organizerCopy } = prepared;
+      const { message, copies = [] } = prepared;
       const settingsUrl = this.settingsUrlFor(notification.type);
       const unsubscribeUrl = unsubscribeSlotOf(notification.type);
-      const html = await renderEmail(EventNotificationEmail, {
-        ...message.email,
-        settingsUrl,
-        unsubscribeUrl,
+      const rendered = async ({
+        subject,
+        email,
+      }: ComposedMessage): Promise<{ subject: string; html: string }> => ({
+        subject,
+        html: await renderEmail(EventNotificationEmail, {
+          ...email,
+          settingsUrl,
+          unsubscribeUrl,
+        }),
       });
-      const organizerHtml = organizerCopy
-        ? await renderEmail(EventNotificationEmail, {
-            ...organizerCopy.message.email,
-            settingsUrl,
-            unsubscribeUrl,
-          })
-        : null;
+      const shared = await rendered(message);
+      const own = new Map<string, typeof shared>();
+      for (const copy of copies) {
+        const mail = await rendered(copy.message);
+        for (const userId of copy.userIds) own.set(userId, mail);
+      }
       // one by one: the mail provider's rate limit counts, and nobody waits
       for (const recipient of recipients) {
-        const isOrganizer =
-          organizerCopy !== undefined && recipient.id === organizerCopy.userId;
-        const sent = await this.send(
-          notification,
-          recipient,
-          isOrganizer ? organizerCopy.message.subject : message.subject,
-          isOrganizer && organizerHtml ? organizerHtml : html,
-        );
+        const { subject, html } = own.get(recipient.id) ?? shared;
+        const sent = await this.send(notification, recipient, subject, html);
         // a freed place: claim → deliver → keep, or give the claim back (review #550)
         if (!sent && prepared.waitlistClaim) {
           await this.releaseWaitlistClaim(
@@ -418,6 +422,7 @@ export class NotificationService {
       recipients,
       person,
       waitlistClaim,
+      waitingIds = [],
       savers = [],
     } = await this.audienceOf(notification, event);
     if (recipients.length === 0 && savers.length === 0) return null;
@@ -447,17 +452,30 @@ export class NotificationService {
       return {
         recipients: emailed,
         message: composeMessage(notification, context),
-        ...(byUserId && byUserId !== event.organizerId
-          ? {
-              organizerCopy: {
-                userId: event.organizerId,
-                message: composeMessage(notification, {
-                  ...context,
-                  isForOrganizer: true,
-                }),
-              },
-            }
-          : {}),
+        copies: [
+          ...(waitingIds.length > 0
+            ? [
+                {
+                  userIds: waitingIds,
+                  message: composeMessage(notification, {
+                    ...context,
+                    isForWaiting: true,
+                  }),
+                },
+              ]
+            : []),
+          ...(byUserId && byUserId !== event.organizerId
+            ? [
+                {
+                  userIds: [event.organizerId],
+                  message: composeMessage(notification, {
+                    ...context,
+                    isForOrganizer: true,
+                  }),
+                },
+              ]
+            : []),
+        ],
         inApp: composeEventInApp(notification, event, person),
         inAppRecipientIds: recipients.map(({ id }) => id),
         waitlistClaim,
@@ -843,18 +861,23 @@ export class NotificationService {
           savers: notToldYet(savers, recipients),
         };
       }
-      // #80: who saved it hears of a change or a cancellation too, in the centre
+      // who waits may get the place by itself, so they hear of a new time as the participants do;
+      // #80: who saved it hears of it too, in the centre
       case 'event-changed': {
-        const [recipients, savers] = await Promise.all([
+        const author = notification.byUserId ?? event.organizerId;
+        const [audience, waiting, savers] = await Promise.all([
           this.changeAudience(event, notification.byUserId),
-          this.repository.findSaverIds(
-            event.id,
-            notification.byUserId ?? event.organizerId,
-          ),
+          this.repository.findWaitlist(event.id, author),
+          this.repository.findSaverIds(event.id, author),
         ]);
+        const recipients = withoutRepeats(audience, waiting);
         return {
           recipients,
           person: null,
+          waitingIds: notToldYet(
+            waiting.map(({ id }) => id),
+            audience,
+          ),
           savers: notToldYet(savers, recipients),
         };
       }

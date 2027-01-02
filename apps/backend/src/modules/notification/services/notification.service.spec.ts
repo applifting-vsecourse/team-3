@@ -64,6 +64,7 @@ const setup = (): {
   repository.findAudience.mockResolvedValue([]);
   repository.findSaverIds.mockResolvedValue([]);
   repository.takeCancelledWaitlist.mockResolvedValue([]);
+  repository.findWaitlist.mockResolvedValue([]);
   repository.findPersonNames.mockResolvedValue({
     name: 'Jana Nováková',
     nickname: 'Jana Nováková',
@@ -156,6 +157,34 @@ describe('NotificationService.deliver', () => {
       expect(subject).toBe('Změna u akce: Deskovky ve středu');
       expect(html).toContain(`${frontendUrl}/akce/e1`);
       expect(html).toContain('Louvre');
+    });
+
+    it('who waits for a place hears of a change too, in words that fit them', async () => {
+      const { repository, email, service } = setup();
+      repository.findAudience.mockResolvedValue([jana]);
+      repository.findWaitlist.mockResolvedValue([tomas]);
+      // tomas saved it as well: told once
+      repository.findSaverIds.mockResolvedValue([tomas.id]);
+
+      await service.deliver({
+        type: 'event-changed',
+        eventId: 'e1',
+        change: {
+          when: null,
+          place: { from: 'Herna', to: 'Louvre' },
+          price: null,
+        },
+      });
+
+      expect(repository.findWaitlist).toHaveBeenCalledWith('e1', 'u1');
+      expect(sentTo(email)).toEqual([jana.email, tomas.email]);
+      expect(email.sendEmail.mock.calls[0]![2]).toContain('odhlas se z akce');
+      expect(email.sendEmail.mock.calls[1]![2]).toContain(
+        'Pořád na ní čekáš na místo.',
+      );
+      expect(repository.createInApp.mock.calls.map(([ids]) => ids)).toEqual([
+        [jana.id, tomas.id],
+      ]);
     });
 
     it('a cancellation: the same people, with the reason', async () => {
