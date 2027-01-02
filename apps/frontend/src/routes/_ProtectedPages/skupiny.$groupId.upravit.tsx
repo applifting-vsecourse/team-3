@@ -24,6 +24,7 @@ import { InactiveGroupNotice } from "@/features/groups/components/profile/Inacti
 import { useFreshRequestCount } from "@/features/groups/hooks/useFreshRequestCount"
 import { useUpdateGroup } from "@/features/groups/hooks/useGroupMutations"
 import { useOpenSavedGroup } from "@/features/groups/hooks/useOpenSavedGroup"
+import { groupEditCrumbs } from "@/features/groups/lib/groupCrumbs"
 
 export const Route = createFileRoute("/_ProtectedPages/skupiny/$groupId/upravit")({
   component: EditGroupPage,
@@ -95,6 +96,7 @@ function EditGroupPage() {
           params: { groupId },
           fallbackLabel: "Správa skupiny",
         }}
+        breadcrumbs={groupEditCrumbs(group)}
         isCompactOnMobile
       />
       <div className={cn(PAGE, "gap-4")}>

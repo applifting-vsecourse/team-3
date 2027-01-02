@@ -17,6 +17,8 @@ import { ProfileForm } from "@/features/profile/components/ProfileForm"
 import { ProfileError, ProfileLoading } from "@/features/profile/components/ProfileState"
 import type { SaveProfile } from "@/features/profile/hooks/useSaveOnceReady"
 
+import { PROFILE_CRUMBS } from "./profileCrumbs"
+
 type ProfileEditPageProps = {
   viewerId: string
   /** Zájmy: the onboarding's picker by category (the route puts it in, PO 26. 11.). */
@@ -50,6 +52,7 @@ export function ProfileEditPage({ viewerId, interestChoice, onSaved }: ProfileEd
         title="Upravit profil"
         description="Jak tě uvidí ostatní."
         back={{ to: ROUTES.profile, fallbackLabel: "Můj profil", label: "Můj profil" }}
+        breadcrumbs={PROFILE_CRUMBS}
         // a form: on a phone one bar with the arrow and the title (Figma Header/Sub)
         isCompactOnMobile
       />

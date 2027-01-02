@@ -20,6 +20,7 @@ import {
 import { FriendRequests } from "./FriendRequests"
 import { FriendsList } from "./FriendsList"
 import { FriendsLoading } from "./FriendsLoading"
+import { FRIENDS_CRUMBS } from "./profileCrumbs"
 
 /**
  * /profil/pratele „Lidé, které znám“ (Figma B-09, B-09a, B-09b and desktops, #307): the chips
@@ -64,6 +65,7 @@ export function FriendsPage({
           fallbackLabel: "Můj profil",
           label: "Můj profil",
         }}
+        breadcrumbs={FRIENDS_CRUMBS}
         // a page under the profile: on a phone one bar with the arrow and the title (Header/Sub)
         isCompactOnMobile
       />

@@ -32,6 +32,7 @@ import { CatalogState } from "@/features/groups/components/form/CatalogState"
 import { EventOrganizerChoice } from "@/features/groups/components/form/EventOrganizerChoice"
 import { AdminOnlyNotice } from "@/features/groups/components/management/AdminOnlyNotice"
 import { InactiveGroupNotice } from "@/features/groups/components/profile/InactiveGroupNotice"
+import { groupPageCrumbs } from "@/features/groups/lib/groupCrumbs"
 import { useHasRequestEmailsOff } from "@/features/notifications/hooks/useHasRequestEmailsOff"
 import { premiumKeys } from "@/features/premium/api/premiumQueryOptions"
 import { PlusDialog } from "@/features/premium/components/plus/PlusDialog"
@@ -229,6 +230,7 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
           fallbackLabel: "Skupina",
           label: "Skupina",
         }}
+        breadcrumbs={groupPageCrumbs(group)}
         isCompactOnMobile
       />
       <div className={cn(PAGE, "gap-4")}>

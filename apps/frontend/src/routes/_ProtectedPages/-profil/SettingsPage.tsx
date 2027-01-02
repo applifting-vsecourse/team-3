@@ -11,6 +11,8 @@ import { profileQueryOptions } from "@/features/profile/api/profileQueryOptions"
 import type { SelfProfile } from "@/features/profile/api/profileSchemas"
 import { ProfileError, ProfileLoading } from "@/features/profile/components/ProfileState"
 
+import { PROFILE_CRUMBS } from "./profileCrumbs"
+
 /**
  * /profil/nastaveni (Verča 5. 12.): the account apart from the profile, as GitHub, Strava and
  * Instagram have it — the profile is what others see, Nastavení how I sign in and what I get.
@@ -36,6 +38,7 @@ export function SettingsPage({
         title="Nastavení"
         description="Jak se přihlašuješ, co ti posíláme a tvoje data."
         back={{ to: ROUTES.profile, fallbackLabel: "Můj profil", label: "Můj profil" }}
+        breadcrumbs={PROFILE_CRUMBS}
         isCompactOnMobile
       />
       <div className={cn(PAGE_WITH_NAV, "gap-6")}>
