@@ -24,6 +24,7 @@ import {
   showcaseNotifications,
   showcasePastEvents,
 } from '@/scripts/seed/data/showcase-data';
+import type { FriendshipRow } from './close-people';
 import {
   buildContentRows,
   ContentRows,
@@ -41,7 +42,7 @@ const resolver =
 
 const now = new Date('2026-11-02T12:00:00+01:00');
 
-const build = (): ContentRows => {
+const build = (takenFriendships: FriendshipRow[] = []): ContentRows => {
   let next = 0;
   return buildContentRows({
     now,
@@ -58,6 +59,7 @@ const build = (): ContentRows => {
       'l',
     ),
     newId: () => `id-${next++}`,
+    takenFriendships,
   });
 };
 
@@ -118,6 +120,65 @@ describe('buildContentRows', () => {
     expect(texts).toContain('David P. ti posílá žádost o přátelství.');
     expect(rows.notifications.some((n) => n.readAt)).toBe(true);
     expect(rows.notifications.some((n) => !n.readAt)).toBe(true);
+  });
+
+  describe('with a friendship a tester left between Jakub and Petra', () => {
+    const jakub = 'u-uzivatel';
+    const petra = 'u-organizator';
+    const pairKey = [jakub, petra].sort().join(':');
+    const left = (
+      requesterId: string,
+      status: FriendshipRow['status'],
+    ): ContentRows =>
+      build([
+        {
+          requesterId,
+          addresseeId: requesterId === jakub ? petra : jakub,
+          pairKey,
+          status,
+        },
+      ]);
+    const between = (
+      rows: ContentRows,
+      type: string,
+      userId: string,
+      personId: string,
+    ): string[] =>
+      rows.notifications
+        .filter(
+          (n) =>
+            n.type === type && n.userId === userId && n.targetId === personId,
+        )
+        .map((n) => n.text);
+
+    it('says nothing of an acceptance while the request still waits', () => {
+      const rows = left(jakub, 'pending');
+
+      expect(between(build(), 'friend_accepted', jakub, petra)).toHaveLength(1);
+      expect(rows.friendships.map((f) => f.pairKey)).not.toContain(pairKey);
+      expect(between(rows, 'friend_accepted', jakub, petra)).toEqual([]);
+      const jakubs = rows.notifications.filter((n) => n.userId === jakub);
+      expect(jakubs.some((n) => n.text.includes('Petra Nováková'))).toBe(false);
+    });
+
+    it('leaves out a request the other one sent', () => {
+      const rows = left(petra, 'pending');
+
+      expect(between(build(), 'friend_request', petra, jakub)).toHaveLength(1);
+      expect(between(rows, 'friend_request', petra, jakub)).toEqual([]);
+      expect(between(rows, 'friend_accepted', jakub, petra)).toEqual([]);
+    });
+
+    it('keeps the acceptance with the full name when they are friends again', () => {
+      const [text] = between(
+        left(jakub, 'accepted'),
+        'friend_accepted',
+        jakub,
+        petra,
+      );
+
+      expect(text).toContain('Petra Nováková');
+    });
   });
 
   it('keys each friendship by its pair, as the friendship module does (#460)', () => {

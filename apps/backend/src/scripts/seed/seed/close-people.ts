@@ -1,10 +1,15 @@
 import type { Prisma } from '@/generated/prisma/client';
 
+export type FriendshipRow = Pick<
+  Prisma.FriendshipCreateManyInput,
+  'requesterId' | 'addresseeId' | 'pairKey' | 'status'
+>;
+
 type Rows = {
   groupMembers: Prisma.GroupMemberCreateManyInput[];
   events: Prisma.EventCreateManyInput[];
   participations: Prisma.ParticipationCreateManyInput[];
-  friendships: Prisma.FriendshipCreateManyInput[];
+  friendships: FriendshipRow[];
 };
 
 /**

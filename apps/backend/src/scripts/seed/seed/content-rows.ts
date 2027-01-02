@@ -40,7 +40,7 @@ import {
 } from '@/scripts/seed/data/showcase-data';
 import { stableHash } from '@/scripts/seed/data/stable-hash';
 import { signUpNames } from '@/shared/auth/domain/name-policy';
-import { closePeople } from './close-people';
+import { closePeople, type FriendshipRow } from './close-people';
 import {
   buildPresentationRows,
   type PresentationRows,
@@ -56,6 +56,11 @@ export type ContentRefs = {
   activityId: (slug: string) => string;
   localityId: (slug: string) => string;
   newId: () => string;
+  /**
+   * Friendships already between the seed accounts, made by testers. Their pair is taken, so the
+   * seed adds none of its own there, and the notifications go by theirs.
+   */
+  takenFriendships?: readonly FriendshipRow[];
 };
 
 export type ContentRows = {
@@ -79,6 +84,7 @@ export type ContentRows = {
  */
 export function buildContentRows(refs: ContentRefs): ContentRows {
   const { now, userId, activityId, localityId, newId } = refs;
+  const { takenFriendships = [] } = refs;
   const rows: Omit<ContentRows, 'presentation'> = {
     groups: [],
     groupMembers: [],
@@ -273,15 +279,18 @@ export function buildContentRows(refs: ContentRefs): ContentRows {
   }
 
   // #460: friends of the demo accounts and their notifications
+  const takenPairs = new Set(takenFriendships.map((f) => f.pairKey));
   for (const friendship of showcaseFriendships) {
     const requesterId = userId(friendship.requesterKey);
     const addresseeId = userId(friendship.addresseeKey);
+    const pairKey = friendshipPairKey(requesterId, addresseeId);
+    if (takenPairs.has(pairKey)) continue;
     const createdAt = hoursBefore(now, friendship.daysAgo * 24);
     rows.friendships.push({
       id: newId(),
       requesterId,
       addresseeId,
-      pairKey: friendshipPairKey(requesterId, addresseeId),
+      pairKey,
       status: friendship.status,
       // accepted an hour after the request
       acceptedAt:
@@ -298,12 +307,25 @@ export function buildContentRows(refs: ContentRefs): ContentRows {
     if (!found) throw new Error(`Unknown ${label} ${key}`);
     return found;
   };
-  const isClose = closePeople(rows);
+  const friendships = [...takenFriendships, ...rows.friendships];
+  const isClose = closePeople({ ...rows, friendships });
   for (const notification of [
     ...showcaseNotifications,
     ...presentationNotifications,
   ]) {
     const recipientId = userId(notification.userKey);
+    if (
+      (notification.type === 'friend_request' ||
+        notification.type === 'friend_accepted') &&
+      !hasHappened(
+        notification.type,
+        recipientId,
+        userId(notification.personKey),
+        friendships,
+      )
+    ) {
+      continue;
+    }
     const message = notificationMessage(notification, {
       event: (key) => known(events, key, 'event'),
       group: (key) => known(groups, key, 'group'),
@@ -349,6 +371,21 @@ export function buildContentRows(refs: ContentRefs): ContentRows {
 
   return { ...rows, presentation };
 }
+
+/** Whether the friendships hold what the notification says: who asked, and that it was accepted. */
+const hasHappened = (
+  type: 'friend_request' | 'friend_accepted',
+  recipientId: string,
+  personId: string,
+  friendships: readonly FriendshipRow[],
+): boolean =>
+  friendships.some((f) =>
+    type === 'friend_request'
+      ? f.requesterId === personId && f.addresseeId === recipientId
+      : f.requesterId === recipientId &&
+        f.addresseeId === personId &&
+        f.status === 'accepted',
+  );
 
 const HOUR_IN_MS = 60 * 60 * 1000;
 const hoursBefore = (now: Date, hours: number): Date =>

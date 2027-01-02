@@ -8,6 +8,7 @@ import {
 } from '@/scripts/seed/data/presentation-data';
 import { signUpNames } from '@/shared/auth/domain/name-policy';
 import { BetterAuth } from '@/shared/auth/providers/better-auth.provider';
+import type { FriendshipRow } from './close-people';
 import {
   buildContentRows,
   legacySeedContentWhere,
@@ -159,22 +160,15 @@ export async function seedContent(
   }
 
   const now = new Date();
-  const rows = buildContentRows({
-    now,
-    userId,
-    activityId,
-    localityId,
-    newId: randomUUID,
-  });
   const accountIds = [...userIds.values()];
 
-  const replaced = await prisma.$transaction(
+  const rows = await prisma.$transaction(
     async (tx) => {
       // A seed started at the same time waits here and then sees the version
       // the first one wrote (Postgres' default READ COMMITTED).
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(${CONTENT_SEED_LOCK})`;
       const state = await seedState(tx);
-      if (state?.version === SEED_DATA_VERSION) return false;
+      if (state?.version === SEED_DATA_VERSION) return null;
 
       // Data před #181 id svých řádků nemají: poznají se podle obsahu.
       const previous = state
@@ -193,6 +187,15 @@ export async function seedContent(
         tx,
         [PLUS_ACCOUNT, FREE_ACCOUNT].map(userId),
       );
+      // only now: the notifications depend on the friendships testers left behind
+      const rows = buildContentRows({
+        now,
+        userId,
+        activityId,
+        localityId,
+        newId: randomUUID,
+        takenFriendships: await friendshipsAmong(tx, accountIds),
+      });
       for (const account of seedAccounts) {
         await tx.user.update({
           where: { id: userId(account.key) },
@@ -237,8 +240,7 @@ export async function seedContent(
       await tx.participation.createMany({ data: rows.participations });
       await tx.rating.createMany({ data: rows.ratings });
       await tx.participantRating.createMany({ data: rows.participantRatings });
-      const friendships = await newFriendships(tx, rows.friendships);
-      await tx.friendship.createMany({ data: friendships });
+      await tx.friendship.createMany({ data: rows.friendships });
       await tx.notification.createMany({ data: rows.notifications });
       await insertPresentationRows(tx, rows.presentation);
 
@@ -246,7 +248,7 @@ export async function seedContent(
         version: SEED_DATA_VERSION,
         eventIds: rows.events.map((event) => event.id!),
         groupIds: rows.groups.map((group) => group.id!),
-        friendshipIds: friendships.map((friendship) => friendship.id!),
+        friendshipIds: rows.friendships.map((friendship) => friendship.id!),
         notificationIds: rows.notifications.map(
           (notification) => notification.id!,
         ),
@@ -256,11 +258,11 @@ export async function seedContent(
         create: { key: SEED_STATE_KEY, ...inserted },
         update: { ...inserted, appliedAt: now },
       });
-      return true;
+      return rows;
     },
     { timeout: 120_000 },
   );
-  if (!replaced) {
+  if (!rows) {
     console.log('Another seed replaced the seed data meanwhile — skipping.');
     return;
   }
@@ -304,23 +306,26 @@ export type SeededIds = {
 };
 
 /**
- * The seed's friendships (#460) but those whose pair already has one: a tester
- * may have befriended two demo accounts meanwhile, and the pair is unique. That
- * one stays the tester's, and the seed doesn't record it as its own.
+ * What is left between the seed accounts once the seed's own friendships are gone: a tester may
+ * have befriended two of them, or only asked. The pair is unique, so theirs stays and the seed
+ * doesn't record it as its own.
  */
-export async function newFriendships(
+async function friendshipsAmong(
   tx: Prisma.TransactionClient,
-  friendships: Prisma.FriendshipCreateManyInput[],
-): Promise<Prisma.FriendshipCreateManyInput[]> {
-  const taken = new Set(
-    (
-      await tx.friendship.findMany({
-        where: { pairKey: { in: friendships.map((f) => f.pairKey) } },
-        select: { pairKey: true },
-      })
-    ).map((f) => f.pairKey),
-  );
-  return friendships.filter((f) => !taken.has(f.pairKey));
+  accountIds: string[],
+): Promise<FriendshipRow[]> {
+  return tx.friendship.findMany({
+    where: {
+      requesterId: { in: accountIds },
+      addresseeId: { in: accountIds },
+    },
+    select: {
+      requesterId: true,
+      addresseeId: true,
+      pairKey: true,
+      status: true,
+    },
+  });
 }
 
 /** Id akcí a skupin seedu v databázi z doby před #181 (legacySeedContentWhere). */

@@ -34,7 +34,14 @@ const accountIds = seedAccounts.map((a) => `u-${a.email}`);
 
 const petra = 'u-petra.novakova@example.com';
 const jakub = 'u-jakub.kral@example.com';
-const takenPairs = [{ pairKey: [petra, jakub].sort().join(':') }];
+const takenPairs = [
+  {
+    requesterId: jakub,
+    addresseeId: petra,
+    pairKey: [petra, jakub].sort().join(':'),
+    status: 'pending',
+  },
+];
 
 const setup = (versions: {
   before: number | null;
@@ -87,7 +94,7 @@ const setup = (versions: {
   prisma.group.deleteMany.mockResolvedValue({ count: 1 });
   prisma.friendship.deleteMany.mockResolvedValue({ count: 2 });
   prisma.notification.deleteMany.mockResolvedValue({ count: 4 });
-  // a tester befriended Petra and Jakub meanwhile (#460)
+  // Jakub's request to Petra that a tester sent meanwhile still waits
   prisma.friendship.findMany.mockResolvedValue(takenPairs as never);
   prisma.event.updateMany.mockResolvedValue({ count: 0 });
   // data from before #181, found by their content
@@ -259,13 +266,25 @@ describe('seedContent (#181)', () => {
       { data: { id: string; pairKey: string; requesterId: string }[] },
     ];
     const [{ data: notifications }] = prisma.notification.createMany.mock
-      .calls[0] as unknown as [{ data: { id: string; userId: string }[] }];
+      .calls[0] as unknown as [
+      {
+        data: { id: string; userId: string; type: string; targetId: string }[];
+      },
+    ];
     expect(friendships.length).toBeGreaterThan(0);
     expect(friendships.map((f) => f.pairKey)).not.toContain(
       takenPairs[0].pairKey,
     );
     expect(friendships.some((f) => f.requesterId === jakub)).toBe(true);
     expect(notifications.some((n) => n.userId === petra)).toBe(true);
+    expect(
+      notifications.some(
+        (n) =>
+          n.type === 'friend_accepted' &&
+          n.userId === jakub &&
+          n.targetId === petra,
+      ),
+    ).toBe(false);
     expect(prisma.seedState.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         update: expect.objectContaining({
