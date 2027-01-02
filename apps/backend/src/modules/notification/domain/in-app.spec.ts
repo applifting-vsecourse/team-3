@@ -167,6 +167,8 @@ describe('composeEventInApp', () => {
       type: 'event_repeated',
       targetType: 'event',
       targetId: 'e1',
+      // the picture, and deleting their account deletes the name with it
+      actorId: event.organizerId,
     });
     expect(message.text).toMatch(
       /^Jana .* pořádá další termín akce „Deskovky ve středu“, .+\. Minule to bylo i s tebou\.$/,
@@ -527,7 +529,10 @@ describe('composePromotionInApp (#104)', () => {
 });
 
 describe('notificationPath', () => {
-  it.each<[InAppType, string]>([
+  it.each<[InAppType, string | null]>([
+    // the event is the superadmin's only now: nothing to open
+    ['event_hidden', null],
+    ['event_hidden_organizer', null],
     // the detail's „Správa akce“, at the right list (#557)
     ['request_received', '/akce/e1#zadosti'],
     ['participant_joined', '/akce/e1#ucastnici'],
@@ -553,7 +558,8 @@ describe('notificationPath', () => {
     ['group_invite_joined', '/skupiny/e1/sprava'],
     ['group_member_removed', '/skupiny/e1'],
     ['group_member_blocked', '/skupiny/e1'],
-    ['friend_request', '/profil/pratele?tab=zadosti'],
+    // who asks is seen, and decided, on their profile
+    ['friend_request', '/uzivatele/e1'],
     ['friend_accepted', '/uzivatele/e1'],
     ['event_rated', '/akce/e1#hodnoceni'],
     ['participant_rated', '/profil'],
