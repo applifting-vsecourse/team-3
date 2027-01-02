@@ -26,17 +26,12 @@ type ManagementTab = {
   /** The tab's label on a phone, with its count: „Žádosti (2)“. */
   label: string
   content: ReactNode
-  /**
-   * Left out of the page, but still mounted — e.g. the group's requests while the admin is
-   * alone (#371), so a request arriving later shows without anything mounting again.
-   */
-  isHidden?: boolean
 }
 
 type ManagementTabsProps = {
   tabs: ManagementTab[]
   /**
-   * The tab a phone opens on; the first one that isn't hidden by default. When it changes later
+   * The tab a phone opens on; the first one by default. When it changes later
    * (a link to `#zadosti` while the participants are open, #557), the phone switches to it.
    */
   defaultValue?: string
@@ -52,8 +47,7 @@ type ManagementTabsProps = {
  */
 export function ManagementTabs({ tabs, defaultValue }: ManagementTabsProps) {
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
-  const shown = tabs.filter((tab) => !tab.isHidden)
-  const [value, setValue] = useState(defaultValue ?? shown[0]?.value)
+  const [value, setValue] = useState(defaultValue ?? tabs[0]?.value)
   // a new tab asked for (the anchor changed): follow it while rendering, not in an effect
   const [askedFor, setAskedFor] = useState(defaultValue)
   if (defaultValue !== askedFor) {
@@ -61,7 +55,7 @@ export function ManagementTabs({ tabs, defaultValue }: ManagementTabsProps) {
     if (defaultValue) setValue(defaultValue)
   }
   // openManagementTab: every tap switches, also to the tab the anchor asked for before
-  const shownValues = shown.map((tab) => tab.value).join(" ")
+  const shownValues = tabs.map((tab) => tab.value).join(" ")
   useEffect(() => {
     const open = (event: Event) => {
       const asked = (event as CustomEvent<string>).detail
@@ -79,13 +73,12 @@ export function ManagementTabs({ tabs, defaultValue }: ManagementTabsProps) {
       {/* one list left: its own heading names it, a single tab would only repeat it */}
       <TabBar
         className="md:hidden"
-        hidden={shown.length < 2}
+        hidden={tabs.length < 2}
       >
         {tabs.map((tab) => (
           <TabBarItem
             key={tab.value}
             value={tab.value}
-            hidden={tab.isHidden}
             // N39 (Verča 4. 12.): no grey line under the tabs, the chosen one keeps its underline
             className="border-transparent"
           >
@@ -101,10 +94,9 @@ export function ManagementTabs({ tabs, defaultValue }: ManagementTabsProps) {
           forceMount
           className={cn(
             "pt-4 data-[state=inactive]:max-md:hidden md:pt-0",
-            shown.length < 2 && "pt-0",
-            tab.isHidden && "hidden",
+            tabs.length < 2 && "pt-0",
           )}
-          {...(isDesktop || shown.length < 2
+          {...(isDesktop || tabs.length < 2
             ? // no tabs on the page: no Tab stop of its own, no panel of a tab
               { tabIndex: -1, role: undefined, "aria-labelledby": undefined }
             : {})}

@@ -24,6 +24,14 @@ class GroupMemberEntryDto {
   })
   fullName!: string | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The profile photo at GET /api/images/{photoKey}; null when there is none or they do not show it to the viewer (photoVisibility)',
+  })
+  photoKey!: string | null;
+
   @ApiProperty({ enum: ['admin', 'member'] })
   role!: 'admin' | 'member';
 
@@ -63,10 +71,12 @@ class GroupMemberEntryDto {
       joinedVia,
     }: GroupMemberEntry,
     close: ReadonlySet<string>,
+    photos: ReadonlyMap<string, string>,
   ): GroupMemberEntryDto {
     return {
       userId,
       ...personName({ id: userId, name, nickname }, close),
+      photoKey: photos.get(userId) ?? null,
       role,
       since,
       message,
@@ -95,13 +105,14 @@ export class GroupMembersResponseDto {
   })
   blocked!: GroupMemberEntryDto[];
 
-  /** `close`: whose full name the viewer sees (#346). */
+  /** `close`: whose full name the viewer sees (#346); `photos`: whose photo, by their id. */
   static fromDomain(
     members: GroupMembers,
     close: ReadonlySet<string>,
+    photos: ReadonlyMap<string, string>,
   ): GroupMembersResponseDto {
     const toDto = (entry: GroupMemberEntry): GroupMemberEntryDto =>
-      GroupMemberEntryDto.fromDomain(entry, close);
+      GroupMemberEntryDto.fromDomain(entry, close, photos);
     return {
       requests: members.requests.map(toDto),
       members: members.members.map(toDto),

@@ -50,7 +50,7 @@ export type GroupSummary = {
    * členem“ instead of inviting them in; absent or null for a visitor.
    */
   viewerMembership?: Membership | null;
-  /** „Nenabíráme nové členy“ (#606): no new member or request until an admin turns it off. */
+  /** „Nabíráme nové členy“ is off: no new member or request until an admin turns it back on. */
   recruitingPaused: boolean;
 };
 

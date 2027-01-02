@@ -249,6 +249,7 @@ describe("light mode only", () => {
     "components/ActivityFilter/ActivitySearchField.tsx": [9],
     "routes/_ProtectedPages/-profil/FriendsList.tsx": [9],
     "components/PageBand/PageBand.tsx": [9], // the band's bottom padding
+    "components/PersonRow/PersonRow.tsx": [13], // under the text: the 40 px avatar and its gap
     "features/events/components/home/HowItWorks.tsx": [11, 14], // the panel on the band
     "features/events/components/home/LandingView.tsx": [18], // the landing band's vertical padding
     "features/events/components/card/EventCard.tsx": [9], // room for the 36 px save toggle

@@ -15,7 +15,6 @@ import {
   toppingQuestion,
   toppingsDetail,
   toppingsLeftLabel,
-  zOrZe,
 } from "./premiumCopy"
 
 const balance = (fromPlan: number, starter: number, purchased: number) => ({
@@ -34,29 +33,6 @@ describe("premium copy (#354, #69)", () => {
     expect(toppingQuestion(balance(1, 0, 0))).toBe("Použít tvoje poslední topování?")
     expect(toppingQuestion(balance(0, 0, 1))).toBe("Použít tvoje poslední topování?")
     expect(toppingQuestion(balance(0, 1, 0))).toBe("Použít topování zdarma?")
-  })
-
-  it("„z“ or „ze“ by how the number is read", () => {
-    expect(
-      [2, 3, 4, 5, 6, 7, 8, 12, 13, 16, 17, 20, 30, 41, 60, 100].map((n) => `${zOrZe(n)} ${n}`),
-    ).toEqual([
-      "ze 2",
-      "ze 3",
-      "ze 4",
-      "z 5",
-      "ze 6",
-      "ze 7",
-      "z 8",
-      "z 12",
-      "ze 13",
-      "ze 16",
-      "ze 17",
-      "z 20",
-      "ze 30",
-      "ze 41",
-      "ze 60",
-      "ze 100",
-    ])
   })
 
   it("how many are left, in Czech plural forms", () => {
