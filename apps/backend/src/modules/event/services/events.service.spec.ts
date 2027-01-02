@@ -603,14 +603,30 @@ describe('EventsService.getEventDetail', () => {
       expect(repository.findPlacement).toHaveBeenCalledWith('e1', now);
     });
 
-    it.each([
-      ['a visitor', null],
-      ['a fellow admin of the group', 'u9'],
-    ])('%s doesn’t, and it isn’t even read', async (_, viewerId) => {
+    it('a fellow admin of the group, who may cancel it, only that people were told', async () => {
       const { repository, service } = setup(
         aDetail({ group: { id: 'g1', name: 'Deskovkáři Karlín' } }),
       );
       repository.findGroupStanding.mockResolvedValue('admin');
+      repository.findPlacement.mockResolvedValue(placement);
+
+      await expect(
+        service.getEventDetail('e1', 'u9', now),
+      ).resolves.toMatchObject({
+        promotedUntil: null,
+        recommendedUntil: null,
+        hasPromotionReachedPeople: true,
+      });
+    });
+
+    it.each([
+      ['a visitor', null],
+      ['a member of the group', 'u9'],
+    ])('%s doesn’t, and it isn’t even read', async (_, viewerId) => {
+      const { repository, service } = setup(
+        aDetail({ group: { id: 'g1', name: 'Deskovkáři Karlín' } }),
+      );
+      repository.findGroupStanding.mockResolvedValue('member');
       repository.findPlacement.mockResolvedValue(placement);
 
       await expect(

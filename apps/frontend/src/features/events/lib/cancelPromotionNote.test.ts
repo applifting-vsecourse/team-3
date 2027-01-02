@@ -11,6 +11,12 @@ describe("cancelPromotionNote", () => {
     )
   })
 
+  it("a fellow admin of the group, who doesn't see until when it runs, is told too", () => {
+    expect(cancelPromotionNote({ recommendedUntil: null, hasPromotionReachedPeople: true })).toBe(
+      "Promování se nevrátí, lidem v okolí už jsme o akci řekli.",
+    )
+  })
+
   it("nobody told when the page was loaded: the rule, not a promise", () => {
     expect(cancelPromotionNote({ recommendedUntil, hasPromotionReachedPeople: false })).toBe(
       "Promování se ti vrátí, jen když o něm ještě nikdo nedostal upozornění.",

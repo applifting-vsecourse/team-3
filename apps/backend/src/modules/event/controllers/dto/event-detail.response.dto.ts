@@ -171,7 +171,7 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
 
   @ApiProperty({
     description:
-      "People got the running promotion's upozornění, so cancelling the event won't give it back; only for the event's organizer, false for anyone else or when none runs",
+      "People got the running promotion's upozornění, so cancelling the event won't give it back; for who manages the event, false for anyone else or when none runs",
   })
   hasPromotionReachedPeople!: boolean;
 
