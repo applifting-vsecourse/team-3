@@ -2,14 +2,20 @@ import { useEffect } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { Seo } from "@/components/Seo"
+import { apiErrorCode } from "@/lib/api-client"
 
 import { partnersKeys } from "@/features/partners/api/partnersQueryOptions"
 import type { CheckoutOrigin } from "@/features/premium/api/checkoutSchemas"
 import { premiumKeys } from "@/features/premium/api/premiumQueryOptions"
-import { SETTLE_POLL_LIMIT, settledPaymentQueryOptions } from "@/features/premium/hooks/useCheckout"
+import {
+  SETTLE_POLL_LIMIT,
+  settleChecks,
+  settledPaymentQueryOptions,
+} from "@/features/premium/hooks/useCheckout"
 
 import { PaidDone } from "./PaidDone"
 import { PaidProblem } from "./PaidProblem"
+import { PaidUnverified } from "./PaidUnverified"
 import { PaidWaiting } from "./PaidWaiting"
 
 type PaidPageProps = {
@@ -44,8 +50,11 @@ export function PaidPage({ viewerId, viewerName, paymentId, origin }: PaidPagePr
   const data = settled.isFetchedAfterMount && settled.isSuccess ? settled.data : undefined
   const state = data?.state
   const premium = data?.premium
-  // The interval counts successful responses, including identical waiting responses.
-  const checks = queryClient.getQueryState(paymentQuery.queryKey)?.dataUpdateCount ?? 0
+  const isOutOfChecks =
+    settleChecks(queryClient.getQueryState(paymentQuery.queryKey)) >= SETTLE_POLL_LIMIT
+  const isUnknown = paymentId === undefined || apiErrorCode(settled.error) === "PAYMENT_NOT_FOUND"
+  // a dropped connection between two checks isn't worth a word: the next one comes by itself
+  const isUnverified = settled.isError && (settled.data?.state !== "waiting" || isOutOfChecks)
 
   useEffect(() => {
     if (state !== "paid" || !premium) return
@@ -58,11 +67,16 @@ export function PaidPage({ viewerId, viewerName, paymentId, origin }: PaidPagePr
   return (
     <>
       <Seo title="Zaplaceno" />
-      {paymentId === undefined || settled.isError ? (
+      {isUnknown ? (
         <PaidProblem kind="unknown" />
+      ) : isUnverified ? (
+        <PaidUnverified
+          isChecking={settled.isFetching}
+          onCheck={() => void settled.refetch()}
+        />
       ) : !data || data.state === "waiting" ? (
         <PaidWaiting
-          isOnlyManual={state === "waiting" && checks >= SETTLE_POLL_LIMIT}
+          isOnlyManual={state === "waiting" && isOutOfChecks}
           isChecking={settled.isFetching}
           onCheck={() => void settled.refetch()}
         />

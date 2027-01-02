@@ -13,7 +13,7 @@ import { PaidPage } from "./PaidPage"
 const { api } = vi.hoisted(() => ({ api: { get: vi.fn(), post: vi.fn() } }))
 vi.mock("@/lib/api-client", () => ({
   api,
-  apiErrorCode: (error: unknown) => (error as { code?: string }).code,
+  apiErrorCode: (error: unknown) => (error as { code?: string } | null)?.code,
 }))
 
 const plans = {
@@ -401,13 +401,47 @@ describe("PaidPage", () => {
   })
 
   it("someone else's or an unknown payment, or no payment in the address, shows nothing of it", async () => {
-    api.post.mockReturnValue({ json: () => Promise.reject(new Error("Not found")) })
+    const missing = Object.assign(new Error("Platba neexistuje."), { code: "PAYMENT_NOT_FOUND" })
+    api.post.mockReturnValue({ json: () => Promise.reject(missing) })
     await renderPage()
     expect(await screen.findByRole("heading", { name: "Platbu se nepodařilo najít" })).toBeVisible()
 
     api.post.mockClear()
     await renderPage({ paymentId: undefined })
     expect(api.post).not.toHaveBeenCalled()
+  })
+
+  it("no connection: the same payment is checked again, no way to a new purchase", async () => {
+    api.post.mockReturnValue({ json: () => Promise.reject(new Error("offline")) })
+    await renderPage()
+    expect(
+      await screen.findByRole("heading", { name: "Platbu se teď nepodařilo ověřit" }),
+    ).toBeVisible()
+    expect(screen.queryByRole("link")).toBeNull()
+    expect(screen.queryByText(/nestrhli|nepřipsali|nepodařilo najít/)).toBeNull()
+
+    api.post.mockReturnValue(answer(settled("paid", "plus")))
+    await userEvent.click(screen.getByRole("button", { name: "Zkontrolovat znovu" }))
+    expect(await screen.findByRole("heading", { name: "Máš HobbyHub Plus" })).toBeVisible()
+    expect(api.post.mock.calls).toEqual([["payments/p1/settle"], ["payments/p1/settle"]])
+  })
+
+  it("the connection dropped between two checks: still waiting; on the last one it says so", async () => {
+    const client = newClient()
+    const { queryKey } = settledPaymentQueryOptions("p1", "u1")
+    for (let i = 1; i < SETTLE_POLL_LIMIT - 1; i++) {
+      client.setQueryData([...queryKey], settled("waiting"))
+    }
+    api.post.mockReturnValue({ json: () => Promise.reject(new Error("offline")) })
+    await renderPage({}, client)
+    await waitFor(() => expect(client.isFetching()).toBe(0))
+    expect(screen.getByRole("heading", { name: "Čekáme na potvrzení platby" })).toBeVisible()
+
+    await userEvent.click(screen.getByRole("button", { name: "Zkontrolovat znovu" }))
+    expect(
+      await screen.findByRole("heading", { name: "Platbu se teď nepodařilo ověřit" }),
+    ).toBeVisible()
+    expect(api.post).toHaveBeenCalledTimes(2)
   })
 
   describe("opened again later", () => {
@@ -445,7 +479,7 @@ describe("PaidPage", () => {
       await renderPage({ origin: "plans" }, client)
 
       expect(
-        await screen.findByRole("heading", { name: "Platbu se nepodařilo najít" }),
+        await screen.findByRole("heading", { name: "Platbu se teď nepodařilo ověřit" }),
       ).toBeVisible()
       expect(api.post).toHaveBeenCalledTimes(1)
       expect(screen.queryByText(/Máš /)).toBeNull()

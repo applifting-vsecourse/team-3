@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { createMemoryHistory } from "@tanstack/react-router"
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { renderWithRouter } from "@/test/renderWithRouter"
 
@@ -398,5 +399,94 @@ describe("PaymentPage: the simulated payment (#354)", () => {
     expect(await screen.findByText("Platbu se nepodařilo načíst")).toBeVisible()
     await userEvent.click(screen.getByRole("button", { name: "Zkusit znovu" }))
     expect(await screen.findByLabelText("Číslo karty *")).toBeVisible()
+  })
+})
+
+describe("PaymentPage: at Stripe (#815)", () => {
+  const url = "https://checkout.stripe.com/c/pay/cs_test_1"
+  const assign = vi.fn()
+  beforeEach(() => {
+    assign.mockReset()
+    vi.stubGlobal("location", { ...window.location, assign })
+    api.get.mockImplementation((path: string) =>
+      answer(
+        path === "payments/gateway"
+          ? { gateway: "stripe" }
+          : path === "premium/me"
+            ? freeStatus
+            : plans,
+      ),
+    )
+    api.post.mockImplementation(() =>
+      answer({ payment: payment("pending", "plus"), checkoutUrl: url }),
+    )
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  const visit = (
+    history = createMemoryHistory({ initialEntries: ["/platba"] }),
+    viewerId = "org",
+  ) =>
+    renderWithRouter(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <PaymentPage
+          viewerId={viewerId}
+          product="plus"
+        />
+      </QueryClientProvider>,
+      { history },
+    )
+
+  it("opened directly: the payment starts by itself and the history remembers it", async () => {
+    const history = createMemoryHistory({ initialEntries: ["/platba"] })
+    await visit(history)
+    await waitFor(() => expect(assign).toHaveBeenCalledExactlyOnceWith(url))
+    expect(api.post).toHaveBeenCalledTimes(1)
+    expect(history.location.state.openCheckout).toEqual({
+      paymentId: "p1",
+      url,
+      viewerId: "org",
+      product: "plus",
+    })
+    // remembering it changes nothing on the page being left
+    expect(screen.getByText("Přesměrovávám na platbu…")).toBeVisible()
+  })
+
+  it("Back from Stripe with the page loaded again makes no other payment and no loop", async () => {
+    const history = createMemoryHistory({ initialEntries: ["/platba"] })
+    const left = await visit(history)
+    await waitFor(() => expect(assign).toHaveBeenCalledTimes(1))
+    left.unmount()
+
+    await visit(history)
+    expect(await screen.findByRole("button", { name: "Pokračovat v platbě" })).toBeVisible()
+    expect(api.post).toHaveBeenCalledTimes(1)
+    expect(assign).toHaveBeenCalledTimes(1)
+  })
+
+  it("a new purchase after coming back is a new payment", async () => {
+    const history = createMemoryHistory({ initialEntries: ["/tarify", "/platba"] })
+    const left = await visit(history)
+    await waitFor(() => expect(assign).toHaveBeenCalledTimes(1))
+    left.unmount()
+
+    history.back()
+    history.push("/platba")
+    await visit(history)
+    await waitFor(() => expect(assign).toHaveBeenCalledTimes(2))
+    expect(api.post).toHaveBeenCalledTimes(2)
+  })
+
+  it("someone else signed in meanwhile is never offered that payment", async () => {
+    const history = createMemoryHistory({ initialEntries: ["/platba"] })
+    const left = await visit(history)
+    await waitFor(() => expect(assign).toHaveBeenCalledTimes(1))
+    left.unmount()
+
+    await visit(history, "someone-else")
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2))
+    expect(screen.queryByRole("button", { name: "Pokračovat v platbě" })).toBeNull()
   })
 })

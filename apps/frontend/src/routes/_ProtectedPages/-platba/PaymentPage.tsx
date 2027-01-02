@@ -17,6 +17,7 @@ import { PaymentForm } from "@/features/premium/components/payment/PaymentForm"
 import { PaymentLoadError } from "@/features/premium/components/payment/PaymentLoadError"
 import { StripeRedirect } from "@/features/premium/components/payment/StripeRedirect"
 import { useCheckoutVisible } from "@/features/premium/hooks/useCheckout"
+import { useOpenCheckout } from "@/features/premium/hooks/useOpenCheckout"
 import { usePay } from "@/features/premium/hooks/usePremiumMutations"
 import { isPlusProduct, type PlusProduct } from "@/features/premium/lib/premiumCopy"
 
@@ -52,6 +53,7 @@ export function PaymentPage({
 }: PaymentPageProps) {
   const navigate = useNavigate()
   const isOnScreen = useCheckoutVisible()
+  const { returnedFrom, remember } = useOpenCheckout(viewerId, product)
   const plans = useQuery(plansQueryOptions())
   // paying early adds the month after the running one (review #567)
   const status = useQuery(premiumStatusQueryOptions(viewerId))
@@ -104,6 +106,8 @@ export function PaymentPage({
                 product={product}
                 origin={origin}
                 onSimulated={onSimulated}
+                returnedFrom={returnedFrom}
+                onRedirect={remember}
               />
             ) : (
               <PaymentForm

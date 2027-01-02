@@ -3,6 +3,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { renderWithRouter } from "@/test/renderWithRouter"
+
 import { StripeRedirect } from "./StripeRedirect"
 
 const { api } = vi.hoisted(() => ({ api: { get: vi.fn(), post: vi.fn() } }))
@@ -42,6 +44,67 @@ const renderIt = (onSimulated = vi.fn()) => {
   )
   return onSimulated
 }
+
+const CHECKOUT = "https://checkout.stripe.com/c/pay/cs_test_1"
+/** What the browser sends when it shows the page again; `isPersisted`: as it was left. */
+const pageShow = (isPersisted: boolean) =>
+  fireEvent(window, Object.assign(new Event("pageshow"), { persisted: isPersisted }))
+
+describe("StripeRedirect: the browser's Back from Stripe", () => {
+  const renderStep = async (returnedFrom?: { paymentId: string; url: string }) => {
+    const onRedirect = vi.fn()
+    const view = await renderWithRouter(
+      <StripeRedirect
+        product="plus"
+        origin="partners"
+        onSimulated={vi.fn()}
+        returnedFrom={returnedFrom}
+        onRedirect={onRedirect}
+      />,
+    )
+    return { ...view, onRedirect }
+  }
+
+  it("the page brought back as it was left: no endless „Přesměrovávám“, the same payment goes on", async () => {
+    api.post.mockReturnValue(started(CHECKOUT))
+    const { onRedirect } = await renderStep()
+    await waitFor(() => expect(assign).toHaveBeenCalledTimes(1))
+    expect(onRedirect).toHaveBeenCalledExactlyOnceWith({ paymentId: "p1", url: CHECKOUT })
+
+    pageShow(true)
+    expect(screen.queryByText("Přesměrovávám na platbu…")).toBeNull()
+    // Back proves neither that it was cancelled nor that nothing was taken
+    expect(screen.getByText(/Zatím nevíme, jestli proběhla/)).toBeVisible()
+    expect(screen.queryByText(/nestrhl|nedokončila|zrušen/)).toBeNull()
+    expect(screen.getByRole("link", { name: "Zkontrolovat platbu" })).toHaveAttribute(
+      "href",
+      "/zaplaceno?platba=p1&odkud=partners",
+    )
+
+    await userEvent.click(screen.getByRole("button", { name: "Pokračovat v platbě" }))
+    expect(assign).toHaveBeenCalledTimes(2)
+    expect(assign).toHaveBeenLastCalledWith(CHECKOUT)
+    pageShow(true)
+    expect(screen.getByRole("button", { name: "Pokračovat v platbě" })).toBeVisible()
+    expect(api.post).toHaveBeenCalledTimes(1)
+  })
+
+  it("the page loaded again: neither a new payment nor a redirect by itself", async () => {
+    await renderStep({ paymentId: "p1", url: CHECKOUT })
+    pageShow(false)
+    expect(screen.getByRole("button", { name: "Pokračovat v platbě" })).toBeVisible()
+    expect(api.post).not.toHaveBeenCalled()
+    expect(assign).not.toHaveBeenCalled()
+  })
+
+  it("the page's first show is no return", async () => {
+    api.post.mockReturnValue(started(CHECKOUT))
+    await renderStep()
+    pageShow(false)
+    await waitFor(() => expect(assign).toHaveBeenCalledTimes(1))
+    expect(screen.getByText("Přesměrovávám na platbu…")).toBeVisible()
+  })
+})
 
 describe("StripeRedirect", () => {
   it("starts the payment by itself, once, and sends the browser to Stripe", async () => {

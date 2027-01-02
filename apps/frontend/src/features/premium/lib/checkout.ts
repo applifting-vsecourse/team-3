@@ -33,6 +33,9 @@ export function isStripeCheckoutUrl(url: string | null | undefined): url is stri
   }
 }
 
+/** A payment already opened at Stripe: its page can be opened again without making another. */
+export type OpenCheckout = { paymentId: string; url: string }
+
 /** Where a purchase in a dialog was started. */
 export const originOf = (
   context: PlusDialogContext | undefined,

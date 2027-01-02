@@ -13,7 +13,7 @@ import {
 } from "@/features/premium/api/checkoutSchemas"
 import { premiumKeys } from "@/features/premium/api/premiumQueryOptions"
 import type { Payment, Product } from "@/features/premium/api/premiumSchemas"
-import { isStripeCheckoutUrl } from "@/features/premium/lib/checkout"
+import { isStripeCheckoutUrl, type OpenCheckout } from "@/features/premium/lib/checkout"
 
 /** GET /api/payments/gateway: whether „Zaplatit“ leads to Stripe or to the simulated card. */
 export const paymentGatewayQueryOptions = () =>
@@ -23,9 +23,16 @@ export const paymentGatewayQueryOptions = () =>
     staleTime: 5 * 60 * 1000,
   })
 
+/** Every question about one payment; the check of the waiting ones keeps out of its way. */
+export const SETTLE_KEY = ["payments", "settle"] as const
+
 /** How often „Zaplaceno“ asks again while Stripe hasn't confirmed, and for how long. */
 export const SETTLE_POLL_MS = 3000
 export const SETTLE_POLL_LIMIT = 20
+
+/** Answers and failures alike: during an outage the page must stop asking by itself too. */
+export const settleChecks = (state?: { dataUpdateCount: number; errorUpdateCount: number }) =>
+  state ? state.dataUpdateCount + state.errorUpdateCount : 0
 
 /**
  * POST /api/payments/:id/settle: the server asks Stripe and confirms the payment once. While
@@ -35,13 +42,13 @@ export const SETTLE_POLL_LIMIT = 20
 export const settledPaymentQueryOptions = (paymentId: string, viewerId: string) =>
   queryOptions({
     // outside the premium keys: refreshing the plan must not ask Stripe again
-    queryKey: ["payments", "settle", paymentId, viewerId] as const,
+    queryKey: [...SETTLE_KEY, paymentId, viewerId] as const,
     queryFn: async (): Promise<SettledPayment> =>
       settledPaymentSchema.parse(
         await api.post(`payments/${encodeURIComponent(paymentId)}/settle`).json(),
       ),
     refetchInterval: (query) =>
-      query.state.data?.state === "waiting" && query.state.dataUpdateCount < SETTLE_POLL_LIMIT
+      query.state.data?.state === "waiting" && settleChecks(query.state) < SETTLE_POLL_LIMIT
         ? SETTLE_POLL_MS
         : false,
     staleTime: Infinity,
@@ -53,7 +60,7 @@ export type PendingPayment = Pick<Payment, "id" | "product" | "amount">
 
 /** What starting a payment at Stripe ended with. */
 export type CheckoutStart =
-  | { kind: "redirect"; url: string }
+  | ({ kind: "redirect" } & OpenCheckout)
   /** Stripe isn't there: the same pending payment is paid with the simulated card. */
   | { kind: "simulated"; payment: PendingPayment }
 
@@ -78,7 +85,7 @@ export function useStartCheckout() {
       )
       const { id, amount } = started.payment
       return isStripeCheckoutUrl(started.checkoutUrl)
-        ? { kind: "redirect", url: started.checkoutUrl }
+        ? { kind: "redirect", paymentId: id, url: started.checkoutUrl }
         : { kind: "simulated", payment: { id, amount, product } }
     },
   })

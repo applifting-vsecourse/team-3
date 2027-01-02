@@ -1,13 +1,14 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, waitFor } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { renderWithRouter } from "@/test/renderWithRouter"
 
 import { partnersKeys } from "@/features/partners/api/partnersQueryOptions"
 import { premiumKeys } from "@/features/premium/api/premiumQueryOptions"
+import { SETTLE_KEY } from "@/features/premium/hooks/useCheckout"
 
-import { RECOVERED_MESSAGE, usePendingPayments } from "./usePendingPayments"
+import { AFTER_CANCELLED_MS, RECOVERED_MESSAGE, usePendingPayments } from "./usePendingPayments"
 
 const { api, toast } = vi.hoisted(() => ({ api: { post: vi.fn() }, toast: vi.fn() }))
 vi.mock("@/lib/api-client", () => ({ api }))
@@ -44,6 +45,7 @@ beforeEach(() => {
   api.post.mockReset().mockReturnValue(answer({ paid: 0 }))
   toast.mockReset()
 })
+afterEach(() => vi.useRealTimers())
 
 describe("usePendingPayments", () => {
   it("a payment left at Stripe turned out paid: the plan and the partners' limit are read again, said once", async () => {
@@ -103,19 +105,66 @@ describe("usePendingPayments", () => {
   })
 
   it.each([
-    [
-      "straight back on „Zaplaceno“, which asks about its payment itself",
-      "/zaplaceno?platba=p1&odkud=plans",
-    ],
-    ["back from a cancelled payment", "/tarify?platba=zrusena"],
-    ["back from a cancelled payment in an event's dialog", "/akce/e1?topovat=1&platba=zrusena"],
-  ])("asks nothing %s", async (_, url) => {
+    ["„Zaplaceno“", "/zaplaceno?platba=p2&odkud=plans"],
+    ["a cancelled payment", "/tarify?platba=zrusena"],
+    ["a cancelled payment in an event's dialog", "/akce/e1?topovat=1&platba=zrusena"],
+  ])("back from Stripe on %s: an earlier payment is checked once that is left", async (_, url) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     api.post.mockReturnValue(answer({ paid: 1 }))
-    const { router } = await run(verified, { url })
-    // nor later on the same visit, once the address changed
-    await act(() => router.navigate({ to: "/moje" }))
-
+    const { router, invalidate } = await run(verified, { url })
     expect(api.post).not.toHaveBeenCalled()
+
+    await act(() => router.navigate({ to: "/moje" }))
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: premiumKeys.all() }))
+    // the plan is right at once; the sentence lets „Platba se nedokončila“ be read first
+    expect(toast).toHaveBeenCalledTimes(url.includes("zrusena") ? 0 : 1)
+    act(() => {
+      vi.advanceTimersByTime(AFTER_CANCELLED_MS)
+    })
+    expect(toast).toHaveBeenCalledExactlyOnceWith(RECOVERED_MESSAGE, expect.anything())
+
+    // moving on, or through „Zaplaceno“ again (the simulated card), asks nothing more
+    await act(() => router.navigate({ to: "/zaplaceno" }))
+    await act(() => router.navigate({ to: "/moje" }))
+    expect(api.post).toHaveBeenCalledTimes(1)
+    expect(toast).toHaveBeenCalledTimes(1)
+  })
+
+  it("only the cancelled payment was waiting: nothing is said to be confirmed", async () => {
+    const { router } = await run(verified, { url: "/tarify?platba=zrusena" })
+    await act(() => router.navigate({ to: "/tarify", replace: true }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))
     expect(toast).not.toHaveBeenCalled()
+  })
+
+  it("„Zaplaceno“ left while its payment is still being confirmed: the check waits for the answer", async () => {
+    const { client, router } = await run(verified, { url: "/zaplaceno?platba=p2" })
+    let confirm: (value: unknown) => void = () => undefined
+    const settling = client.fetchQuery({
+      queryKey: [...SETTLE_KEY, "p2", "u1"],
+      queryFn: () => new Promise((resolve) => (confirm = resolve)),
+    })
+    await act(() => router.navigate({ to: "/moje" }))
+    expect(api.post).not.toHaveBeenCalled()
+
+    await act(async () => {
+      confirm({ state: "paid" })
+      await settling
+    })
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))
+  })
+
+  it("signed out on the way: nobody's payments are checked", async () => {
+    const { client, router, rerender } = await run(verified, { url: "/zaplaceno?platba=p2" })
+    rerender(
+      <QueryClientProvider client={client}>
+        <Probe
+          viewer={null}
+          isEnabled
+        />
+      </QueryClientProvider>,
+    )
+    await act(() => router.navigate({ to: "/moje" }))
+    expect(api.post).not.toHaveBeenCalled()
   })
 })

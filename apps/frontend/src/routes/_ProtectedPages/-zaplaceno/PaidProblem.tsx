@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 
 import { PaidSurface } from "./PaidSurface"
 
-/** Why there is nothing to celebrate; `unknown`: no such payment of this payer, or no answer. */
+/** Why there is nothing to celebrate; `unknown`: no such payment of this payer. */
 export type PaidProblemKind = "cancelled" | "failed" | "unpaid" | "unknown"
 
 const COPY: Record<PaidProblemKind, { title: string; text: string }> = {
@@ -23,7 +23,7 @@ const COPY: Record<PaidProblemKind, { title: string; text: string }> = {
   },
   unknown: {
     title: "Platbu se nepodařilo najít",
-    text: "Nic jsme ti nepřipsali. Jestli jsi právě platil, zkus stránku načíst znovu.",
+    text: "Zkontroluj prosím, že máš celou adresu a že jde o účet, ze kterého se platilo.",
   },
 }
 
