@@ -10,14 +10,14 @@ import {
 } from "@/features/notifications/api/notificationsSchemas"
 
 /**
- * Opening an upozornění marks it read (#86). The click goes on to the detail at once; the list
+ * Opening a row marks read all that is in it (#86). The click goes on to the detail at once; the list
  * and the bell catch up afterwards, also when the request fails (it is only marked again later).
  */
-export function useMarkNotificationRead() {
+export function useMarkNotificationsRead() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) =>
-      api.post(`notifications/${encodeURIComponent(id)}/read`).then(() => undefined),
+    mutationFn: (ids: string[]) =>
+      api.post("notifications/read", { json: { ids } }).then(() => undefined),
     onSettled: () => queryClient.invalidateQueries({ queryKey: notificationKeys.all() }),
   })
 }

@@ -160,6 +160,7 @@ export const composeEventInApp = (
       return about(
         'event_repeated',
         `${name} pořádá další termín akce ${title}, ${formatShortWhen(event.startsAt)}. Minule to bylo i s tebou.`,
+        event.organizerId,
       );
   }
 };
@@ -302,7 +303,7 @@ export const composeGroupDeactivatedInApp = (
 /**
  * Friends (#307): a request names who asks, an acceptance who accepted, an
  * invite (#406) who joined through it; all point at that person
- * (`friend_request` leads to the requests).
+ * (their profile, where a request is decided).
  */
 export const composeFriendInApp = (
   notification: FriendNotification,
@@ -375,9 +376,12 @@ export const composePromotionInApp = (event: {
  * Where a click on the upozornění leads, in the frontend. The organizer's
  * kinds lead to the event's detail, to the anchor of its „Správa akce“ where
  * the request or the list is (#557: no separate management page);
- * a group admin's to the group's; friends to the requests or the friend.
+ * a group admin's to the group's; friends to the person. Null = it leads nowhere.
  */
-export const notificationPath = (type: InAppType, targetId: string): string => {
+export const notificationPath = (
+  type: InAppType,
+  targetId: string,
+): string | null => {
   const id = encodeURIComponent(targetId);
   switch (type) {
     case 'request_received':
@@ -398,11 +402,10 @@ export const notificationPath = (type: InAppType, targetId: string): string => {
     case 'event_promoted':
     case 'event_repeated':
       return `/akce/${id}`;
-    // the event is the superadmin's only now, Moje included (#464, review #507)
+    // the event is the superadmin's only now, Moje included: nothing to open, the text says all
     case 'event_hidden_organizer':
-      return '/';
     case 'event_hidden':
-      return '/akce';
+      return null;
     // group_invite_joined: the new member is in the management's list (#352)
     case 'group_join_request':
     case 'group_admin_granted':
@@ -415,8 +418,8 @@ export const notificationPath = (type: InAppType, targetId: string): string => {
     case 'group_member_removed':
     case 'group_member_blocked':
       return `/skupiny/${id}`;
+    // the profile of whoever asks: to see who it is, and decide there
     case 'friend_request':
-      return '/profil/pratele?tab=zadosti';
     case 'friend_accepted':
     case 'friend_invite_joined':
     case 'friend_invite_joined_request':

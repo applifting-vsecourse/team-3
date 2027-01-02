@@ -13,11 +13,15 @@ import { MarkAllReadButton } from "@/features/notifications/components/MarkAllRe
 import { NotificationList } from "@/features/notifications/components/NotificationList"
 import { bellLabel, unreadBadge } from "@/features/notifications/lib/notifications"
 
+/** How many of the news the panel shows under what waits; the rest is on the page. */
+const PANEL_NEWEST = 10
+
 /**
  * The bell in the header (#86, Figma Zvonek, C-07b, C-07d): in the cream badge the number of
  * unread upozornění that wait for the user (#596: a request, a freed place — not news), „9+“
  * over 9. On a phone it leads to /upozorneni (C-07); on desktop it opens the panel under it, whose
- * „Všechna upozornění“ leads there too: the page has the older ones (#596), the panel only the newest.
+ * „Všechna upozornění“ leads there too: the page has the older ones (#596), the panel all that
+ * waits and the newest few.
  * The number is asked for every minute and on returning to the tab.
  */
 export function NotificationBell({ viewerId }: { viewerId: string }) {
@@ -90,6 +94,7 @@ export function NotificationBell({ viewerId }: { viewerId: string }) {
             {isOpen ? (
               <NotificationList
                 viewerId={viewerId}
+                newest={PANEL_NEWEST}
                 onNavigate={() => setIsOpen(false)}
               />
             ) : null}

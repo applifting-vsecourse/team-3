@@ -9,10 +9,25 @@ export type StoredNotification = {
   id: string;
   type: InAppType;
   targetId: string;
+  /** Whom the text names when it leads elsewhere (a request, a sign-up). */
+  actorId: string | null;
   text: string;
   createdAt: Date;
   readAt: Date | null;
 };
+
+export const storedNotificationSelect = {
+  id: true,
+  type: true,
+  targetId: true,
+  actorId: true,
+  text: true,
+  createdAt: true,
+  readAt: true,
+} as const satisfies Record<keyof StoredNotification, true>;
+
+/** A place in the list: the newest first, the id breaks a tie within one write. */
+export type ListPosition = Pick<StoredNotification, 'id' | 'createdAt'>;
 
 const emailPreferencesSelect = {
   emailReminders: true,
@@ -94,41 +109,35 @@ export class NotificationCenterRepository {
     return conditions.length > 0 ? { userId, AND: conditions } : { userId };
   }
 
-  /**
-   * The newest first (the id breaks a tie within one write). `beforeId`: the page after that
-   * upozornění of the user's own, for the history; one that is gone (cleaned up meanwhile, or
-   * not theirs) has no page after it, so the result is empty, never someone else's.
-   */
+  /** Where the user's own upozornění stands in the list; null when it is gone or not theirs. */
+  findPosition(userId: string, id: string): Promise<ListPosition | null> {
+    return this.prisma.notification.findFirst({
+      where: { id, userId },
+      select: { id: true, createdAt: true },
+    });
+  }
+
+  /** The newest first, those after `after` and not newer than `until`. */
   async list(
     userId: string,
     limit: number,
-    beforeId?: string,
+    { after, until }: { after?: ListPosition; until?: Date } = {},
   ): Promise<StoredNotification[]> {
-    let after: Prisma.NotificationWhereInput = {};
-    if (beforeId) {
-      const cursor = await this.prisma.notification.findFirst({
-        where: { id: beforeId, userId },
-        select: { createdAt: true },
-      });
-      if (!cursor) return [];
-      after = {
+    const range: Prisma.NotificationWhereInput[] = [];
+    if (until) range.push({ createdAt: { lte: until } });
+    if (after) {
+      range.push({
         OR: [
-          { createdAt: { lt: cursor.createdAt } },
-          { createdAt: cursor.createdAt, id: { lt: beforeId } },
+          { createdAt: { lt: after.createdAt } },
+          { createdAt: after.createdAt, id: { lt: after.id } },
         ],
-      };
+      });
     }
     const visible = await this.visibleWhere(userId);
     return this.prisma.notification.findMany({
-      where: beforeId ? { AND: [visible, after] } : visible,
-      select: {
-        id: true,
-        type: true,
-        targetId: true,
-        text: true,
-        createdAt: true,
-        readAt: true,
-      },
+      // AND, not a spread: what is visible has an OR of its own
+      where: range.length > 0 ? { AND: [visible, ...range] } : visible,
+      select: storedNotificationSelect,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit,
     });
@@ -141,18 +150,17 @@ export class NotificationCenterRepository {
   }
 
   /**
-   * Marks one as read; one already read keeps its time. False when the user
-   * has no such upozornění, whether it doesn't exist or isn't theirs.
+   * Marks the user's own among `ids` as read; one already read keeps its time. False when none
+   * of them is theirs, whether they don't exist or belong to somebody else.
    */
-  async markRead(userId: string, id: string, now: Date): Promise<boolean> {
+  async markRead(userId: string, ids: string[], now: Date): Promise<boolean> {
+    const own = { id: { in: ids }, userId };
     const { count } = await this.prisma.notification.updateMany({
-      where: { id, userId, readAt: null },
+      where: { ...own, readAt: null },
       data: { readAt: now },
     });
     if (count > 0) return true;
-    return (
-      (await this.prisma.notification.count({ where: { id, userId } })) > 0
-    );
+    return (await this.prisma.notification.count({ where: own })) > 0;
   }
 
   /** „Označit vše jako přečtené“: how many were unread. */
