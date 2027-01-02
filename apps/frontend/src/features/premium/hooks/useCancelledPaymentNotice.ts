@@ -11,14 +11,19 @@ import { CANCELLED_MESSAGE } from "@/features/premium/lib/checkout"
  */
 export function useCancelledPaymentNotice() {
   const navigate = useNavigate()
-  const isCancelled = useLocation({
-    select: (location) => (location.search as Record<string, unknown>).platba === "zrusena",
+  const position = useLocation({
+    select: (location) => {
+      const search = location.search as Record<string, unknown>
+      if (search.platba !== "zrusena") return null
+      // The reopened sheet has its buy buttons at the bottom, where a toast would cover them.
+      return search.topovat === 1 || search.propagovat === 1 ? "top-center" : "bottom-right"
+    },
   })
   useEffect(() => {
-    if (!isCancelled) return
+    if (!position) return
     // the id keeps it one toast when the effect runs twice in development
-    toast(CANCELLED_MESSAGE, { id: "payment-cancelled" })
+    toast(CANCELLED_MESSAGE, { id: "payment-cancelled", position })
     const withoutFlag = (previous: Record<string, unknown>) => ({ ...previous, platba: undefined })
     void navigate({ to: ".", search: withoutFlag as never, replace: true })
-  }, [isCancelled, navigate])
+  }, [position, navigate])
 }
