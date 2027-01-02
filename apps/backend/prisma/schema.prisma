@@ -206,8 +206,8 @@ enum PaymentType {
   @@map("payment_type")
 }
 
-/// B-070. Simulovaná platba kartou (#354): pending → confirmed, když projde testovací
-/// karta; zamítnutá karta nechá platbu pending, ať jde zkusit jinou. `rejected` se nepoužívá.
+/// Úspěšná testovací platba přejde z pending na confirmed. Zamítnutá karta v simulaci
+/// nechá platbu pending pro další pokus. Jen vypršení relace potvrzené Stripe znamená rejected.
 enum PaymentStatus {
   pending
   confirmed
@@ -867,10 +867,10 @@ model ModerationAction {
 // Monetizace (B-070 až B-073)
 // ---------------------------------------------------------------------------
 
-/// Simulovaná platba bez brány (#354): `subscription` = měsíc tarifu Plus, `promotion` =
-/// jedno dokoupené topování (#69). Údaje z karty se nikdy neukládají, jen částka, typ a stav.
-/// `eventId` jen u topování: akce, z jejíhož dialogu platba vyšla.
-/// `confirmedById` zůstává z návrhu B-070 (potvrzení superadminem); simulace ho nevyplňuje.
+/// Testovací platba přes Stripe Checkout nebo simulace za Plus, topování či promování.
+/// Číslo karty ani jiné údaje z karty se neukládají.
+/// Volitelné `eventId` určuje akci, ze které nákup začal.
+/// `confirmedById` se při automatickém potvrzení nevyplňuje.
 model Payment {
   id            String        @id @default(cuid())
   userId        String
@@ -884,6 +884,9 @@ model Payment {
   confirmedById String?
   confirmedBy   User?         @relation("PaymentConfirmer", fields: [confirmedById], references: [id], onDelete: SetNull)
   confirmedAt   DateTime?
+  /// Testovací platba přes Stripe Checkout: session, kterou server pro tuhle platbu založil.
+  /// Po přiřazení relace může server platbu potvrdit jen podle výsledku od Stripe.
+  stripeSessionId String?     @unique
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @default(now()) @updatedAt
 

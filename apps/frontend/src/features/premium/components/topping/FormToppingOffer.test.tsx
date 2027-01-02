@@ -7,7 +7,7 @@ import { renderWithRouter } from "@/test/renderWithRouter"
 
 import { FormToppingOffer } from "./FormToppingOffer"
 
-const { api } = vi.hoisted(() => ({ api: { get: vi.fn() } }))
+const { api } = vi.hoisted(() => ({ api: { get: vi.fn(), post: vi.fn() } }))
 vi.mock("@/lib/api-client", () => ({ api }))
 
 const plans = {
@@ -46,8 +46,9 @@ const serve = (me: unknown) =>
 describe("FormToppingOffer (N15b)", () => {
   it("says what topping does and costs, with the API's prices, and opens Plus in place", async () => {
     serve(status("free", 0))
-    await renderWithRouter(
+    const { router } = await renderWithRouter(
       <QueryClientProvider client={new QueryClient()}>
+        <input aria-label="Název rozepsané akce" />
         <FormToppingOffer
           viewerId="jakub"
           isEnabled
@@ -60,9 +61,18 @@ describe("FormToppingOffer (N15b)", () => {
       "Po zveřejnění ji můžeš topovat. Až 3 dny bude mezi prvními v seznamu akcí ve své lokalitě a na úvodní stránce.",
     )
     expect(offer).toHaveTextContent(/Jedno topování 49\sKč, s Plus máš 3 každý měsíc\./)
+    await userEvent.type(screen.getByLabelText("Název rozepsané akce"), "Večerní běh")
     // a dialog over the form: nothing typed is lost, /tarify opens beside it
     await userEvent.click(screen.getByRole("button", { name: "Co umí Plus" }))
     expect(await screen.findByRole("dialog", { name: "HobbyHub Plus" })).toBeInTheDocument()
+    const pay = await screen.findByRole("link", { name: /^Pořídit Plus/ })
+    expect(pay).toHaveAttribute("target", "_blank")
+    expect(pay).toHaveAttribute("rel", "noopener")
+    expect(pay).toHaveAttribute("href", "/platba?produkt=plus")
+    await userEvent.click(pay)
+    expect(api.post).not.toHaveBeenCalled()
+    expect(router.state.location.pathname).toBe("/")
+    expect(screen.getByLabelText("Název rozepsané akce")).toHaveValue("Večerní běh")
     expect(await screen.findByRole("link", { name: /^Všechny tarify/ })).toHaveAttribute(
       "target",
       "_blank",

@@ -94,6 +94,7 @@ const pending = {
   status: 'pending' as const,
   createdAt: now,
   confirmedAt: null,
+  stripeSessionId: null,
 };
 const card = { cardNumber: '4242 4242 4242 4242', expiry: '12/34', cvc: '123' };
 const org = { id: 'org', email: 'org@example.cz' };
@@ -238,7 +239,12 @@ describe('PremiumService payments (#354)', () => {
     await expect(
       service.confirmPayment(org, 'p1', card, now),
     ).resolves.toMatchObject({ payment: { status: 'confirmed' } });
-    expect(repository.confirmPayment).toHaveBeenCalledWith('p1', 'org', now);
+    expect(repository.confirmPayment).toHaveBeenCalledWith(
+      'p1',
+      'org',
+      now,
+      null,
+    );
     await background.drain();
     expect(email.sendEmail).toHaveBeenCalledTimes(1);
     const [to, subject, html] = email.sendEmail.mock.calls[0];
@@ -339,6 +345,56 @@ describe('PremiumService payments (#354)', () => {
     await service.confirmPayment(org, 'p1', card, now);
     await background.drain();
     expect(email.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('a payment sent to Stripe can’t be paid by the simulated card: 409, nothing confirmed', async () => {
+    const { repository, service, email, background } = setup();
+    repository.findPayment.mockResolvedValue({
+      ...pending,
+      stripeSessionId: 'cs_test_1',
+    });
+
+    await expect(
+      failure(service.confirmPayment(org, 'p1', card, now)),
+    ).resolves.toEqual({ status: 409, code: 'PAYMENT_AT_STRIPE' });
+    expect(repository.confirmPayment).not.toHaveBeenCalled();
+    await background.drain();
+    expect(email.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('paid at Stripe: confirmed by its session, „Platba proběhla“ once', async () => {
+    const { repository, service, email, background } = setup();
+    repository.findPayment.mockResolvedValue({
+      ...pending,
+      status: 'confirmed',
+      confirmedAt: now,
+      stripeSessionId: 'cs_test_1',
+    });
+    repository.confirmPayment
+      .mockResolvedValueOnce('confirmed')
+      .mockResolvedValueOnce('already-confirmed');
+
+    const first = await service.settlePaid(org, 'p1', 'cs_test_1', now);
+    await service.settlePaid(org, 'p1', 'cs_test_1', now);
+    await background.drain();
+
+    expect(first.payment.status).toBe('confirmed');
+    expect(repository.confirmPayment).toHaveBeenCalledWith(
+      'p1',
+      'org',
+      now,
+      'cs_test_1',
+    );
+    expect(email.sendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('a session that isn’t the payment’s confirms nothing: 404', async () => {
+    const { repository, service } = setup();
+    repository.confirmPayment.mockResolvedValue('not-found');
+
+    await expect(
+      failure(service.settlePaid(org, 'p1', 'cs_test_other', now)),
+    ).resolves.toEqual({ status: 404, code: 'PAYMENT_NOT_FOUND' });
   });
 
   it('the decline card: 402 CARD_DECLINED, the payment stays pending to try again', async () => {

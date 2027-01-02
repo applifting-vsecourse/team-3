@@ -1,8 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
-import { RefreshCw } from "lucide-react"
+import { useNavigate } from "@tanstack/react-router"
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
+import { ROUTES } from "@/app/routes"
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
 
@@ -12,6 +11,8 @@ import {
 } from "@/features/premium/api/premiumQueryOptions"
 import type { PremiumStatus, Product } from "@/features/premium/api/premiumSchemas"
 import { PlusOfferStep } from "@/features/premium/components/plus/PlusOfferStep"
+import { useCheckoutVisible } from "@/features/premium/hooks/useCheckout"
+import { originOf } from "@/features/premium/lib/checkout"
 import {
   isPlusProduct,
   plusIntroSentence,
@@ -21,6 +22,7 @@ import {
 
 import { PaidStep } from "./PaidStep"
 import { PaymentStep } from "./PaymentStep"
+import { PlanLoadError } from "./PlanLoadError"
 
 /**
  * Where a purchase inside a dialog is (Figma T-04 → T-04p → T-04z): the offer of Plus, the
@@ -39,6 +41,7 @@ type PurchaseStepsProps = {
   onStepChange: (step: PurchaseStep | null) => void
   context: PlusDialogContext
   eventId?: string
+  onBuyInNewTab?: () => void
   /** After paying: what the plan changes elsewhere is refreshed by the page. */
   onPaid?: () => void
   /** The way on after paying (PaidStep). */
@@ -60,10 +63,13 @@ export function PurchaseSteps({
   context,
   eventId,
   onPaid,
+  onBuyInNewTab,
   continueLabel,
   onContinue,
-  isPlansInNewTab = false,
+  isPlansInNewTab = context === "membersOnly",
 }: PurchaseStepsProps) {
+  const navigate = useNavigate()
+  const isOnScreen = useCheckoutVisible()
   const plans = useQuery(plansQueryOptions())
   const status = useQuery(premiumStatusQueryOptions(viewerId))
 
@@ -86,10 +92,23 @@ export function PurchaseSteps({
         viewerId={viewerId}
         product={step.product}
         eventId={eventId}
+        origin={originOf(context, eventId)}
         onBack={() => onStepChange(step.back)}
-        onPaid={(premium) => {
+        onPaid={({ paymentId, premium }) => {
+          // what the page refreshes after a payment happens as before
           onPaid?.()
-          onStepChange({ kind: "paid", product: step.product, premium })
+          if (!isOnScreen.current) {
+            // the dialog was closed while paying: its owner hears „paid“ as it always did and
+            // nobody is taken anywhere
+            onStepChange({ kind: "paid", product: step.product, premium })
+            return
+          }
+          // the simulation ends where Stripe does: on „Zaplaceno“, with the payment the
+          // server can check and where it was started
+          void navigate({
+            to: ROUTES.paid,
+            search: { platba: paymentId, odkud: originOf(context, eventId) },
+          })
         }}
         // Plus picked straight from the dialog's choice: the period is picked here
         onPlusProductChange={
@@ -103,26 +122,10 @@ export function PurchaseSteps({
 
   if (plans.isError) {
     return (
-      <>
-        <DialogHeader>
-          <DialogTitle>HobbyHub Plus</DialogTitle>
-          <DialogDescription className="sr-only">Tarif se nepodařilo načíst.</DialogDescription>
-        </DialogHeader>
-        <Alert variant="destructive">
-          <AlertTitle>Tarif se nepodařilo načíst</AlertTitle>
-          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
-            <span>{plans.error.message}</span>
-            <Button
-              variant="outline"
-              size="lg"
-              onClick={() => void plans.refetch()}
-            >
-              <RefreshCw aria-hidden />
-              Zkusit znovu
-            </Button>
-          </AlertDescription>
-        </Alert>
-      </>
+      <PlanLoadError
+        message={plans.error.message}
+        onRetry={() => void plans.refetch()}
+      />
     )
   }
 
@@ -152,8 +155,14 @@ export function PurchaseSteps({
       product={step.product}
       onProductChange={(product) => onStepChange({ kind: "offer", product })}
       plusValidUntil={status.data?.plan === "plus" ? status.data.plusValidUntil : null}
-      onBuy={() => onStepChange({ kind: "pay", product: step.product, back: step })}
+      onBuy={() => {
+        if (isPlansInNewTab) return onBuyInNewTab?.()
+        onStepChange({ kind: "pay", product: step.product, back: step })
+      }}
+      // the event's form under the dialog has no „leave?“ guard: /tarify opens beside it (review #727)
       isPlansInNewTab={isPlansInNewTab}
+      // paying leaves the page too, so there it opens beside the form as well
+      isPayInNewTab={isPlansInNewTab}
     />
   )
 }

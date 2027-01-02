@@ -1,32 +1,25 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Info, Loader2 } from "lucide-react"
 import { useForm } from "react-hook-form"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form"
-import { Input } from "@/components/ui/input"
+import { Form } from "@/components/ui/form"
 import { useRevealFormErrors } from "@/hooks/useRevealFormErrors"
 import { apiErrorCode } from "@/lib/api-client"
 
+import type { Product } from "@/features/premium/api/premiumSchemas"
 import type { CardInput } from "@/features/premium/hooks/usePremiumMutations"
 import {
   cardSchema,
-  formatCardNumber,
-  formatExpiry,
   TEST_CARD,
   TEST_CARD_DECLINED,
   type CardFormValues,
 } from "@/features/premium/lib/card"
 import { formatPrice, TEST_PAYMENT } from "@/features/premium/lib/premiumCopy"
+
+import { PaymentCardFields } from "./PaymentCardFields"
 
 /** Where a refusal of the API belongs: at its field, or above the form (a declined card). */
 const FIELD_OF: Record<string, keyof CardFormValues> = {
@@ -38,7 +31,9 @@ const FIELD_OF: Record<string, keyof CardFormValues> = {
 }
 
 type PaymentFormProps = {
+  product: Product
   amount: number
+  hasNewPrice: boolean
   isPending: boolean
   /** Resolves once paid; rejects with the API's error, shown at its field or above the form. */
   onPay: (card: CardInput) => Promise<unknown>
@@ -51,8 +46,16 @@ type PaymentFormProps = {
  * the test cards. Autocomplete is off: the browser should neither offer a real card nor keep
  * this one. The card's data goes to the API only to be checked; it is never stored.
  */
-export function PaymentForm({ amount, isPending, onPay, now }: PaymentFormProps) {
-  const [serverError, setServerError] = useState<string | null>(null)
+export function PaymentForm({
+  product,
+  amount,
+  hasNewPrice,
+  isPending,
+  onPay,
+  now,
+}: PaymentFormProps) {
+  const [failure, setFailure] = useState<{ product: Product; message: string } | null>(null)
+  const serverError = failure?.product === product ? failure.message : null
   const form = useForm<CardFormValues>({
     resolver: zodResolver(cardSchema(now)),
     // useRevealFormErrors focuses instead, after scrolling its own way
@@ -61,15 +64,20 @@ export function PaymentForm({ amount, isPending, onPay, now }: PaymentFormProps)
   })
   const formRef = useRevealFormErrors(form, serverError)
 
+  // Two submissions can finish validation before the pending state disables the button.
+  const isSubmitting = useRef(false)
   const submit = async (card: CardFormValues) => {
-    setServerError(null)
+    if (isSubmitting.current) return
+    isSubmitting.current = true
+    setFailure(null)
     try {
       await onPay(card)
     } catch (error) {
+      isSubmitting.current = false
       const field = FIELD_OF[apiErrorCode(error) ?? ""]
       const message = error instanceof Error ? error.message : "Platba se nepovedla."
       if (field) form.setError(field, { message }, { shouldFocus: true })
-      else setServerError(message)
+      else setFailure({ product, message })
     }
   }
 
@@ -91,6 +99,9 @@ export function PaymentForm({ amount, isPending, onPay, now }: PaymentFormProps)
           <Info aria-hidden />
           <AlertTitle>{TEST_PAYMENT}</AlertTitle>
           <AlertDescription>
+            {hasNewPrice && !serverError ? (
+              <p role="status">Cena se změnila. Pro tuhle platbu platí {formatPrice(amount)}.</p>
+            ) : null}
             <p>
               Zadej testovací kartu <span className="font-semibold">{TEST_CARD}</span>, platnost
               třeba 12/34 a libovolné CVC. Karta {TEST_CARD_DECLINED} ukáže zamítnutou platbu. Údaje
@@ -104,70 +115,7 @@ export function PaymentForm({ amount, isPending, onPay, now }: PaymentFormProps)
             <AlertDescription>{serverError}</AlertDescription>
           </Alert>
         ) : null}
-        <FormField
-          control={form.control}
-          name="cardNumber"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Číslo karty *</FormLabel>
-              <FormControl>
-                <Input
-                  {...field}
-                  onChange={(event) => field.onChange(formatCardNumber(event.target.value))}
-                  inputMode="numeric"
-                  autoComplete="off"
-                  placeholder={TEST_CARD}
-                  className="h-11"
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <div className="grid grid-cols-2 gap-4">
-          <FormField
-            control={form.control}
-            name="expiry"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Platnost *</FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    onChange={(event) => field.onChange(formatExpiry(event.target.value))}
-                    inputMode="numeric"
-                    autoComplete="off"
-                    placeholder="MM/RR"
-                    className="h-11"
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="cvc"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>CVC *</FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    onChange={(event) =>
-                      field.onChange(event.target.value.replace(/\D/g, "").slice(0, 4))
-                    }
-                    inputMode="numeric"
-                    autoComplete="off"
-                    placeholder="123"
-                    className="h-11"
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
+        <PaymentCardFields />
         <Button
           type="submit"
           size="lg"

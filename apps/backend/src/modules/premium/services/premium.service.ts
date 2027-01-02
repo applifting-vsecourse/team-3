@@ -82,7 +82,7 @@ export type PaymentView = {
   id: string;
   product: Product;
   amount: number;
-  status: 'pending' | 'confirmed';
+  status: 'pending' | 'confirmed' | 'rejected';
   eventId: string | null;
   createdAt: Date;
   confirmedAt: Date | null;
@@ -123,6 +123,13 @@ const eventNotFound = (): HttpException =>
   new NotFoundException({
     code: 'EVENT_NOT_FOUND',
     message: 'Akce neexistuje.',
+  });
+
+/** A payment sent to Stripe is paid there and confirmed by the server, never by the simulated card. */
+const paymentAtStripe = (): HttpException =>
+  new ConflictException({
+    code: 'PAYMENT_AT_STRIPE',
+    message: 'Tahle platba se platí na stránce Stripe. Začni ji prosím znovu.',
   });
 
 const paymentNotFound = (): HttpException =>
@@ -248,8 +255,7 @@ const toView = (row: PaymentRow): PaymentView => ({
   id: row.id,
   product: productOf(row.type),
   amount: row.amount,
-  // `rejected` is never written by the simulation (schema PaymentStatus)
-  status: row.status === 'confirmed' ? 'confirmed' : 'pending',
+  status: row.status,
   eventId: row.eventId,
   createdAt: row.createdAt,
   confirmedAt: row.confirmedAt,
@@ -388,23 +394,58 @@ export class PremiumService {
   ): Promise<{ payment: PaymentView; premium: PremiumStatus }> {
     const existing = await this.repository.findPayment(id, payer.id);
     if (!existing) throw paymentNotFound();
-    let isConfirmedNow = false;
-    if (existing.status !== 'confirmed') {
-      const result = simulateCardPayment(card, now);
-      if (!result.ok) throw cardRefused(result.refusal);
-      const confirmed = await this.repository.confirmPayment(id, payer.id, now);
-      if (confirmed === 'not-found') throw paymentNotFound();
-      // only the request that moved it from pending: a concurrent retry gets 'already-confirmed'
-      isConfirmedNow = confirmed === 'confirmed';
+    if (existing.status === 'confirmed')
+      return this.paidView(payer.id, id, now);
+    if (existing.stripeSessionId !== null) throw paymentAtStripe();
+    const result = simulateCardPayment(card, now);
+    if (!result.ok) throw cardRefused(result.refusal);
+    return this.settlePaid(payer, id, null, now);
+  }
+
+  /**
+   * Confirms a payment that is paid for — by the simulated card (`stripeSessionId` null) or, as
+   * Stripe itself said, by its Checkout session — once, and sends „Platba proběhla“ once.
+   * The caller has checked the payment; this only writes what follows from it.
+   */
+  async settlePaid(
+    payer: Payer,
+    id: string,
+    stripeSessionId: string | null,
+    now: Date = new Date(),
+  ): Promise<{ payment: PaymentView; premium: PremiumStatus }> {
+    const confirmed = await this.repository.confirmPayment(
+      id,
+      payer.id,
+      now,
+      stripeSessionId,
+    );
+    if (confirmed === 'not-found') throw paymentNotFound();
+    const paid = await this.paidView(payer.id, id, now);
+    // only the request that moved it from pending: a concurrent retry gets 'already-confirmed'.
+    // After the transaction committed; the payment stands whatever the e-mail does
+    if (confirmed === 'confirmed') {
+      this.background.run(() =>
+        this.sendPaymentEmail(
+          payer,
+          paid.payment,
+          paid.premium,
+          stripeSessionId !== null,
+        ),
+      );
     }
+    return paid;
+  }
+
+  /** The payment and what its payer has now. */
+  async paidView(
+    userId: string,
+    id: string,
+    now: Date = new Date(),
+  ): Promise<{ payment: PaymentView; premium: PremiumStatus }> {
     const [payment, premium] = await Promise.all([
-      this.getPayment(payer.id, id),
-      this.status(payer.id, now),
+      this.getPayment(userId, id),
+      this.status(userId, now),
     ]);
-    // after the transaction committed; the payment stands whatever the e-mail does
-    if (isConfirmedNow) {
-      this.background.run(() => this.sendPaymentEmail(payer, payment, premium));
-    }
     return { payment, premium };
   }
 
@@ -417,6 +458,7 @@ export class PremiumService {
     payer: Payer,
     payment: PaymentView,
     premium: PremiumStatus,
+    isAtStripe: boolean,
   ): Promise<void> {
     try {
       const isPlus =
@@ -427,6 +469,7 @@ export class PremiumService {
         confirmedAt: payment.confirmedAt ?? payment.createdAt,
         plusValidUntil: isPlus ? premium.plusValidUntil : null,
         profileUrl: new URL('/profil', this.config.frontendUrl).toString(),
+        isAtStripe,
       });
       const html = await renderEmail(EventNotificationEmail, message.email);
       await this.email.sendEmail(payer.email, message.subject, html);

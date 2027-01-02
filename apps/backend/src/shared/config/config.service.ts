@@ -155,4 +155,11 @@ export class Config {
   @Env('PREMIUM_ENABLED', { expose: true, defaultValue: false })
   @IsBoolean()
   readonly premiumEnabled!: boolean;
+
+  // The test payment at Stripe Checkout: a test-mode secret key (sk_test_…) only; a live
+  // key is ignored. Unset, the simulated payment is used. Never exposed, never logged.
+  // Setup: docs/tarify-a-topovani.md.
+  @Env('STRIPE_SECRET_KEY')
+  @IsOptional()
+  readonly stripeSecretKey?: string;
 }

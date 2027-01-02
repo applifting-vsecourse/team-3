@@ -1,9 +1,6 @@
-import { useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
 import { Check, RefreshCw } from "lucide-react"
 
-import { ROUTES } from "@/app/routes"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -17,21 +14,16 @@ import {
   premiumStatusQueryOptions,
 } from "@/features/premium/api/premiumQueryOptions"
 import type { Plans } from "@/features/premium/api/premiumSchemas"
-import { PlusPeriodToggle } from "@/features/premium/components/plus/PlusPeriodToggle"
 import {
-  formatPlanDay,
   formatPrice,
   plusPriceLabel,
-  plusYearSavingLabel,
-  PRODUCT_SEARCH,
-  TEST_PAYMENT,
   toppingDaysLabel,
   toppingFirstSentence,
-  type PlusProduct,
 } from "@/features/premium/lib/premiumCopy"
 import { membersOnlyEventsCount } from "@/features/premium/lib/starterCopy"
 
-type Row = { label: string; free: ReactNode; plus: ReactNode }
+import { PlanComparison, type PlanRow } from "./PlanComparison"
+import { PlanPurchase } from "./PlanPurchase"
 
 const yes = (
   <>
@@ -43,7 +35,7 @@ const yes = (
   </>
 )
 
-const rowsOf = (plans: Plans): Row[] => [
+const rowsOf = (plans: Plans): PlanRow[] => [
   { label: "Hledat akce a skupiny, chodit na ně", free: yes, plus: yes },
   { label: "Pořádat akce a zakládat skupiny", free: yes, plus: yes },
   {
@@ -121,7 +113,6 @@ export function PlansPage({ viewerId }: { viewerId: string | null }) {
     enabled: viewerId !== null,
   })
   const plusUntil = status.data?.plan === "plus" ? status.data.plusValidUntil : null
-  const [plusProduct, setPlusProduct] = useState<PlusProduct>("plus")
 
   return (
     <>
@@ -163,95 +154,11 @@ export function PlansPage({ viewerId }: { viewerId: string | null }) {
         ) : (
           <div className="grid items-start gap-12 lg:grid-cols-3">
             <div className="flex flex-col gap-8 lg:col-span-2">
-              <table className="w-full border-collapse text-left text-body">
-                <caption className="sr-only">Co obsahují tarify Free a Plus</caption>
-                <thead>
-                  <tr className="border-b border-border">
-                    <th
-                      scope="col"
-                      className="py-3 pr-4 font-normal text-muted-foreground"
-                    >
-                      <span className="sr-only">Funkce</span>
-                    </th>
-                    <th
-                      scope="col"
-                      className="w-1/4 py-3 pr-4 type-card-heading"
-                    >
-                      Free
-                    </th>
-                    <th
-                      scope="col"
-                      className="w-1/4 py-3 type-card-heading"
-                    >
-                      Plus
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rowsOf(plans.data).map((row) => (
-                    <tr
-                      key={row.label}
-                      className="border-b border-border align-top"
-                    >
-                      <th
-                        scope="row"
-                        className="py-3 pr-4 font-normal"
-                      >
-                        {row.label}
-                      </th>
-                      <td className="py-3 pr-4">
-                        <span className="inline-flex items-center gap-1">{row.free}</span>
-                      </td>
-                      <td className="py-3 font-semibold">
-                        <span className="inline-flex items-center gap-1">{row.plus}</span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <div className="flex flex-col items-start gap-3">
-                {plusUntil ? (
-                  <p className="text-body">Plus máš do {formatPlanDay(plusUntil)}.</p>
-                ) : null}
-                <PlusPeriodToggle
-                  value={plusProduct}
-                  onChange={setPlusProduct}
-                  saving={plusYearSavingLabel(plans.data.prices)}
-                  yearPrice={formatPrice(plans.data.prices.plus_year)}
-                />
-                <div className="flex flex-wrap gap-3">
-                  <Button
-                    asChild
-                    size="lg"
-                  >
-                    <Link
-                      to={ROUTES.payment}
-                      search={{ produkt: PRODUCT_SEARCH[plusProduct] }}
-                    >
-                      {plusUntil
-                        ? `Prodloužit Plus o ${plusProduct === "plus_year" ? "rok" : "měsíc"}`
-                        : plusProduct === "plus_year"
-                          ? `Pořídit Plus na rok za ${formatPrice(plans.data.prices.plus_year)}`
-                          : `Pořídit Plus za ${formatPrice(plans.data.prices.plus)}`}
-                    </Link>
-                  </Button>
-                  <Button
-                    asChild
-                    variant="outline"
-                    size="lg"
-                  >
-                    <Link
-                      to={ROUTES.payment}
-                      search={{ produkt: PRODUCT_SEARCH.topping }}
-                    >
-                      Koupit 1 topování za {formatPrice(plans.data.prices.topping)}
-                    </Link>
-                  </Button>
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  {TEST_PAYMENT} Topování i promování použiješ v detailu své akce.
-                </p>
-              </div>
+              <PlanComparison rows={rowsOf(plans.data)} />
+              <PlanPurchase
+                prices={plans.data.prices}
+                plusUntil={plusUntil}
+              />
             </div>
             <section
               aria-labelledby="plans-questions"

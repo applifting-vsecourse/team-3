@@ -234,6 +234,7 @@ describe("light mode only", () => {
     "features/events/components/home/LandingView.tsx",
     "features/onboarding/components/OnboardingArtwork.tsx",
     "routes/_ProtectedPages/-moje/PromotionTip.tsx", // the icon on the paid surface
+    "routes/_ProtectedPages/-zaplaceno/PaidBadge.tsx", // the crown and the tick on it
   ])
 
   it.each(

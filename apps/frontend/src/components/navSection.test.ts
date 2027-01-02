@@ -21,6 +21,7 @@ describe("navSection", () => {
     ["/skupiny/g1/akce/nova", "my"],
     ["/partaci", "partners"],
     ["/profil", "profile"],
+    ["/zaplaceno", "profile"],
     ["/login", "login"],
     // the superadmin's Správa and its tabs (#353)
     ["/sprava", "admin"],

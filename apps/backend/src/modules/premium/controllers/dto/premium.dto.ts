@@ -1,4 +1,8 @@
 import {
+  CHECKOUT_ORIGINS,
+  type CheckoutOrigin,
+} from '@/modules/premium/domain/checkout';
+import {
   PLANS,
   PLUS_TOPPINGS_PER_MONTH,
   PRICES,
@@ -24,6 +28,10 @@ import {
   TOPPING_SOURCES,
   type ToppingSource,
 } from '@/modules/premium/domain/topping';
+import {
+  SETTLE_STATES,
+  type SettleState,
+} from '@/modules/premium/services/checkout.service';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsIn,
@@ -228,8 +236,8 @@ export class PaymentResponseDto {
   @ApiProperty({ description: 'Kč' })
   amount!: number;
 
-  @ApiProperty({ enum: ['pending', 'confirmed'] })
-  status!: 'pending' | 'confirmed';
+  @ApiProperty({ enum: ['pending', 'confirmed', 'rejected'] })
+  status!: 'pending' | 'confirmed' | 'rejected';
 
   @ApiProperty({ nullable: true, type: String })
   eventId!: string | null;
@@ -247,6 +255,56 @@ export class ConfirmedPaymentResponseDto {
 
   @ApiProperty({ type: PremiumStatusResponseDto })
   premium!: PremiumStatusResponseDto;
+}
+
+/** GET /api/payments/gateway */
+export class PaymentGatewayResponseDto {
+  @ApiProperty({ enum: ['stripe', 'simulated'] })
+  gateway!: 'stripe' | 'simulated';
+}
+
+/** POST /api/payments/checkout: what is bought and where from. */
+export class StartCheckoutDto extends CreatePaymentDto {
+  @ApiProperty({
+    enum: CHECKOUT_ORIGINS,
+    description:
+      'Where the payment was started: a cancelled one returns there. The server builds the address itself',
+  })
+  @IsIn(CHECKOUT_ORIGINS, { message: 'Neznámé místo, odkud se platí.' })
+  origin!: CheckoutOrigin;
+}
+
+/** The pending payment and where to pay it. */
+export class StartedCheckoutResponseDto {
+  @ApiProperty({ type: PaymentResponseDto })
+  payment!: PaymentResponseDto;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Stripe Checkout (test mode) to send the browser to; null: no test key or Stripe didn’t answer, pay with the simulated card',
+  })
+  checkoutUrl!: string | null;
+}
+
+/** POST /api/payments/:id/settle: where the payment stands, as the server and Stripe know it. */
+export class SettledPaymentResponseDto extends ConfirmedPaymentResponseDto {
+  @ApiProperty({
+    enum: SETTLE_STATES,
+    description:
+      'paid: confirmed; waiting: not confirmed by Stripe yet, ask again; cancelled: the session was given up; failed: the session isn’t this payment’s; unpaid: a simulated payment not paid yet',
+  })
+  state!: SettleState;
+}
+
+/** POST /api/payments/settle-pending */
+export class SettledPendingResponseDto {
+  @ApiProperty({
+    example: 1,
+    description: 'How many payments waiting at Stripe turned out paid',
+  })
+  paid!: number;
 }
 
 /** GET /api/events/:eventId/topping: what the organizer's dialog shows. */

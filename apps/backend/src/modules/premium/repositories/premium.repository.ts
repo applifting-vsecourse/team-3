@@ -49,6 +49,8 @@ export type PaymentRow = {
   status: 'pending' | 'confirmed' | 'rejected';
   createdAt: Date;
   confirmedAt: Date | null;
+  /** The Stripe Checkout session opened for it; null: the simulated payment. */
+  stripeSessionId: string | null;
 };
 
 const paymentSelect = {
@@ -60,6 +62,7 @@ const paymentSelect = {
   status: true,
   createdAt: true,
   confirmedAt: true,
+  stripeSessionId: true,
 } satisfies Prisma.PaymentSelect;
 
 /** The overview's rows of each kind: years of use, and still one bounded read. */
@@ -312,20 +315,100 @@ export class PremiumRepository {
   }
 
   /**
+   * Give the most recent checkout a place on every visit. Rotate the rest so a few
+   * abandoned checkouts cannot hide a payment made before the window was closed.
+   */
+  async findPaymentsAtStripe(
+    userId: string,
+    take: number,
+  ): Promise<{ id: string }[]> {
+    if (take < 1) return [];
+    const where = {
+      userId,
+      status: 'pending' as const,
+      stripeSessionId: { not: null },
+    };
+    const latest = await this.prisma.payment.findFirst({
+      where,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { id: true },
+    });
+    if (!latest) return [];
+    if (take === 1) return [latest];
+    const older = await this.prisma.payment.findMany({
+      where: { ...where, id: { not: latest.id } },
+      orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
+      take: take - 1,
+      select: { id: true },
+    });
+    return [latest, ...older];
+  }
+
+  /** Move checked sessions to the end of the queue, leaving concurrent confirmations alone. */
+  async noteStripeChecks(
+    userId: string,
+    ids: string[],
+    now: Date,
+  ): Promise<void> {
+    await this.prisma.payment.updateMany({
+      where: {
+        userId,
+        id: { in: ids },
+        status: 'pending',
+        stripeSessionId: { not: null },
+      },
+      data: { updatedAt: now },
+    });
+  }
+
+  /** Only Stripe can report that this specific session expired. Closing a tab is not enough. */
+  async expireStripePayment(
+    userId: string,
+    id: string,
+    stripeSessionId: string,
+  ): Promise<void> {
+    await this.prisma.payment.updateMany({
+      where: { id, userId, status: 'pending', stripeSessionId },
+      data: { status: 'rejected' },
+    });
+  }
+
+  /**
+   * Binds a pending payment to the Stripe Checkout session opened for it, once: from
+   * then on only that session can pay it, and the simulated card can't. False when the payment
+   * isn't pending or already has a session.
+   */
+  async attachStripeSession(
+    id: string,
+    userId: string,
+    stripeSessionId: string,
+  ): Promise<boolean> {
+    const { count } = await this.prisma.payment.updateMany({
+      where: { id, userId, status: 'pending', stripeSessionId: null },
+      data: { stripeSessionId },
+    });
+    return count === 1;
+  }
+
+  /**
    * Confirms a pending payment and gives what it bought, once: the status changes only from
    * pending, so a retry (a double click, a second tab, a lost answer) finds it confirmed and
    * changes nothing. A month (or a year) of Plus extends `validUntil`; a topping is counted
    * from the confirmed payments (`toppingCounts`), so it needs no write of its own.
+   * `stripeSessionId` says how it was paid: null by the simulated card, else by that session
+   * at Stripe. The row must agree, so a payment sent to Stripe is never confirmed by the
+   * simulation and the other way round — there is one way to the credit, also under a race.
    */
   confirmPayment(
     id: string,
     userId: string,
     now: Date,
+    stripeSessionId: string | null = null,
   ): Promise<ConfirmResult> {
     return this.prisma.$transaction(async (db) => {
       await this.lockUser(db, userId);
       const { count } = await db.payment.updateMany({
-        where: { id, userId, status: 'pending' },
+        where: { id, userId, status: 'pending', stripeSessionId },
         data: { status: 'confirmed', confirmedAt: now },
       });
       const payment = await db.payment.findFirst({
