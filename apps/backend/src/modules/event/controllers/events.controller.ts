@@ -655,7 +655,7 @@ export class EventsController {
   @ApiCookieAuth()
   @ApiOperation({
     summary:
-      'Wait for a place on a full event (PO-08, #547): not a participation, it takes no place. When one frees up, everyone waiting is told and whoever joins first gets it. Waiting again changes nothing',
+      'Wait for a place on a full event (PO-08, #547): not a participation, it takes no place. When one frees up, who waits longest gets it; with approval, or less than 24 hours before the start, everyone waiting is told instead. Waiting again changes nothing',
   })
   @ApiResponse({ status: 200, type: EventDetailResponseDto })
   @ApiResponse({ status: 401, description: 'Not signed in' })

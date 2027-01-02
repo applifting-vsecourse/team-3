@@ -1,9 +1,13 @@
 import { JoinState } from '@/modules/event/domain/participation';
 import {
+  ASSIGN_UNTIL_BEFORE_START_MS,
+  assignsFreedPlaces,
   decideWaitlist,
   freesPlace,
   isFull,
+  nextInLine,
   raisesMaximum,
+  Waiter,
 } from '@/modules/event/domain/waitlist';
 
 const now = new Date('2026-11-29T10:00:00.000Z');
@@ -136,5 +140,83 @@ describe('freesPlace (PO-08, #556)', () => {
     expect(
       freesPlace({ maxParticipants: null, offAppCount: 2 }, { offAppCount: 0 }),
     ).toBe(false);
+  });
+});
+
+describe('who gets a freed place (#79)', () => {
+  const inADay = new Date(now.getTime() + ASSIGN_UNTIL_BEFORE_START_MS);
+  const waiter = (userId: string, overrides: Partial<Waiter> = {}): Waiter => ({
+    userId,
+    existingStatus: null,
+    isOutsideGroup: false,
+    ...overrides,
+  });
+  const onePlace = full({ approvedCount: 5 });
+
+  it('the one waiting longest, who comes first in the list', () => {
+    expect(
+      nextInLine(onePlace, [waiter('first'), waiter('second')], now)?.userId,
+    ).toBe('first');
+  });
+
+  it.each([
+    ['outside the group', { isOutsideGroup: true }],
+    ['removed by the organizer', { existingStatus: 'removed' }],
+    ['rejected', { existingStatus: 'rejected' }],
+    ['going already', { existingStatus: 'approved' }],
+  ] as const)('skips who can’t join: %s', (_why, overrides) => {
+    expect(
+      nextInLine(onePlace, [waiter('first', overrides), waiter('second')], now)
+        ?.userId,
+    ).toBe('second');
+  });
+
+  it('who signed off and waits again is in the line as anyone else', () => {
+    expect(
+      nextInLine(
+        onePlace,
+        [waiter('back', { existingStatus: 'withdrawn' })],
+        now,
+      )?.userId,
+    ).toBe('back');
+  });
+
+  it('nobody while the event is full, the people off the app included', () => {
+    const waiters = [waiter('first')];
+    expect(nextInLine(full(), waiters, now)).toBeNull();
+    expect(
+      nextInLine(full({ approvedCount: 4, offAppCount: 2 }), waiters, now),
+    ).toBeNull();
+    expect(
+      nextInLine(full({ maxParticipants: null }), waiters, now)?.userId,
+    ).toBe('first');
+  });
+
+  it.each(['cancelled', 'hidden', 'deleted'] as const)(
+    'nobody on a %s event',
+    (eventStatus) => {
+      expect(
+        nextInLine({ ...onePlace, eventStatus }, [waiter('first')], now),
+      ).toBeNull();
+    },
+  );
+
+  it('until exactly a day before the start, later nobody', () => {
+    const later = new Date(inADay.getTime() - 1);
+    expect(
+      assignsFreedPlaces({ approvalMode: 'open', startsAt: inADay }, now),
+    ).toBe(true);
+    expect(
+      assignsFreedPlaces({ approvalMode: 'open', startsAt: later }, now),
+    ).toBe(false);
+    expect(
+      nextInLine({ ...onePlace, startsAt: later }, [waiter('first')], now),
+    ).toBeNull();
+  });
+
+  it('with approval the organizer decides, nobody gets it by themselves', () => {
+    expect(
+      nextInLine({ ...onePlace, approvalMode: 'approval' }, [waiter('a')], now),
+    ).toBeNull();
   });
 });

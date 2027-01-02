@@ -123,35 +123,46 @@ describe("attendingStatus", () => {
 })
 
 describe("waitlistNote (PO-08, review #550)", () => {
-  it("with an approval event among them, promises no place to the first one (#455)", () => {
-    expect(waitlistNote([{ isFull: true, approvalMode: "approval" }])).toBe(
-      "Akce je plná. Až se místo uvolní, dáme ti vědět.",
+  const now = new Date("2027-01-02T12:00:00.000Z")
+  const ahead = { startsAt: new Date("2027-01-09T17:00:00.000Z"), approvalMode: "open" } as const
+  const tonight = { ...ahead, startsAt: new Date("2027-01-02T17:00:00.000Z") }
+  const withApproval = { ...ahead, approvalMode: "approval" } as const
+  const full = <T extends object>(event: T) => ({ ...event, isFull: true })
+  const free = <T extends object>(event: T) => ({ ...event, isFull: false })
+
+  it("says the place comes by itself to who is next", () => {
+    expect(waitlistNote([full(ahead)], now)).toBe(
+      "Akce je plná. Až budeš na řadě, dostaneš místo automaticky.",
     )
-    expect(waitlistNote([{ isFull: false, approvalMode: "approval" }])).toBe(
-      "Na akci se uvolnilo místo.",
+    expect(waitlistNote([full(ahead), full(ahead)], now)).toBe(
+      "Akce jsou plné. Až budeš na řadě, dostaneš místo automaticky.",
     )
   })
 
-  const full = aMyEvent({ isFull: true })
-  const free = aMyEvent({ isFull: false })
-
-  it("claims full only while every event is", () => {
-    expect(waitlistNote([full])).toBe(
+  it("in the last day before the start it goes to who joins first", () => {
+    expect(waitlistNote([full(tonight)], now)).toBe(
       "Akce je plná. Až se místo uvolní, dáme ti vědět – dostane ho, kdo se přihlásí první.",
     )
-    expect(waitlistNote([full, full])).toBe(
-      "Akce jsou plné. Až se místo uvolní, dáme ti vědět – dostane ho, kdo se přihlásí první.",
-    )
   })
 
-  it("a place already free says so instead", () => {
-    expect(waitlistNote([free])).toBe(
+  it("with approval, or each event with its own rule, it promises only the news", () => {
+    expect(waitlistNote([full(withApproval)], now)).toBe(
+      "Akce je plná. Až se místo uvolní, dáme ti vědět.",
+    )
+    expect(waitlistNote([full(ahead), full(withApproval)], now)).toBe(
+      "Akce jsou plné. Až se místo uvolní, dáme ti vědět.",
+    )
+    expect(waitlistNote([free(withApproval)], now)).toBe("Na akci se uvolnilo místo.")
+  })
+
+  it("a place already free says so instead of claiming the events are full", () => {
+    expect(waitlistNote([free(tonight)], now)).toBe(
       "Na akci se uvolnilo místo. Dostane ho, kdo se přihlásí první.",
     )
-    expect(waitlistNote([free, free])).toBe(
+    expect(waitlistNote([free(tonight), free(tonight)], now)).toBe(
       "Na akcích se uvolnilo místo. Dostane ho, kdo se přihlásí první.",
     )
-    expect(waitlistNote([full, free])).toBe(
+    expect(waitlistNote([full(tonight), free(tonight)], now)).toBe(
       "Na některé z akcí se uvolnilo místo. Dostane ho, kdo se přihlásí první.",
     )
   })

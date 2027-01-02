@@ -310,7 +310,7 @@ describe('GroupRepository', () => {
       // the events whose organizers hear of the freed place (#398)
       await expect(
         new GroupRepository(prisma).leaveGroup('g1', 'u-jakub', at),
-      ).resolves.toEqual(['e1']);
+      ).resolves.toEqual([{ eventId: 'e1', assigned: [] }]);
 
       expect(prisma.$transaction).toHaveBeenCalledTimes(1);
       expect(written).toEqual(['membership', 'participations']);
@@ -402,7 +402,7 @@ describe('GroupRepository', () => {
     };
     const leave = (
       prisma: ReturnType<typeof mockDeep<PrismaService>>,
-    ): Promise<string[] | null> =>
+    ): ReturnType<GroupRepository['leaveGroup']> =>
       new GroupRepository(prisma).leaveGroup(
         'g1',
         'u-petra',
@@ -651,7 +651,12 @@ describe('GroupRepository', () => {
       });
       expect(prisma.event.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({ visibility: 'members' }),
+          where: {
+            OR: [
+              expect.objectContaining({ visibility: 'members' }),
+              expect.objectContaining({ visibility: 'members' }),
+            ],
+          },
         }),
       );
     });
@@ -672,9 +677,12 @@ describe('GroupRepository', () => {
         },
         data: { status: 'blocked', message: null },
       });
-      const where = prisma.event.findMany.mock.calls[0]![0]!.where;
-      expect(where).not.toHaveProperty('visibility');
-      expect(where).toMatchObject({ groupId: 'g1', startsAt: { gt: at } });
+      const held = prisma.event.findMany.mock.calls[0]![0]!.where!.OR!;
+      expect(held).toHaveLength(2);
+      for (const where of held) {
+        expect(where).not.toHaveProperty('visibility');
+        expect(where).toMatchObject({ groupId: 'g1', startsAt: { gt: at } });
+      }
     });
 
     it('changed meanwhile (S-3): null, and no event is touched', async () => {

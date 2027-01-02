@@ -83,9 +83,11 @@ import {
   freesPlace,
   WaitlistRefusal,
 } from '@/modules/event/domain/waitlist';
+import type { FreedPlace } from '@/modules/event/repositories/assign-freed-places';
 import { EventRepository } from '@/modules/event/repositories/event.repository';
 import { EventPreviewCardService } from '@/modules/event/services/event-preview-card.service';
 import { summarizeChange } from '@/modules/notification/domain/event-change';
+import { freedPlaceNews } from '@/modules/notification/domain/place-freed';
 import { NotificationService } from '@/modules/notification/services/notification.service';
 import type { Made } from '@/shared/cache/bytes-cache';
 import { distanceKm, LatLng } from '@/shared/geo/distance';
@@ -1023,8 +1025,10 @@ export class EventsService {
       emailOnJoin !== undefined && event.emailOnJoin !== null
         ? { ...others, emailOnJoin }
         : others;
-    const decision = await this.eventRepository.updateEvent(id, (state) =>
-      decideUpdate(state, allowed, now, expectedUpdatedAt),
+    const decision = await this.eventRepository.updateEvent(
+      id,
+      (state) => decideUpdate(state, allowed, now, expectedUpdatedAt),
+      now,
     );
     if (!decision)
       throw new NotFoundException({
@@ -1043,9 +1047,10 @@ export class EventsService {
         byUserId: userId,
       });
     }
-    // but the waiting want to know a place is free (PO-08, #547): a higher
+    // but the waiting get a freed place or hear of it: a higher
     // maximum, or fewer people off the app (#556)
     if (
+      decision.assigned.length > 0 ||
       freesPlace(
         {
           maxParticipants: event.maxParticipants,
@@ -1054,7 +1059,7 @@ export class EventsService {
         allowed,
       )
     ) {
-      this.notifications.notify({ type: 'place-freed', eventId: id });
+      this.notifyOfFreedPlace({ eventId: id, assigned: decision.assigned });
     }
     return updated;
   }
@@ -1201,6 +1206,7 @@ export class EventsService {
       eventId,
       participantId,
       (state) => decideRemove(state, now),
+      now,
     );
     if (!result)
       throw new NotFoundException({
@@ -1228,8 +1234,12 @@ export class EventsService {
         reason: 'removed',
       });
     }
-    this.notifications.notify({ type: 'place-freed', eventId });
+    this.notifyOfFreedPlace({ eventId, assigned: result.assigned });
     return this.getParticipants(eventId, userId, now);
+  }
+
+  private notifyOfFreedPlace(place: FreedPlace): void {
+    for (const news of freedPlaceNews(place)) this.notifications.notify(news);
   }
 
   /**
@@ -1402,6 +1412,7 @@ export class EventsService {
         leftStatus = state.existingStatus;
         return decideLeave(state, now);
       },
+      now,
     );
     if (!decision)
       throw new NotFoundException({
@@ -1415,8 +1426,8 @@ export class EventsService {
         eventId,
         participantId: userId,
       });
-      // whoever waits for a place hears it is free (PO-08, #547)
-      this.notifications.notify({ type: 'place-freed', eventId });
+      // whoever waits for the place gets it or hears it is free
+      this.notifyOfFreedPlace({ eventId, assigned: decision.assigned });
     }
     return this.getEventDetail(eventId, userId, now);
   }

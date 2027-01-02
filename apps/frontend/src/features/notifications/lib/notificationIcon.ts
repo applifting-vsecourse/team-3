@@ -40,6 +40,7 @@ const ICONS: Partial<Record<string, NotificationIcon>> = {
   participant_reminder: { icon: CalendarDays },
   organizer_reminder: { icon: CalendarDays },
   place_freed: { icon: DoorOpen },
+  place_assigned: { icon: Check },
   group_announcement: { icon: MessageSquareText },
   group_request_approved: { icon: Check },
   group_request_rejected: { icon: X },

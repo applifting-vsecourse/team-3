@@ -127,6 +127,11 @@ describe('composeEventInApp', () => {
       'Na akci „Deskovky ve středu“ se uvolnilo místo.',
     ],
     [
+      { type: 'place-assigned', eventId: 'e1', participantId: 'u2' },
+      'place_assigned',
+      'Máš místo na akci „Deskovky ve středu“, uvolnilo se pro tebe.',
+    ],
+    [
       {
         type: 'event-changed',
         eventId: 'e1',
@@ -546,6 +551,7 @@ describe('notificationPath', () => {
     ['participant_reminder', '/akce/e1'],
     ['organizer_reminder', '/akce/e1'],
     ['place_freed', '/akce/e1'],
+    ['place_assigned', '/akce/e1'],
     ['event_promoted', '/akce/e1'],
     ['group_join_request', '/skupiny/e1/sprava'],
     ['group_admin_granted', '/skupiny/e1/sprava'],

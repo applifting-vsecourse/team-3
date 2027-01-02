@@ -585,7 +585,7 @@ Doménová logika (čistá funkce + testy): `approvedCount`, `missingToMin = max
   - neověřený: stav se odstraní (B-011 – neověřený se nepřihlásí, neověřené session se při nasazení smažou)
   - akce se schvalováním: „Poslat žádost“ (dialog s nepovinnou zprávou) → „Čeká na schválení“ + „Stáhnout žádost“
   - akce bez schvalování: „Přijdu“ → „Jdu“ + „Odhlásit se“
-  - plno: „Plno“ (disabled); od PO-08 (#547) dostane přihlášený uživatel místo toho „Čekat na místo“, od QA-A008 i návštěvník (přes přihlášení, po něm se rovnou zařadí do pořadí); „Plno“ zůstává tomu, kdo akci spravuje
+  - plno: „Plno“ (disabled); od PO-08 (#547) dostane přihlášený uživatel místo toho „Čekat na místo“, od QA-A008 i návštěvník (přes přihlášení, po něm se rovnou zařadí do pořadí); uvolněné místo dostane automaticky ten, kdo čeká nejdéle, kromě akcí se schvalováním a posledních 24 hodin před začátkem (#79); „Plno“ zůstává tomu, kdo akci spravuje
   - vlastní akce: „Spravovat akci“ a vedle něj „Přijdu“ / „Odhlásit se“ (organizátor se může přihlásit, nemusí)
 - Po akci invaliduj query detailu a „Mých akcí“.
 
@@ -1109,6 +1109,6 @@ Dokud tým nebo PO nerozhodne jinak, agent použije výchozí volbu.
 
 ## Mimo MVP (agent nedělá)
 
-Chat a soukromé zprávy, QR docházka, evidence docházky (B-072, odložená), poloha zařízení (GPS), náhradníci, opakované akce, doporučení podle navštívených akcí (#72), kalendářní pohled, akce z vnějších zdrojů, reklamy, prémium pro uživatele.
+Chat a soukromé zprávy, QR docházka, evidence docházky (B-072, odložená), poloha zařízení (GPS), opakované akce, doporučení podle navštívených akcí (#72), kalendářní pohled, akce z vnějších zdrojů, reklamy, prémium pro uživatele.
 
 Upozornění v aplikaci (centrum upozornění B-044, #86) a přátelé (B-017) se do scope dostaly na planningu sprintu 4 (PO 10. 11., `docs/zapis-planning-sprint4.md`). Oblíbené a podobné akce, Najdi parťáka (swipe), skupiny na mapě, tarify s paywallem, topování a propagace akce na planningu sprintu 5 (25. 11., `docs/zapis-planning-sprint5.md`, Fáze 7 a 9). Přidání do kalendáře (.ics a Google Kalendář) se do scope dostalo z produktového auditu 29. 11. (PO-05 v #515, issue #520); jako nová funkce ho PO schvaluje dodatečně, jak se tým domluvil.

@@ -6,6 +6,7 @@ import { ROUTES } from "@/app/routes"
 import { isPremiumEnabled } from "@/config/env"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
+import { freedPlaceRule, WAITING_TOAST } from "@/features/events/lib/waitlistText"
 import { toppingSignInFrom, type EventDetailSearch } from "@/features/premium/lib/premiumSearch"
 
 type Options = {
@@ -67,7 +68,7 @@ export function useDetailUrlIntents({
     })
     if (event.isFull && !event.isOnWaitlist && event.myParticipation === null) {
       joinWaitlist().then(
-        () => toast.success("Čekáš na místo. Až se uvolní, dáme ti vědět."),
+        () => toast.success(WAITING_TOAST[freedPlaceRule(event)]),
         (waitError: Error) => toast.error(waitError.message),
       )
     }

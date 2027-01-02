@@ -1,5 +1,6 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
+import type { FreedPlace } from '@/modules/event/repositories/assign-freed-places';
 import {
   cancelHiddenEvents,
   cancelPublishedEvents,
@@ -485,6 +486,10 @@ export class GroupRepository {
           // undo both: a rejected transaction writes nothing
           throw new AdminTransferConflict();
         }
+        // who manages an event doesn't wait for a place on it
+        await tx.eventWaitlist.deleteMany({
+          where: { userId: toUserId, event: { groupId } },
+        });
         // the group's upcoming events the giver runs go with the group (review #509): the
         // new admin manages them and hears of their requests; the giver may then leave
         const handedOver: Prisma.EventWhereInput = {
@@ -533,7 +538,7 @@ export class GroupRepository {
     groupId: string,
     userId: string,
     at: Date,
-  ): Promise<string[] | null> {
+  ): Promise<FreedPlace[] | null> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT 1 FROM "group" WHERE "id" = ${groupId} FOR UPDATE`;
       const own = await tx.groupMember.findUnique({
@@ -582,7 +587,7 @@ export class GroupRepository {
     groupId: string,
     userId: string,
     at: Date,
-  ): Promise<string[] | null> {
+  ): Promise<FreedPlace[] | null> {
     return this.prisma.$transaction(async (tx) => {
       const { count } = await tx.groupMember.deleteMany({
         where: { groupId, userId, status: 'active', role: 'member' },
@@ -605,7 +610,7 @@ export class GroupRepository {
     groupId: string,
     userId: string,
     at: Date,
-  ): Promise<string[] | null> {
+  ): Promise<FreedPlace[] | null> {
     return this.prisma.$transaction(async (tx) => {
       const { count } = await tx.groupMember.updateMany({
         where: {

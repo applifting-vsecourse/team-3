@@ -1,4 +1,5 @@
 import { startOfPragueDayOf } from '@/modules/event/domain/prague-day';
+import type { FreedPlace } from '@/modules/event/repositories/assign-freed-places';
 import {
   AnnouncementInput,
   AnnouncementRefusal,
@@ -31,6 +32,7 @@ import {
   MembershipError,
 } from '@/modules/group/domain/membership';
 import { GroupRepository } from '@/modules/group/repositories/group.repository';
+import { freedPlaceNews } from '@/modules/notification/domain/place-freed';
 import { NotificationService } from '@/modules/notification/services/notification.service';
 import type { RatingSummary } from '@/modules/rating/domain/rating-summary';
 import { NewImage, prepareImage } from '@/shared/image/uploaded-image';
@@ -349,7 +351,8 @@ export class GroupsService {
     if (freed === null) throw MEMBERSHIP_ERRORS.LAST_ADMIN();
     // after the commit, as leaving an event does (#398); the leave stands
     // whatever happens to the notification
-    for (const eventId of freed) {
+    for (const place of freed) {
+      const { eventId } = place;
       // each on its own: one that can't be scheduled doesn't skip the other (review #550)
       this.scheduleSafely(
         {
@@ -359,8 +362,10 @@ export class GroupsService {
         },
         eventId,
       );
-      // the place is free for whoever waits for it (PO-08, #547)
-      this.scheduleSafely({ type: 'place-freed', eventId }, eventId);
+      // whoever waits for the place gets it or hears it is free
+      for (const news of freedPlaceNews(place)) {
+        this.scheduleSafely(news, eventId);
+      }
     }
   }
 
@@ -449,7 +454,7 @@ export class GroupsService {
   private afterLeaving(
     groupId: string,
     userId: string,
-    freed: string[],
+    freed: FreedPlace[],
     outcome: 'removed' | 'blocked',
   ): void {
     try {
@@ -464,7 +469,8 @@ export class GroupsService {
         `group-member-removed for group ${groupId} not scheduled: ${error instanceof Error ? error.name : 'unknown error'}`,
       );
     }
-    for (const eventId of freed) {
+    for (const place of freed) {
+      const { eventId } = place;
       this.scheduleSafely(
         {
           type: 'participant-left',
@@ -474,7 +480,9 @@ export class GroupsService {
         },
         eventId,
       );
-      this.scheduleSafely({ type: 'place-freed', eventId }, eventId);
+      for (const news of freedPlaceNews(place)) {
+        this.scheduleSafely(news, eventId);
+      }
     }
   }
 

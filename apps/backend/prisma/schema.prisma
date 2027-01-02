@@ -590,9 +590,10 @@ model SavedEvent {
 
 /// Čekací listina plné akce (PO-08, #547). Úmyslně mimo Participation: čekající
 /// není účastník a nesmí se dostat do žádného počtu, seznamu ani kapacity.
-/// Uvolněné místo se dozví všichni čekající, kdo se přihlásí první, má ho
-/// (u akce se schvalováním pošle žádost a rozhodne organizátor, #455);
-/// přihlášením (i žádostí) záznam zmizí. `notifiedAt` = kdy mu přišlo „uvolnilo se
+/// Uvolněné místo dostane, kdo čeká nejdéle (`createdAt`, #79). U akce se schvalováním
+/// a méně než 24 h před začátkem se o něm dozví všichni čekající: pošlou žádost a rozhodne
+/// organizátor (#455), jinak ho má, kdo se přihlásí první.
+/// Získáním místa, přihlášením i žádostí záznam zmizí. `notifiedAt` = kdy mu přišlo „uvolnilo se
 /// místo“ o právě volném místě: dokud je volné, druhé nedostane; jakmile je akce
 /// znovu plná, vynuluje se a další uvolněné místo mu přijde znovu (review #550).
 model EventWaitlist {
@@ -1075,6 +1076,8 @@ enum NotificationType {
   friend_invite_joined_request
   /// PO-08 (#547): čekajícím na plnou akci se uvolnilo místo
   place_freed
+  /// #79: kdo na plnou akci čekal nejdéle, dostal uvolněné místo
+  place_assigned
   /// #104: akce podle zájmů kousek od tebe, při spuštění promování
   event_promoted
   /// #463: skupina už není aktivní (aktivním členům kromě toho, kdo ji deaktivoval)

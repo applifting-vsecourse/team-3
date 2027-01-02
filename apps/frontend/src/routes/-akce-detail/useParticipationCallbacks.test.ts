@@ -6,7 +6,7 @@ import { anEventDetail } from "@/features/events/test/anEvent"
 import { useParticipationCallbacks } from "./useParticipationCallbacks"
 
 const { toast, join, leave, joinWaitlist, leaveWaitlist } = vi.hoisted(() => ({
-  toast: { error: vi.fn(), success: vi.fn() },
+  toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() },
   join: vi.fn(),
   leave: vi.fn(),
   joinWaitlist: vi.fn(),
@@ -57,6 +57,17 @@ describe("useParticipationCallbacks", () => {
     expect(toast.success).toHaveBeenLastCalledWith("Čekáš na místo. Až se uvolní, dáme ti vědět.")
     await callbacks().waitlist.onLeave()
     expect(toast.success).toHaveBeenLastCalledWith("Na místo už nečekáš.")
+  })
+
+  it("„Nečekat na místo“ tapped after the place came says they have it", async () => {
+    leaveWaitlist.mockResolvedValue(anEventDetail({ myParticipation: "approved" }))
+
+    await callbacks().waitlist.onLeave()
+
+    expect(toast.info).toHaveBeenCalledExactlyOnceWith(
+      "Místo už máš. Když nemůžeš přijít, odhlas se.",
+    )
+    expect(toast.success).not.toHaveBeenCalled()
   })
 
   // swallowed, the refused „Přijdu“ would look like a success to the button

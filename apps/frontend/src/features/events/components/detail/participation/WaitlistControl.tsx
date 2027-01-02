@@ -5,6 +5,7 @@ import { StatusBadge } from "@/components/StatusBadge/StatusBadge"
 import { Button } from "@/components/ui/button"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
+import { freedPlaceRule, FULL_EVENT_NOTE, WAITING_NOTE } from "@/features/events/lib/waitlistText"
 
 export type WaitlistActions = {
   /** Either change is on its way. */
@@ -16,16 +17,17 @@ export type WaitlistActions = {
 }
 
 type WaitlistControlProps = WaitlistActions & {
-  event: Pick<EventDetail, "isOnWaitlist" | "approvalMode">
+  event: Pick<EventDetail, "isOnWaitlist" | "approvalMode" | "startsAt">
+  now?: Date
 }
 
 /**
  * A full event isn't a dead end (PO-08, #547): „Čekat na místo“ instead of a disabled „Plno“,
- * then „Čekám na místo“ with the way out. Waiting is no place and no request: when one frees
- * up, everyone waiting hears of it and whoever joins first has it — nothing is held for anyone,
- * so the line says so.
+ * then „Čekám na místo“ with the way out. Waiting is no place and no request; the line says how
+ * a freed one is given (`freedPlaceRule`).
  */
-export function WaitlistControl({ event, isPending, onJoin, onLeave }: WaitlistControlProps) {
+export function WaitlistControl({ event, isPending, onJoin, onLeave, now }: WaitlistControlProps) {
+  const rule = freedPlaceRule(event, now)
   // the button just used goes away with the change, so focus moves to what replaced it
   // instead of falling to <body> (as „Přijdu“ → „Jdu“)
   const shouldFocusNewState = useRef(false)
@@ -55,12 +57,7 @@ export function WaitlistControl({ event, isPending, onJoin, onLeave }: WaitlistC
           className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg text-sm outline-offset-4"
         >
           <StatusBadge status={{ kind: "waitlisted" }} />
-          <span className="text-muted-foreground">
-            Až se místo uvolní, dáme ti vědět.{" "}
-            {event.approvalMode === "approval"
-              ? "Pak pošleš žádost a rozhodne organizátor."
-              : "Dostane ho, kdo se přihlásí první."}
-          </span>
+          <span className="text-muted-foreground">{WAITING_NOTE[rule]}</span>
         </p>
         <Button
           variant="ghost"
@@ -91,7 +88,7 @@ export function WaitlistControl({ event, isPending, onJoin, onLeave }: WaitlistC
         data-slot="participation-note"
         className="text-sm text-muted-foreground"
       >
-        Akce je plná. Až se místo uvolní, dáme ti vědět.
+        {FULL_EVENT_NOTE[rule]}
       </p>
     </>
   )

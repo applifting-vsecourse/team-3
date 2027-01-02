@@ -97,3 +97,60 @@ export const WAITLIST_RENOTIFY_AFTER_MS = 12 * 60 * 60 * 1000;
 /** Before when the last notice must be for the waiting user to hear of a place again. */
 export const waitlistToldBefore = (now: Date): Date =>
   new Date(now.getTime() - WAITLIST_RENOTIFY_AFTER_MS);
+
+/**
+ * Closer to the start than this nobody gets a freed place without asking: they might not
+ * read of it in time and the place would stay empty. The waiting hear of it and whoever joins
+ * first has it. The same 24 hours the reminder before the event asks for.
+ */
+export const ASSIGN_UNTIL_BEFORE_START_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Whether a freed place goes to the waitlist by itself: on an event without approval,
+ * until a day before the start. With approval the organizer decides who comes.
+ */
+export const assignsFreedPlaces = (
+  event: Pick<JoinState, 'approvalMode' | 'startsAt'>,
+  now: Date,
+): boolean =>
+  event.approvalMode === 'open' &&
+  event.startsAt.getTime() - now.getTime() >= ASSIGN_UNTIL_BEFORE_START_MS;
+
+/** The event a freed place is on, read under its lock. */
+export type FreedPlaceState = Pick<
+  JoinState,
+  | 'eventStatus'
+  | 'startsAt'
+  | 'approvalMode'
+  | 'maxParticipants'
+  | 'approvedCount'
+  | 'offAppCount'
+>;
+
+/** Somebody waiting, with what decides whether they may join now. */
+export type Waiter = { userId: string } & Pick<
+  JoinState,
+  'isOutsideGroup' | 'existingStatus'
+>;
+
+/**
+ * Who gets the free place: the first of `waiters`, who come longest waiting first, that
+ * could join right now (`decideJoin`); who can't is skipped. Null when nobody can, no place is
+ * free, or the places here aren't given by themselves.
+ */
+export function nextInLine<T extends Waiter>(
+  event: FreedPlaceState,
+  waiters: readonly T[],
+  now: Date,
+): T | null {
+  if (!assignsFreedPlaces(event, now)) return null;
+  return (
+    waiters.find(
+      ({ isOutsideGroup, existingStatus }) =>
+        decideJoin(
+          { ...event, isOrganizer: false, isOutsideGroup, existingStatus },
+          now,
+        ).ok,
+    ) ?? null
+  );
+}

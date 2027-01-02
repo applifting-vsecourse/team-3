@@ -138,10 +138,13 @@ export type Notification =
     }
   /** A participant hears who manages the event removed them (#60, US-12). */
   | { type: 'participant-removed'; eventId: string; participantId: string }
+  /** Somebody waiting for a place on the full event got the one that was freed. */
+  | { type: 'place-assigned'; eventId: string; participantId: string }
   /**
    * Everyone waiting for a place on the full event hears one is free (PO-08,
-   * #547): a participant left or the maximum went up. Whoever joins first
-   * has it; nothing is reserved, so the event is never overbooked.
+   * #547), where it isn't given to who waits longest: with approval, or
+   * less than a day before the start. Whoever joins first has it; nothing is
+   * reserved, so the event is never overbooked.
    */
   | { type: 'place-freed'; eventId: string }
   /**

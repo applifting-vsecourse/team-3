@@ -111,6 +111,7 @@ const TEMPLATES: Record<InAppType, Template[]> = {
   event_rated: [{ ...ABOUT_ONE, counted: ratings }],
   participant_rated: [ABOUT_ONE],
   place_freed: [ABOUT_ONE],
+  place_assigned: [ABOUT_ONE],
   // the reminders have the title without quotes: after the participant's comes only the place, so the
   // last „ · “ ends it; after the organizer's the time
   participant_reminder: [{ pattern: /^(\S+ v \d+:\d+: )(.+)( · [^·]*)$/ }],

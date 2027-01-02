@@ -7,6 +7,7 @@ import {
   useLeaveEvent,
   useLeaveWaitlist,
 } from "@/features/events/hooks/useParticipation"
+import { freedPlaceRule, WAITING_TOAST } from "@/features/events/lib/waitlistText"
 
 /**
  * The detail's „Přijdu“, „Nepřijdu“ and „Čekat na místo“: each says how it went in a toast, and
@@ -49,9 +50,14 @@ export function useParticipationCallbacks(eventId: string, userId: string) {
       onJoin: () =>
         joinWaitlist
           .mutateAsync()
-          .then(() => toast.success("Čekáš na místo. Až se uvolní, dáme ti vědět."), failWith),
+          .then((updated) => toast.success(WAITING_TOAST[freedPlaceRule(updated)]), failWith),
       onLeave: () =>
-        leaveWaitlist.mutateAsync().then(() => toast.success("Na místo už nečekáš."), failWith),
+        leaveWaitlist.mutateAsync().then((updated) => {
+          // they got the place meanwhile: not waiting any more doesn't mean not going
+          if (updated.myParticipation === "approved") {
+            toast.info("Místo už máš. Když nemůžeš přijít, odhlas se.")
+          } else toast.success("Na místo už nečekáš.")
+        }, failWith),
     },
   }
 }

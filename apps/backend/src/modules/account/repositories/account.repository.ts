@@ -27,6 +27,11 @@ import {
   exportWaitlistSelect,
   type AccountExportRows,
 } from '@/modules/account/domain/account-export';
+import {
+  assignFreedPlaces,
+  FreedPlace,
+} from '@/modules/event/repositories/assign-freed-places';
+import { lockEvents } from '@/modules/event/repositories/lock-events';
 import { deleteImage } from '@/shared/image/image-records';
 import { compareCzech } from '@/shared/text/czech-order';
 import { Injectable } from '@nestjs/common';
@@ -324,29 +329,25 @@ export class AccountRepository {
    * or Google), the person's pending verification links, and anonymizes the
    * row. Past participations, ratings, messages and payments stay, under
    * „Smazaný uživatel“. Returns the events where an approved place was given
-   * up, for their organizers to hear of it; null when the account was deleted
+   * up, with who got it from the waitlist, for them and the organizers to hear of it; null when the account was deleted
    * meanwhile (a second click), and then nothing is written.
    *
    * Why anonymize and not delete the row, and the rule that every new table
    * pointing at a user belongs here and in the export: docs/adr/0004-smazani-uctu.md.
    */
-  async deleteAccount(userId: string, now: Date): Promise<string[] | null> {
+  async deleteAccount(userId: string, now: Date): Promise<FreedPlace[] | null> {
     return this.prisma.$transaction(async (tx) => {
       // first, under the row's lock: of two deletions at once one writes, and
       // a photo uploaded meanwhile (#64) waits, so the one read here is the last.
-      // NO KEY UPDATE, not UPDATE: the anonymizing never changes the key, and a plain UPDATE
-      // lock would block the foreign-key check (KEY SHARE) of a row that points at the user,
-      // inserted under a group's lock below, which waits for this very transaction (deadlock)
+      // NO KEY UPDATE, not UPDATE: a plain UPDATE lock would block the foreign-key check
+      // (KEY SHARE) of a row that points at the user, inserted under a group's or an event's
+      // lock below, which waits for this very transaction (deadlock)
       await tx.$executeRaw`SELECT 1 FROM "user" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
       const row = await tx.user.findUnique({
         where: { id: userId },
-        select: { photoImageKey: true },
+        select: { photoImageKey: true, deletedAt: true },
       });
-      const { count } = await tx.user.updateMany({
-        where: { id: userId, deletedAt: null },
-        data: anonymizedAccount(userId, now),
-      });
-      if (count === 0) return null;
+      if (!row || row.deletedAt) return null;
       // BE-1 (#594): of two admins deleting at once each saw the other as the one who stays.
       // Under the groups' locks (in id order, as leaving takes them) the admins are counted
       // again; a group this account would leave without any is not left to it
@@ -376,12 +377,37 @@ export class AccountRepository {
           .map((row) => row.groupId);
         if (alone.length > 0) throw new GroupsRunAloneError(alone);
       }
-      // the profile photo (#64): the row let go of it above, the image goes too
-      const photoKey = row?.photoImageKey ?? null;
-      if (photoKey) await deleteImage(tx, photoKey);
-      const freed = await tx.participation.findMany({
+      // before the events' locks: a join holds its membership and then waits for the event
+      // (docs/adr/0001-zamek-akce.md)
+      await tx.groupMember.deleteMany({ where: { userId } });
+      // the events where the person only waits too: a place freed there at this moment
+      // may just be given to them, and then it is given up below
+      const held = await tx.event.findMany({
+        where: {
+          startsAt: { gt: now },
+          OR: [
+            { participations: { some: upcomingPlaces(userId, now) } },
+            { waitlist: { some: { userId } } },
+          ],
+        },
+        select: { id: true },
+      });
+      await lockEvents(
+        tx,
+        held.map(({ id }) => id),
+      );
+      // only with the groups' and events' locks held: it changes the unique e-mail and username,
+      // and that locks the row as a plain UPDATE does (see above)
+      await tx.user.updateMany({
+        where: { id: userId, deletedAt: null },
+        data: anonymizedAccount(userId, now),
+      });
+      // the profile photo (#64): the row let go of it, the image goes too
+      if (row.photoImageKey) await deleteImage(tx, row.photoImageKey);
+      const places = await tx.participation.findMany({
         where: { ...upcomingPlaces(userId, now), status: 'approved' },
         select: { eventId: true },
+        orderBy: { eventId: 'asc' },
       });
       await tx.participation.updateMany({
         where: upcomingPlaces(userId, now),
@@ -389,7 +415,13 @@ export class AccountRepository {
       });
       // čekací listina (#550): the row is only anonymized, so the cascade never fires
       await tx.eventWaitlist.deleteMany({ where: { userId } });
-      await tx.groupMember.deleteMany({ where: { userId } });
+      const freed: FreedPlace[] = [];
+      for (const { eventId } of places) {
+        freed.push({
+          eventId,
+          assigned: await assignFreedPlaces(tx, eventId, now),
+        });
+      }
       await tx.friendship.deleteMany({
         where: { OR: [{ requesterId: userId }, { addresseeId: userId }] },
       });
@@ -433,7 +465,7 @@ export class AccountRepository {
       // change is a signed token with no row. An exact match, so nobody
       // else's link goes with it
       await tx.verification.deleteMany({ where: { value: userId } });
-      return freed.map(({ eventId }) => eventId);
+      return freed;
     });
   }
 }

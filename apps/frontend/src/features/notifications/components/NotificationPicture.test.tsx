@@ -48,6 +48,7 @@ describe("NotificationPicture", () => {
     "participant_rated",
     "participant_reminder",
     "organizer_reminder",
+    "place_assigned",
     "place_freed",
     "group_announcement",
     "group_request_approved",

@@ -1,5 +1,9 @@
 import { EventNotificationEmailProps } from '@/core/email/templates/event-notification';
-import { Headcount, takenPlaces } from '@/modules/event/domain/capacity';
+import {
+  Headcount,
+  takenPlaces,
+  wouldOverfill,
+} from '@/modules/event/domain/capacity';
 import { formatRange, formatShortWhen, formatWhen } from './format-when';
 import {
   EventChange,
@@ -24,6 +28,8 @@ export type MessageContext = {
    * #694): theirs to know of, not a hint to sign out of their own event.
    */
   isForOrganizer?: boolean;
+  /** The copy of a change for who waits for a place: they have none to give up. */
+  isForWaiting?: boolean;
 };
 
 /** One e-mail as the user will read it. */
@@ -111,7 +117,13 @@ export const removedByGroupText = (name: string, title: string): string =>
  */
 export const composeMessage = (
   notification: EventNotification,
-  { event, person, frontendUrl, isForOrganizer = false }: MessageContext,
+  {
+    event,
+    person,
+    frontendUrl,
+    isForOrganizer = false,
+    isForWaiting = false,
+  }: MessageContext,
 ): ComposedMessage => {
   const title = quoted(event.title);
   const when = formatRange(event.startsAt, event.endsAt);
@@ -216,7 +228,9 @@ export const composeMessage = (
               ]
             : [
                 `U akce ${title} ${whatChanged(notification.change)}.`,
-                'Zkontroluj, jestli ti nové podmínky vyhovují. Když ne, odhlas se z akce nebo stáhni žádost.',
+                isForWaiting
+                  ? 'Pořád na ní čekáš na místo. Když ti nové podmínky nevyhovují, přestaň na něj čekat.'
+                  : 'Zkontroluj, jestli ti nové podmínky vyhovují. Když ne, odhlas se z akce nebo stáhni žádost.',
               ],
           details: changeDetails(notification.change),
           quote: null,
@@ -241,7 +255,6 @@ export const composeMessage = (
           action: { label: 'Zobrazit akci', url: page },
         },
       };
-    // PO-08 (#547): first come, first served – the e-mail says so, the place isn't held
     case 'event-repeated':
       return {
         subject: `Další termín: ${event.title}`,
@@ -256,6 +269,7 @@ export const composeMessage = (
           action: { label: 'Zobrazit akci', url: page },
         },
       };
+    // PO-08 (#547): the e-mail says how the place is given, it isn't held for anybody
     case 'place-freed':
       return {
         subject: `Uvolnilo se místo: ${event.title}`,
@@ -267,7 +281,8 @@ export const composeMessage = (
             // with approval the organizer decides, nobody gets it for being first (review #628)
             event.approvalMode === 'approval'
               ? 'Pošli žádost o účast, rozhodne organizátor.'
-              : 'Místo dostane ten, kdo se přihlásí první – nikomu ho nedržíme.',
+              : // given by itself only until a day before the start (#79)
+                'Do začátku zbývá méně než 24 hodin, takže místo nikomu nepřidělujeme. Dostane ho, kdo se přihlásí první.',
           ],
           details: [],
           quote: null,
@@ -278,6 +293,21 @@ export const composeMessage = (
                 : 'Přihlásit se na akci',
             url: page,
           },
+        },
+      };
+    case 'place-assigned':
+      return {
+        subject: `Máš místo na akci: ${event.title}`,
+        email: {
+          preview: `Na akci ${title} se uvolnilo místo a je tvoje.`,
+          heading: 'Máš místo',
+          paragraphs: [
+            `Na akci ${title} se uvolnilo místo. Z lidí, kteří na něj čekají, jsi na řadě ty, takže je tvoje.`,
+            'Když nemůžeš přijít, odhlas se, ať místo dostane další v pořadí.',
+          ],
+          details: [termin, { label: 'Místo', value: event.address }],
+          quote: null,
+          action: { label: 'Zobrazit akci', url: page },
         },
       };
     case 'event-hidden':
@@ -348,9 +378,11 @@ export const composeMessage = (
         email: {
           preview: first,
           heading: isRemoved ? 'Odebrání z akce' : 'Odhlášení z akce',
-          // a place to fill only where there is a maximum (QA-A160)
+          // a place to fill only where there is a maximum (QA-A160), and not when somebody has
+          // it already: who waited longest gets it in the moment it is freed
           paragraphs: [
-            event.maxParticipants === null
+            event.maxParticipants === null ||
+            wouldOverfill(event.maxParticipants, event, 1)
               ? first
               : `${first} Místo je zase volné.`,
           ],

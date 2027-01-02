@@ -1,4 +1,6 @@
 import { Prisma } from '@/generated/prisma/client';
+import { assignFreedPlaces, FreedPlace } from './assign-freed-places';
+import { lockEvents } from './lock-events';
 
 /** A place or a request still waiting: what a former member gives up (#266). */
 const HELD_STATUSES = ['approved', 'pending'] as const;
@@ -64,7 +66,13 @@ export const formerMemberEventsWhere = (
  * it waits and then finds no membership; or it locked it first, the delete
  * waited for it, and this lookup sees its place (`EventRepository.join`).
  *
- * Returns the events where an approved place was freed, read under the lock:
+ * The events where the user only waits for a place are locked too, and before the waiting is
+ * deleted: a place freed there at this moment may just be given to them, and then it is
+ * withdrawn here; and the event's lock always comes before its waitlist's rows, so two people
+ * leaving the group at once can't block each other.
+ *
+ * Returns the events where an approved place was freed, read under the lock, with who got it
+ * from the waitlist:
  * their organizers hear of it after the commit (`participant-left`, #398), as
  * when someone leaves the event. A withdrawn request tells nobody, as today.
  * Only a published or cancelled event – the ones its participants can leave
@@ -76,23 +84,27 @@ export async function withdrawFromMembersOnlyEvents(
   userId: string,
   now: Date,
   scope: FormerMemberScope = 'members-only',
-): Promise<string[]> {
-  // waiting for a place there ends with the membership too (PO-08, #547)
-  await tx.eventWaitlist.deleteMany({
-    where: {
-      userId,
-      event: formerMemberWaitlistEventsWhere(groupId, userId, now, scope),
-    },
-  });
+): Promise<FreedPlace[]> {
   const events = await tx.event.findMany({
-    where: formerMemberEventsWhere(groupId, userId, now, scope),
+    where: {
+      OR: [
+        formerMemberEventsWhere(groupId, userId, now, scope),
+        {
+          ...formerMemberWaitlistEventsWhere(groupId, userId, now, scope),
+          waitlist: { some: { userId } },
+        },
+      ],
+    },
     select: { id: true, status: true },
     orderBy: { id: 'asc' },
   });
   if (events.length === 0) return [];
   const ids = events.map((event) => event.id);
-  // in the id order, so two of these can't deadlock
-  await tx.$executeRaw`SELECT 1 FROM "event" WHERE "id" IN (${Prisma.join(ids)}) ORDER BY "id" FOR UPDATE`;
+  await lockEvents(tx, ids);
+  // waiting for a place there ends with the membership too (PO-08, #547)
+  await tx.eventWaitlist.deleteMany({
+    where: { userId, eventId: { in: ids } },
+  });
   // under the lock: an approval just before leaving still tells the organizer
   const approved = await tx.participation.findMany({
     where: { userId, eventId: { in: ids }, status: 'approved' },
@@ -111,7 +123,14 @@ export async function withdrawFromMembersOnlyEvents(
       .filter((event) => LEAVABLE_STATUSES.has(event.status))
       .map((event) => event.id),
   );
-  return ids.filter(
-    (id) => leavable.has(id) && approved.some(({ eventId }) => eventId === id),
-  );
+  const freed: FreedPlace[] = [];
+  for (const eventId of ids) {
+    if (!leavable.has(eventId)) continue;
+    if (!approved.some((place) => place.eventId === eventId)) continue;
+    freed.push({
+      eventId,
+      assigned: await assignFreedPlaces(tx, eventId, now),
+    });
+  }
+  return freed;
 }
