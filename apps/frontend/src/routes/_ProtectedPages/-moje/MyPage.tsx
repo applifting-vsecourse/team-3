@@ -7,9 +7,10 @@ import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { PAGE_WITH_NAV } from "@/lib/pageLayout"
+import { requestsWaitingLabel } from "@/lib/requestCount"
 import { cn } from "@/lib/utils"
 
-export type MySection = "akce" | "skupiny"
+type MySection = "akce" | "skupiny"
 
 type MyPageProps = {
   section: MySection
@@ -17,6 +18,8 @@ type MyPageProps = {
   description: string
   /** The page's primary: „Založit akci“ / „Založit skupinu“. */
   create: { label: string; to: "/akce/nova" | "/skupiny/nova" }
+  /** Requests to join the groups I run; 0 while unknown. */
+  groupRequests: number
   /** The chips and their content. */
   children: ReactNode
 }
@@ -26,7 +29,7 @@ type MyPageProps = {
  * place. The band has the tabs Akce / Skupiny, each its own address (/moje/akce,
  * /moje/skupiny); the page under them has the chips, which count what they list.
  */
-export function MyPage({ section, description, create, children }: MyPageProps) {
+export function MyPage({ section, description, create, groupRequests, children }: MyPageProps) {
   const navigate = useNavigate()
 
   // the heading names the section shown, as the document title does (#596)
@@ -55,10 +58,15 @@ export function MyPage({ section, description, create, children }: MyPageProps) 
           }
         >
           <BandTabs>
-            {/* no count on the band (#469): its union of Přihlášen and Pořádám matched no chip;
-                the chips under it count what they list */}
+            {/* no count of what the tab lists: a union of the chips would match none of them.
+                Only what waits for a decision, since „Moje“ always opens on Akce */}
             <BandTabsItem value="akce">Akce</BandTabsItem>
-            <BandTabsItem value="skupiny">Skupiny</BandTabsItem>
+            <BandTabsItem
+              value="skupiny"
+              waiting={{ count: groupRequests, label: requestsWaitingLabel(groupRequests) }}
+            >
+              Skupiny
+            </BandTabsItem>
           </BandTabs>
         </PageBand>
         <TabsContent

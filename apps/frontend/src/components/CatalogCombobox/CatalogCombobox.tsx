@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react"
+import { useId, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react"
 import { Check, ChevronDown } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -240,6 +240,7 @@ function CatalogSearch({
 }) {
   const [query, setQuery] = useState(initialQuery)
   const listRef = useRef<HTMLDivElement>(null)
+  const hintId = useId()
   const { shown, hiddenCount } = useMemo(
     () => firstRows(search(groups, query), value),
     [groups, query, value],
@@ -293,9 +294,19 @@ function CatalogSearch({
         value={query}
         onValueChange={setQuery}
         placeholder={searchPlaceholder}
+        aria-describedby={hiddenCount > 0 ? hintId : undefined}
         // 16 px on phones, or iOS zooms in on the field
         className="text-base md:text-sm"
       />
+      {/* above the list: under it the alphabet seemed to end where the rows do */}
+      {hiddenCount > 0 ? (
+        <p
+          id={hintId}
+          className="px-4 pt-2 text-xs text-muted-foreground"
+        >
+          {query ? "Další najdeš, když napíšeš víc." : "Další najdeš, když začneš psát."}
+        </p>
+      ) : null}
       <CommandList
         ref={listRef}
         label={listLabel}
@@ -323,11 +334,6 @@ function CatalogSearch({
         )}
         {renderMore?.(query, onPick)}
       </CommandList>
-      {hiddenCount > 0 ? (
-        <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
-          {query ? "Další najdeš, když napíšeš víc." : "Další najdeš, když začneš psát."}
-        </p>
-      ) : null}
     </Command>
   )
 }

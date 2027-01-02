@@ -165,6 +165,66 @@ describe("DialogContent", () => {
     expect(screen.getByRole("dialog")).toHaveClass("md:max-w-[440px]")
   })
 
+  describe("pulled by anything in it, not only by the handle", () => {
+    const at = (clientX: number, clientY: number) => {
+      const touch = { clientX, clientY }
+      return { touches: [touch], changedTouches: [touch] }
+    }
+    const drag = (target: Element, y: number, x = 0) => {
+      fireEvent.touchStart(target, at(50, 100))
+      fireEvent.touchMove(target, at(50 + x / 2, 100 + y / 2))
+      fireEvent.touchMove(target, at(50 + x, 100 + y))
+      fireEvent.touchEnd(target, { ...at(50 + x, 100 + y), touches: [] })
+    }
+
+    it("closes, a small move puts it back", () => {
+      const onOpenChange = renderDialog("panel")
+
+      drag(screen.getByRole("heading"), 40)
+      expect(onOpenChange).not.toHaveBeenCalled()
+      expect(screen.getByRole("dialog").style.translate).toBe("")
+
+      drag(screen.getByRole("heading"), 120)
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+    })
+
+    it("scrolls instead while the content isn't at its top, or the finger goes up or aside", () => {
+      const onOpenChange = renderDialog("panel")
+      const body = document.querySelector("[data-slot=dialog-body]") as HTMLElement
+
+      drag(screen.getByRole("heading"), -120)
+      drag(screen.getByRole("heading"), 100, 150)
+      body.scrollTop = 30
+      drag(screen.getByRole("heading"), 120)
+
+      expect(onOpenChange).not.toHaveBeenCalled()
+    })
+
+    it("leaves a field to its own gesture", () => {
+      render(
+        <Dialog
+          open
+          onOpenChange={() => expect.unreachable()}
+        >
+          <DialogContent shape="panel">
+            <DialogTitle>Nahlásit akci</DialogTitle>
+            <textarea aria-label="Popis" />
+          </DialogContent>
+        </Dialog>,
+      )
+
+      drag(screen.getByRole("textbox"), 200)
+    })
+
+    it("doesn't close a question that must be answered", () => {
+      const onOpenChange = renderDialog("required")
+
+      drag(screen.getByRole("heading"), 200)
+
+      expect(onOpenChange).not.toHaveBeenCalled()
+    })
+  })
+
   it("closes when pulled down far enough, a small move puts it back", () => {
     const onOpenChange = renderDialog("panel")
 

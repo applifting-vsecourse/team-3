@@ -1,12 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router"
-import { render, screen, within } from "@testing-library/react"
+import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { router } from "@/app/router"
 import { authKeys } from "@/lib/auth-keys"
 
+import { eventKeys } from "@/features/events/api/eventsQueryOptions"
 import { aMyEvent } from "@/features/events/test/anEvent"
 import { groupKeys } from "@/features/groups/api/groupsQueryOptions"
 
@@ -283,12 +284,12 @@ describe("Moje › Akce › Uložené", () => {
 })
 
 describe("Moje: Akce and Skupiny (#304)", () => {
-  // #469: a count on the band (Přihlášen ∪ Pořádám) matched no chip; the chips count what they list
+  // a count on the band (Přihlášen ∪ Pořádám) matched no chip; the chips count what they list
   it("the band has both tabs without a count; the chips under it carry the counts", async () => {
     await renderMy("/moje/akce", {
       attending: [going, noRequests],
       organizing: [noRequests],
-      groups: [deskovky, volejbal],
+      groups: [deskovky, { ...volejbal, pendingRequests: 0 }],
     })
 
     expect(await screen.findByRole("heading", { level: 1, name: "Moje akce" })).toBeInTheDocument()
@@ -303,6 +304,16 @@ describe("Moje: Akce and Skupiny (#304)", () => {
       ["/akce/nova", true],
       ["/akce/nova", false],
     ])
+  })
+
+  it("the tab Skupiny adds up the requests in all the groups I run, on both tabs", async () => {
+    await renderMy("/moje/akce", {
+      groups: [deskovky, volejbal, { ...volejbal, id: "g-beh", pendingRequests: 4 }],
+    })
+
+    const skupiny = await tab(/^Skupiny 5 žádostí čeká$/)
+    await userEvent.click(skupiny)
+    expect(await tab(/^Skupiny 5 žádostí čeká$/)).toHaveAttribute("aria-selected", "true")
   })
 
   it("the heading names the section: Moje akce, Moje skupiny (#596)", async () => {
@@ -369,25 +380,38 @@ describe("Moje: the old addresses lead there (#304)", () => {
     expect(app.state.location.pathname).toBe("/moje/akce")
   })
 
-  it("/moje asks again instead of trusting a stale cache: the request was decided meanwhile (review #318)", async () => {
-    const app = await renderMy(
-      "/moje",
-      { groups: [{ ...volejbal, pendingRequests: 0 }] },
-      (client) => {
-        // seen in Moje a while ago, then invalidated by deciding the request in the management
-        client.setQueryData(groupKeys.mine(user.id), [{ ...volejbal, pendingRequests: 1 }])
-        void client.invalidateQueries({ queryKey: groupKeys.mine(user.id) })
-      },
-    )
+  it("/moje opens on Pořádám for a request that came since the last visit", async () => {
+    await renderMy("/moje", { attending: [going], organizing: [withRequests] }, (client) => {
+      // both lists remembered from a visit an hour ago, without the request
+      const updatedAt = Date.now() - 60 * 60 * 1000
+      client.setQueryData(eventKeys.mine("attending", user.id), [going], { updatedAt })
+      client.setQueryData(eventKeys.mine("organizing", user.id), [noRequests], { updatedAt })
+    })
 
-    expect(app.state.location.pathname).toBe("/moje/akce")
+    await waitFor(async () =>
+      expect(await tab(/^Pořádám/)).toHaveAttribute("aria-selected", "true"),
+    )
   })
 
-  it("/moje opens on Skupiny when only requests to join my groups wait", async () => {
+  it("the number on Skupiny goes once the last request is decided", async () => {
+    const answers: Answers = { groups: [volejbal] }
+    let client: QueryClient | undefined
+    await renderMy("/moje/akce", answers, (queryClient) => {
+      client = queryClient
+    })
+    expect(await tab(/^Skupiny 1 žádost čeká$/)).toBeInTheDocument()
+
+    answers.groups = [{ ...volejbal, pendingRequests: 0 }]
+    await client?.invalidateQueries({ queryKey: groupKeys.lists() })
+
+    expect(await tab(/^Skupiny$/)).toBeInTheDocument()
+  })
+
+  it("/moje opens on Akce even when only requests to join my groups wait, and says so on Skupiny", async () => {
     const app = await renderMy("/moje", { organizing: [noRequests], groups: [volejbal] })
 
-    expect(app.state.location.pathname).toBe("/moje/skupiny")
-    expect(await tab(/Spravuju · 1/)).toHaveAttribute("aria-selected", "true")
+    expect(app.state.location.pathname).toBe("/moje/akce")
+    expect(await tab(/^Skupiny 1 žádost čeká$/)).toHaveAttribute("aria-selected", "false")
   })
 
   it("/skupiny?tab=moje is Moje › Skupiny; /skupiny itself has no tabs", async () => {

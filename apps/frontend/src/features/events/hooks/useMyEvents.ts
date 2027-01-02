@@ -17,6 +17,7 @@ export function useMyEvents(tab: MyEventsTab, viewerId: string) {
   return {
     events: query.data,
     isPending: query.isPending,
+    isFetching: query.isFetching,
     error: query.error ?? undefined,
     retry: () => void query.refetch(),
   }
@@ -70,13 +71,17 @@ export function useSavedEvents(viewerId: string) {
   return useMyEvents("saved", viewerId)
 }
 
-type TabData = { events?: MyEvent[]; isPending: boolean }
+type TabData = { events?: MyEvent[]; isPending: boolean; isFetching?: boolean }
+
+/** A list being loaded again is not known yet: what it remembers may have been decided since. */
+const settled = (tab: TabData): TabData => (tab.isFetching ? { isPending: true } : tab)
 
 /**
  * The tab Moje akce shows (#188): the one in the URL, else the one picked for this visit by
  * `initialMyEventsTab`. It is picked once, when the data first tell: a refetch or a live
  * refresh that changes the requests doesn't move the user to the other tab. Undefined until
- * then, so Přihlášen never flashes before Pořádám.
+ * then, so Přihlášen never flashes before Pořádám; a list remembered from an earlier visit is
+ * waited for too, or the tab picked from it would stay the wrong one.
  */
 export function useMyEventsTab(
   urlTab: MyEventsTabName | undefined,
@@ -84,7 +89,7 @@ export function useMyEventsTab(
   organizing: TabData,
 ): MyEventsTabName | undefined {
   const [picked, setPicked] = useState<MyEventsTabName>()
-  const candidate = picked ?? initialMyEventsTab(attending, organizing)
+  const candidate = picked ?? initialMyEventsTab(settled(attending), settled(organizing))
   // React's „storing information from previous renders“: set once, during the render
   if (picked === undefined && candidate !== undefined) setPicked(candidate)
   return urlTab ?? candidate
