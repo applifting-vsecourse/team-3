@@ -99,6 +99,7 @@ export type ToppingState = {
   promotedUntil: Date | null;
   endsAtIfToppedNow: Date | null;
   toppings: PremiumStatus['toppings'];
+  refillsIfExtendedAt: Date | null;
   plan: Plan;
 };
 
@@ -113,6 +114,7 @@ export type PromotionState = {
   recommendedUntil: Date | null;
   endsAtIfPromotedNow: Date | null;
   promotions: PremiumStatus['promotions'];
+  refillsIfExtendedAt: Date | null;
   plan: Plan;
 };
 
@@ -465,6 +467,7 @@ export class PremiumService {
       endsAtIfToppedNow:
         refusal === null ? toppingEndsAt(now, event.startsAt) : null,
       toppings: status.toppings,
+      refillsIfExtendedAt: status.refillsIfExtendedAt,
       plan: status.plan,
     };
   }
@@ -521,6 +524,7 @@ export class PremiumService {
       endsAtIfPromotedNow:
         refusal === null ? promotionEndsAt(now, event.startsAt) : null,
       promotions: status.promotions,
+      refillsIfExtendedAt: status.refillsIfExtendedAt,
       plan: status.plan,
     };
   }

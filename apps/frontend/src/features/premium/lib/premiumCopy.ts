@@ -158,6 +158,22 @@ export const plusRefillSentence = (
   return refillsIfExtendedAt ? refillIfExtendedSentence(refillsIfExtendedAt, plans) : null
 }
 
+/**
+ * The same in the window where the plan's ones ran out: when `perMonth` of them come back, or —
+ * when Plus ends sooner — that they come with extending it. Empty before the plans have loaded.
+ */
+export const usedUpRefillSentence = (
+  refillsAt: Date | null,
+  refillsIfExtendedAt: Date | null | undefined,
+  perMonth: number,
+  plans: Parameters<typeof refillIfExtendedSentence>[1] | undefined,
+): string => {
+  if (refillsAt) return ` ${refillSentence(refillsAt, perMonth)}`
+  return refillsIfExtendedAt && plans
+    ? ` ${refillIfExtendedSentence(refillsIfExtendedAt, plans)}`
+    : ""
+}
+
 /** „z Plus“: free and bought ones stay beside them, so the numbers aren't the whole balance. */
 export const refillIfExtendedSentence = (
   refillsAt: Date,

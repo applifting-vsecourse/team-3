@@ -5,7 +5,7 @@ import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/di
 
 import { plansQueryOptions } from "@/features/premium/api/premiumQueryOptions"
 import type { Product, PromotionState } from "@/features/premium/api/premiumSchemas"
-import { formatPrice, refillSentence, TEST_PAYMENT } from "@/features/premium/lib/premiumCopy"
+import { formatPrice, TEST_PAYMENT, usedUpRefillSentence } from "@/features/premium/lib/premiumCopy"
 
 /** None left: Plus with 1 a month, or one promotion, both paid for here (PO 7. 12.). */
 export function BuyPromotion({
@@ -29,7 +29,7 @@ export function BuyPromotion({
         <DialogTitle>{hasPlus ? "Promování ti došlo" : "Promovat akci"}</DialogTitle>
         <DialogDescription>
           {hasPlus
-            ? `Promování z Plus máš tento měsíc použité.${state.promotions.refillsAt ? ` ${refillSentence(state.promotions.refillsAt, perMonth)}` : ""} Další můžeš dokoupit.`
+            ? `Promování z Plus máš tento měsíc použité.${usedUpRefillSentence(state.promotions.refillsAt, state.refillsIfExtendedAt, perMonth, plans.data)} Další můžeš dokoupit.`
             : `${why} Plus má ${perMonth} promování každý měsíc, jedno jde dokoupit i bez něj.`}
         </DialogDescription>
       </DialogHeader>

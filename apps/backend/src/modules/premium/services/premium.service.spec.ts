@@ -435,7 +435,38 @@ describe('PremiumService topping (#69)', () => {
       promotedUntil: null,
       endsAtIfToppedNow: inDays(3),
       plan: 'plus',
+      refillsIfExtendedAt: null,
       toppings: expect.objectContaining({ fromPlan: 3, starter: 3, total: 6 }),
+    });
+  });
+
+  it('one paid month: the dialogs say when it would refill if Plus was extended', async () => {
+    const { repository, service } = setup();
+    repository.plusSubscription.mockResolvedValue(plusUntil(refill));
+    const event = {
+      organizerUserId: 'org',
+      visibility: 'public',
+      status: 'published',
+      startsAt: inDays(5),
+      promotedUntil: null,
+    } as const;
+    repository.findToppingEvent.mockResolvedValue(event);
+    repository.findPromotionEvent.mockResolvedValue({
+      ...event,
+      maxParticipants: 8,
+      offAppCount: 0,
+      approvedCount: 3,
+      recommendedUntil: null,
+    });
+
+    await expect(service.toppingState('org', 'e1', now)).resolves.toMatchObject(
+      { refillsIfExtendedAt: refill, toppings: { refillsAt: null } },
+    );
+    await expect(
+      service.promotionState('org', 'e1', now),
+    ).resolves.toMatchObject({
+      refillsIfExtendedAt: refill,
+      promotions: { refillsAt: null },
     });
   });
 

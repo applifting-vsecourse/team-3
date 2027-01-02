@@ -324,6 +324,19 @@ describe("TopEventDialog (#69, PO 29. 11.)", () => {
     expect(within(dialog).getByRole("button", { name: /Koupit 1 topování/ })).toBeInTheDocument()
   })
 
+  it("the 3 used and Plus ending before the refill: when they come back once it is extended", async () => {
+    toppingAnswer = () =>
+      answer(state({ toppings: balance(0), refillsIfExtendedAt: "2026-12-22T10:00:00.000Z" }))
+    await renderDialog({ isInitiallyOpen: true })
+
+    const dialog = await screen.findByRole("dialog", { name: "Topování ti došlo" })
+    await waitFor(() =>
+      expect(dialog).toHaveAccessibleDescription(
+        /Když Plus prodloužíš, 22\. 12\. 2026 budeš mít z Plus zase 3 topování a 1 promování\./,
+      ),
+    )
+  })
+
   it("buys one topping in the dialog, then „Topovat akci“ asks to use it; the page never left", async () => {
     let toppings = balance(0)
     toppingAnswer = () => answer(state({ toppings, plan: "free" }))

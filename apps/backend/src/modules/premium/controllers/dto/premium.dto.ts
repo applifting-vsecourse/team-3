@@ -284,6 +284,14 @@ export class ToppingStateResponseDto {
   @ApiProperty({ type: ToppingBalanceDto })
   toppings!: ToppingBalanceDto;
 
+  @ApiProperty({
+    nullable: true,
+    type: Date,
+    description:
+      'Plus ends before the next refill: when it would refill if it was extended; null otherwise',
+  })
+  refillsIfExtendedAt!: Date | null;
+
   @ApiProperty({ enum: PLANS })
   plan!: Plan;
 }
@@ -325,6 +333,14 @@ export class PromotionStateResponseDto {
 
   @ApiProperty({ type: ToppingBalanceDto })
   promotions!: ToppingBalanceDto;
+
+  @ApiProperty({
+    nullable: true,
+    type: Date,
+    description:
+      'Plus ends before the next refill: when it would refill if it was extended; null otherwise',
+  })
+  refillsIfExtendedAt!: Date | null;
 
   @ApiProperty({ enum: PLANS })
   plan!: Plan;

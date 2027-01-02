@@ -139,6 +139,7 @@ export const toppingStateSchema = z.object({
   promotedUntil: z.coerce.date().nullable(),
   endsAtIfToppedNow: z.coerce.date().nullable(),
   toppings: toppingBalanceSchema,
+  refillsIfExtendedAt: z.coerce.date().nullish(),
   plan: z.enum(PLANS),
 })
 export type ToppingState = z.infer<typeof toppingStateSchema>
@@ -167,6 +168,7 @@ export const promotionStateSchema = z.object({
   recommendedUntil: z.coerce.date().nullable(),
   endsAtIfPromotedNow: z.coerce.date().nullable(),
   promotions: toppingBalanceSchema,
+  refillsIfExtendedAt: z.coerce.date().nullish(),
   plan: z.enum(PLANS),
 })
 export type PromotionState = z.infer<typeof promotionStateSchema>
