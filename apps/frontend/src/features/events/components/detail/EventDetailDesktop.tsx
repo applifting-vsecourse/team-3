@@ -41,6 +41,7 @@ export function EventDetailDesktop({
           >
             {parts.hiddenNotice}
             {parts.capacity}
+            {parts.promotionOffer}
             {parts.facts}
             {parts.map}
             {parts.participation}

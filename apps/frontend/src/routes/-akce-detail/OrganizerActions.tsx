@@ -1,3 +1,5 @@
+import type { ReactNode } from "react"
+
 import type { EventDetail } from "@/features/events/api/eventSchemas"
 import type { EventDetailSearch } from "@/features/premium/lib/premiumSearch"
 
@@ -8,10 +10,12 @@ type OrganizerActionsProps = {
   event: EventDetail
   viewerId: string | null | undefined
   search: EventDetailSearch
+  /** The quiet „Zviditelnit akci“; the offer to promote has a place of its own. */
+  visibility?: ReactNode
 }
 
 /** The superadmin's intervention, and the organizer's dialogs the address opens. */
-export function OrganizerActions({ event, viewerId, search }: OrganizerActionsProps) {
+export function OrganizerActions({ event, viewerId, search, visibility }: OrganizerActionsProps) {
   return (
     <>
       <EventModeration
@@ -23,6 +27,7 @@ export function OrganizerActions({ event, viewerId, search }: OrganizerActionsPr
         viewerId={viewerId}
         search={search}
       />
+      {visibility}
     </>
   )
 }
