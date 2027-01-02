@@ -20,7 +20,8 @@ export type EventDetailParts = Record<
   | "similar"
   | "report"
   | "participation"
-  | "organizerActions",
+  | "organizerActions"
+  | "promotionOffer",
   ReactNode
 >
 

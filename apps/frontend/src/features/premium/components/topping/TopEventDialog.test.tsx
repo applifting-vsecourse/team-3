@@ -87,7 +87,9 @@ const promotionState = (overrides: Record<string, unknown> = {}) => ({
 
 let toppingAnswer: () => unknown
 let promotionAnswer: () => unknown
+let statusAnswer: () => unknown
 beforeEach(() => {
+  statusAnswer = () => answer(freeStatus)
   toppingAnswer = () => answer(state())
   promotionAnswer = () => answer(promotionState())
   api.get
@@ -96,7 +98,7 @@ beforeEach(() => {
       url === "plans"
         ? answer(plans)
         : url === "premium/me"
-          ? answer(freeStatus)
+          ? statusAnswer()
           : url === "events/e1/promotion"
             ? promotionAnswer()
             : toppingAnswer(),
@@ -128,7 +130,7 @@ function Harness({
     <TopEventDialog
       eventId="e1"
       viewerId="org"
-      isPromoted={false}
+      activityName="Běh"
       missingToMin={missingToMin}
       initialTab={initialTab}
       isOpen={isOpen}
@@ -438,6 +440,49 @@ describe("TopEventDialog (#69, PO 29. 11.)", () => {
 
     expect(await screen.findByText("Akce už začala, topovat ji nejde.")).toBeVisible()
     expect(screen.getByRole("dialog")).toBeInTheDocument()
+  })
+})
+
+describe("TopEventDialog: the offer for an event missing people", () => {
+  it("how many are missing, what promoting costs and does; its button opens „Promovat“", async () => {
+    await renderDialog({ missingToMin: 1 })
+
+    const offer = screen.getByRole("region", { name: "Chybí ti 1 člověk do minima" })
+    expect(
+      await within(offer).findByText(
+        "Promování ji ukáže lidem do 25 km, které baví běh. Sdílet odkaz je zdarma.",
+      ),
+    ).toBeInTheDocument()
+    const button = within(offer).getByRole("button", { name: "Promovat akci" })
+    expect(within(offer).getByText("99 Kč")).toBeInTheDocument()
+    expect(button).toHaveAttribute("data-variant", "default")
+    expect(screen.queryByRole("button", { name: "Zviditelnit akci" })).not.toBeInTheDocument()
+
+    await userEvent.click(button)
+
+    expect(await screen.findByRole("tab", { name: "Promovat", selected: true })).toBeInTheDocument()
+  })
+
+  it("with a promotion left its count instead of the price", async () => {
+    statusAnswer = () => answer({ ...freeStatus, promotions: balance(0, 1) })
+    await renderDialog({ missingToMin: 2 })
+
+    expect(await screen.findByText("Zbývá ti 1")).toBeInTheDocument()
+  })
+
+  it("the balance can't be read: what promoting does, neither a price nor a balance, and the way in", async () => {
+    statusAnswer = () => ({ json: () => Promise.reject(new Error("offline")) })
+    await renderDialog({ missingToMin: 2 })
+
+    expect(
+      await screen.findByText(
+        "Promování ji ukáže lidem do 25 km, které baví běh. Sdílet odkaz je zdarma.",
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Kč|Zbýv/)).not.toBeInTheDocument()
+    // the dialog asks for its own state, so it says what the card couldn't
+    await userEvent.click(screen.getByRole("button", { name: "Promovat akci" }))
+    expect(await screen.findByRole("tab", { name: "Promovat", selected: true })).toBeInTheDocument()
   })
 })
 
