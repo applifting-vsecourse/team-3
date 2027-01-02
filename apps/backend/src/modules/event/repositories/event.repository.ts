@@ -232,12 +232,12 @@ const runningPromotions = (
   now: Date,
 ): {
   where: Prisma.EventPromotionWhereInput;
-  select: { endsAt: true };
+  select: { endsAt: true; notifiedCount: true };
   orderBy: { endsAt: 'desc' };
   take: number;
 } => ({
   where: { refundedAt: null, startsAt: { lte: now }, endsAt: { gt: now } },
-  select: { endsAt: true },
+  select: { endsAt: true, notifiedCount: true },
   orderBy: { endsAt: 'desc' },
   take: 1,
 });

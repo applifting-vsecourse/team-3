@@ -15,6 +15,7 @@ export type PlacementRow = {
     title: string;
     status: string;
     startsAt: Date;
+    cancelledAt: Date | null;
     visibility: string;
     organizerUserId: string;
     minParticipants: number;
@@ -46,6 +47,8 @@ export type Placement = {
   isRunning: boolean;
   /** The event was cancelled and the topping or promotion went back to the balance. */
   isRefunded: boolean;
+  /** A promotion that had reached people ended with the cancelled event and didn't go back. */
+  isCutShort: boolean;
   /**
    * People approved from its start to its end, the organizer left out. They joined meanwhile;
    * nothing says it brought them. Null once the event isn't the payer's any more.
@@ -111,6 +114,11 @@ const toPlacement = (
     isRunning:
       refundedAt === null && event.status === 'published' && endsAt > now,
     isRefunded: refundedAt !== null,
+    // cancelling ends it at its own moment (`endEventPromotions`); one over before had its run
+    isCutShort:
+      refundedAt === null &&
+      event.cancelledAt !== null &&
+      row.endsAt.getTime() === event.cancelledAt.getTime(),
     newPeople: approved
       .filter(isGuest)
       .filter(

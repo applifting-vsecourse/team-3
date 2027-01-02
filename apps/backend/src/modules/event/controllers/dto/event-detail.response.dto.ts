@@ -169,6 +169,12 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
   })
   recommendedUntil!: Date | null;
 
+  @ApiProperty({
+    description:
+      "People got the running promotion's upozornění, so cancelling the event won't give it back; only for the event's organizer, false for anyone else or when none runs",
+  })
+  hasPromotionReachedPeople!: boolean;
+
   @ApiPropertyOptional({
     description:
       'When it was last saved; the edit form sends it back as expectedUpdatedAt (QA-A266)',
@@ -212,6 +218,7 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
       // already null for anyone but the organizer (getEventDetail)
       promotedUntil: event.promotedUntil ?? null,
       recommendedUntil: event.recommendedUntil ?? null,
+      hasPromotionReachedPeople: event.hasPromotionReachedPeople ?? false,
       updatedAt: event.updatedAt,
     };
   }

@@ -224,6 +224,8 @@ export type EventDetailView = Omit<EventDetail, 'emailOnJoin'> & {
    */
   promotedUntil?: Date | null;
   recommendedUntil?: Date | null;
+  /** Cancelling won't give the running promotion back; only for who pays for it. */
+  hasPromotionReachedPeople?: boolean;
 };
 
 /** The two sections of a group's page (B-055): Nadcházející and Proběhlé. */

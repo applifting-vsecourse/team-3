@@ -80,7 +80,18 @@ describe('PromotionNotificationRepository.notifyAudience (#104)', () => {
     });
     expect(prisma.eventPromotion.update).toHaveBeenCalledWith({
       where: { id: 'pr1' },
-      data: { notifiedAt: now },
+      data: { notifiedAt: now, notifiedCount: 2 },
+    });
+  });
+
+  it('nobody lives in the okolí: done, and nobody counts as told', async () => {
+    const { prisma, repository } = setup();
+    prisma.user.findMany.mockResolvedValue([]);
+
+    await expect(repository.notifyAudience('pr1', now)).resolves.toBe(0);
+    expect(prisma.eventPromotion.update).toHaveBeenCalledWith({
+      where: { id: 'pr1' },
+      data: { notifiedAt: now, notifiedCount: 0 },
     });
   });
 

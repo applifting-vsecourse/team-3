@@ -590,6 +590,7 @@ describe('EventsService.getEventDetail', () => {
     const placement = {
       promotedUntil: new Date('2026-10-24T10:00:00.000Z'),
       recommendedUntil: new Date('2026-10-23T10:00:00.000Z'),
+      hasPromotionReachedPeople: true,
     };
 
     it('the organizer gets both ends', async () => {
@@ -614,7 +615,11 @@ describe('EventsService.getEventDetail', () => {
 
       await expect(
         service.getEventDetail('e1', viewerId, now),
-      ).resolves.toMatchObject({ promotedUntil: null, recommendedUntil: null });
+      ).resolves.toMatchObject({
+        promotedUntil: null,
+        recommendedUntil: null,
+        hasPromotionReachedPeople: false,
+      });
       expect(repository.findPlacement).not.toHaveBeenCalled();
     });
   });

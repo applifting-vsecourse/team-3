@@ -34,14 +34,25 @@ describe('placementOf', () => {
     promotedUntil: later,
     startsAt: later,
     status: 'published',
-    promotions: [{ endsAt: later }],
+    promotions: [{ endsAt: later, notifiedCount: 0 }],
   };
 
   it('both run: until when each of them does', () => {
     expect(placementOf(event, now)).toEqual({
       promotedUntil: later,
       recommendedUntil: later,
+      hasPromotionReachedPeople: false,
     });
+  });
+
+  it('says when people already got the running promotion’s upozornění', () => {
+    const promotions = [{ endsAt: later, notifiedCount: 12 }];
+    expect(placementOf({ ...event, promotions }, now)).toMatchObject({
+      hasPromotionReachedPeople: true,
+    });
+    expect(
+      placementOf({ ...event, promotions, status: 'cancelled' }, now),
+    ).toMatchObject({ hasPromotionReachedPeople: false });
   });
 
   it('both stop at the new start when the event moves closer', () => {
@@ -49,6 +60,7 @@ describe('placementOf', () => {
     expect(placementOf({ ...event, startsAt }, now)).toEqual({
       promotedUntil: startsAt,
       recommendedUntil: startsAt,
+      hasPromotionReachedPeople: false,
     });
   });
 
@@ -57,13 +69,18 @@ describe('placementOf', () => {
     expect(placementOf({ ...event, startsAt }, now)).toEqual({
       promotedUntil: later,
       recommendedUntil: later,
+      hasPromotionReachedPeople: false,
     });
   });
 
   it('what doesn’t run is null', () => {
     expect(
       placementOf({ ...event, promotedUntil: earlier, promotions: [] }, now),
-    ).toEqual({ promotedUntil: null, recommendedUntil: null });
+    ).toEqual({
+      promotedUntil: null,
+      recommendedUntil: null,
+      hasPromotionReachedPeople: false,
+    });
   });
 
   it.each([
@@ -73,6 +90,7 @@ describe('placementOf', () => {
     expect(placementOf(over, now)).toEqual({
       promotedUntil: null,
       recommendedUntil: null,
+      hasPromotionReachedPeople: false,
     });
   });
 });

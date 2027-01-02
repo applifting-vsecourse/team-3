@@ -1,6 +1,6 @@
 import type { Prisma } from '@/generated/prisma/client';
 import {
-  refundEventPromotions,
+  endEventPromotions,
   refundEventToppings,
 } from '@/modules/premium/repositories/topping-refund';
 
@@ -20,7 +20,8 @@ const cancelled = (
 
 /**
  * The one way an upcoming published event is cancelled: by its organizer, with a deactivated
- * group, or with a blocked organizer. Its running topping (#69) and promotion (#104) go back.
+ * group, or with a blocked organizer. Its running topping goes back, its promotion only if
+ * nobody heard of it yet.
  * One statement reads and writes, so an event cancelled meanwhile is neither written nor
  * returned: the ids are those whose people should hear of it. Runs on the caller's transaction,
  * so the cancellation holds or falls with what caused it.
@@ -39,7 +40,7 @@ export const cancelPublishedEvents = async (
   const ids = events.map(({ id }) => id);
   if (ids.length > 0) {
     await refundEventToppings(tx, ids, now);
-    await refundEventPromotions(tx, ids, now);
+    await endEventPromotions(tx, ids, now);
   }
   return ids;
 };

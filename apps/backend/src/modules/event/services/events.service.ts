@@ -697,6 +697,7 @@ export class EventsService {
       nextEvent: nextEvents?.get(event.id) ?? null,
       promotedUntil: placement?.promotedUntil ?? null,
       recommendedUntil: placement?.recommendedUntil ?? null,
+      hasPromotionReachedPeople: placement?.hasPromotionReachedPeople ?? false,
     };
   }
 

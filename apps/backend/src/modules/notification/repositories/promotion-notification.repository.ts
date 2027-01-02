@@ -166,7 +166,8 @@ export class PromotionNotificationRepository {
       }
       await tx.eventPromotion.update({
         where: { id: promotionId },
-        data: { notifiedAt: now },
+        // nobody in the okolí counts as nobody told: cancelling then gives it back
+        data: { notifiedAt: now, notifiedCount: audience.length },
       });
       return audience.length;
     });

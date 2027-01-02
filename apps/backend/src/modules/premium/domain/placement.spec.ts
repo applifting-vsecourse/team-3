@@ -11,6 +11,7 @@ const anEvent = (overrides: Partial<Event> = {}): Event => ({
   title: 'Deskovky',
   status: 'published',
   startsAt: inDays(5),
+  cancelledAt: null,
   visibility: 'public',
   organizerUserId: 'org',
   minParticipants: 2,
@@ -88,6 +89,7 @@ describe('placementsOf', () => {
       endsAt: inDays(2),
       isRunning: true,
       isRefunded: false,
+      isCutShort: false,
       newPeople: 0,
       pendingCount: 0,
       missingToMin: 2,
@@ -103,6 +105,19 @@ describe('placementsOf', () => {
       isRefunded: true,
       canMakeVisible: false,
     });
+  });
+
+  it('a promotion people heard of ends with the cancelled event and doesn’t go back', () => {
+    const cancelledAt = inDays(-0.5);
+    const event = anEvent({ status: 'cancelled', cancelledAt });
+    expect(only(aRow({ endsAt: cancelledAt, event }))).toMatchObject({
+      endsAt: cancelledAt,
+      isRunning: false,
+      isRefunded: false,
+      isCutShort: true,
+    });
+    // over before the cancellation: it had its whole run
+    expect(only(anEnded({ event })).isCutShort).toBe(false);
   });
 
   it('the event moved closer and began: it ended with the start', () => {
