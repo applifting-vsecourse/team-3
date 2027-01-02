@@ -50,9 +50,9 @@ export function OnboardingWizard({
     <>
       <Dialog open>
         <DialogContent
+          shape="free"
           ref={dialogContent}
           showCloseButton={false}
-          overlayClassName="hh-wizard-overlay"
           onOpenAutoFocus={(event) => {
             event.preventDefault()
             heading.current?.focus({ preventScroll: true })
@@ -63,7 +63,7 @@ export function OnboardingWizard({
             wizard.showExit()
           }}
           className={cn(
-            "flex h-dvh min-h-0 max-w-none flex-col gap-0 overflow-hidden rounded-none border-0 bg-background p-0 motion-reduce:animate-none sm:w-[calc(100%-2rem)] sm:max-w-6xl sm:rounded-2xl sm:border sm:border-card-border",
+            "flex h-dvh max-h-none min-h-0 max-w-none flex-col gap-0 overflow-hidden rounded-none border-0 bg-background p-0 motion-reduce:animate-none sm:w-[calc(100%-2rem)] sm:max-w-6xl sm:rounded-2xl sm:border sm:border-card-border",
             isPlaceStep
               ? "sm:h-[min(630px,calc(100dvh-2rem))]"
               : "sm:h-[min(820px,calc(100dvh-2rem))]",

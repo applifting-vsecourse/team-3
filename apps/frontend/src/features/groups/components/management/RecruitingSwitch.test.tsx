@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { GroupDetail } from "@/features/groups/api/groupSchemas"
 
-import { RecruitingPauseSwitch } from "./RecruitingPauseSwitch"
+import { RecruitingSwitch } from "./RecruitingSwitch"
 
 const { api } = vi.hoisted(() => ({ api: { patch: vi.fn() } }))
 vi.mock("@/lib/api-client", () => ({ api }))
@@ -32,20 +32,20 @@ const group: GroupDetail = {
 const renderSwitch = (overrides: Partial<GroupDetail> = {}) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <RecruitingPauseSwitch group={{ ...group, ...overrides }} />
+      <RecruitingSwitch group={{ ...group, ...overrides }} />
     </QueryClientProvider>,
   )
 
-const theSwitch = () => screen.getByRole("switch", { name: "Nenabíráme nové členy" })
+const theSwitch = () => screen.getByRole("switch", { name: "Nabíráme nové členy" })
 
 beforeEach(() => {
   api.patch.mockReset()
 })
 
-describe("RecruitingPauseSwitch (#606)", () => {
+describe("RecruitingSwitch (#606)", () => {
   it("shows the saved state", () => {
     renderSwitch({ recruitingPaused: true })
-    expect(theSwitch()).toBeChecked()
+    expect(theSwitch()).not.toBeChecked()
   })
 
   it("saves just the pause at once", async () => {
@@ -53,7 +53,7 @@ describe("RecruitingPauseSwitch (#606)", () => {
       json: () => Promise.resolve({ ...group, recruitingPaused: true }),
     })
     renderSwitch()
-    expect(theSwitch()).not.toBeChecked()
+    expect(theSwitch()).toBeChecked()
 
     await userEvent.click(theSwitch())
 
@@ -71,6 +71,6 @@ describe("RecruitingPauseSwitch (#606)", () => {
     await userEvent.click(theSwitch())
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Nepovedlo se.")
-    expect(theSwitch()).not.toBeChecked()
+    expect(theSwitch()).toBeChecked()
   })
 })

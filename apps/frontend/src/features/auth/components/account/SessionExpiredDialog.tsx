@@ -32,7 +32,7 @@ export function SessionExpiredDialog() {
       open={isOpen}
       onOpenChange={setIsOpen}
     >
-      <DialogContent>
+      <DialogContent shape="question">
         <DialogHeader>
           <DialogTitle>Přihlášení vypršelo</DialogTitle>
           <DialogDescription>

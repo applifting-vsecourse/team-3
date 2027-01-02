@@ -22,6 +22,7 @@ describe('GroupMembersResponseDto.fromDomain', () => {
           blocked: [{ ...withMore, userId: 'u-karel', message: null }],
         },
         new Set(['u-jakub']),
+        new Map([['u-jakub', 'photo-jakub']]),
       ),
     ).toEqual({
       requests: [
@@ -29,6 +30,7 @@ describe('GroupMembersResponseDto.fromDomain', () => {
           userId: 'u-jakub',
           nickname: 'Kuba',
           fullName: 'Jakub Král',
+          photoKey: 'photo-jakub',
           role: 'member',
           since,
           message: 'Ahoj',
@@ -42,6 +44,7 @@ describe('GroupMembersResponseDto.fromDomain', () => {
           userId: 'u-karel',
           nickname: 'Kuba',
           fullName: null,
+          photoKey: null,
           role: 'member',
           since,
           message: null,
@@ -66,6 +69,7 @@ describe('GroupMembersResponseDto.fromDomain', () => {
       GroupMembersResponseDto.fromDomain(
         { requests: [], members: [member], blocked: [] },
         new Set(['u-eva']),
+        new Map(),
       ).members[0]!.joinedVia,
     ).toBe('email');
   });

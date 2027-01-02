@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Check, ChevronDown, Loader2, LogOut } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -37,11 +37,13 @@ export function GoingMenu({
   onLeave: () => Promise<unknown>
 }) {
   const [isConfirming, setIsConfirming] = useState(false)
+  const buttonRef = useRef<HTMLButtonElement>(null)
   return (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
+            ref={buttonRef}
             variant="outline"
             size="lg"
             data-participation="leave"
@@ -71,16 +73,29 @@ export function GoingMenu({
       </DropdownMenu>
       <Dialog
         open={isConfirming}
+        isSending={isPending}
         onOpenChange={setIsConfirming}
       >
-        <DialogContent>
+        <DialogContent
+          shape="question"
+          // the menu's item that opened it is gone by then
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            buttonRef.current?.focus()
+          }}
+        >
           <DialogHeader>
             <DialogTitle>Odhlásit se z akce?</DialogTitle>
             <DialogDescription>Místo se uvolní pro další zájemce.</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <DialogClose asChild>
-              <Button variant="outline">Zpět</Button>
+              <Button
+                variant="outline"
+                disabled={isPending}
+              >
+                Zpět
+              </Button>
             </DialogClose>
             <Button
               disabled={isPending}

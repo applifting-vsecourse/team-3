@@ -24,7 +24,7 @@ function stubMatchMedia(isDesktop: boolean) {
   }))
 }
 
-// vaul's bottom panel captures the pointer, which jsdom lacks
+// a phone window's handle captures the pointer, which jsdom lacks
 beforeAll(() => {
   Object.defineProperty(Element.prototype, "setPointerCapture", {
     value: () => undefined,

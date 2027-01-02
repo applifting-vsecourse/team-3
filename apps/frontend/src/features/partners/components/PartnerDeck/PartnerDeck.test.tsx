@@ -12,7 +12,7 @@ const { api, toast } = vi.hoisted(() => ({
   api: { get: vi.fn(), post: vi.fn(), delete: vi.fn(), patch: vi.fn() },
   toast: { error: vi.fn(), success: vi.fn() },
 }))
-vi.mock("@/lib/api-client", () => ({ api }))
+vi.mock("@/lib/api-client", () => ({ api, apiErrorCode: () => undefined }))
 vi.mock("sonner", () => ({ toast }))
 
 const partner = (id: string, name: string, changes: Partial<Partner> = {}): Partner => ({

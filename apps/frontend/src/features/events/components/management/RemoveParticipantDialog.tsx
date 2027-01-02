@@ -1,4 +1,4 @@
-import { useRef, type RefObject } from "react"
+import type { RefObject } from "react"
 import { Loader2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { useOpenerFocus } from "@/hooks/useOpenerFocus"
 
 type RemoveParticipantDialogProps = {
   isOpen: boolean
@@ -34,27 +35,16 @@ export function RemoveParticipantDialog({
   onConfirm,
   fallbackFocusRef,
 }: RemoveParticipantDialogProps) {
-  // the button that opened it, to tell on closing whether it is still there
-  const opener = useRef<Element | null>(null)
+  const openerFocus = useOpenerFocus(fallbackFocusRef)
   return (
     <Dialog
       open={isOpen}
-      onOpenChange={(isNowOpen) => {
-        // while the removal is on its way, Esc, a click outside and the ✕ wait for
-        // the answer: closing would hide whether it went through (review #262)
-        if (!isNowOpen && isPending) return
-        onOpenChange(isNowOpen)
-      }}
+      isSending={isPending}
+      onOpenChange={onOpenChange}
     >
       <DialogContent
-        onOpenAutoFocus={() => {
-          opener.current = document.activeElement
-        }}
-        onCloseAutoFocus={(event) => {
-          if (opener.current?.isConnected) return
-          event.preventDefault()
-          fallbackFocusRef.current?.focus()
-        }}
+        shape="question"
+        {...openerFocus}
       >
         <DialogHeader>
           <DialogTitle>Odebrat z akce?</DialogTitle>

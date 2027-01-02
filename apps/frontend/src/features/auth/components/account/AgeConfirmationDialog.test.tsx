@@ -11,6 +11,10 @@ const state = vi.hoisted(() => ({
   get: vi.fn(),
   signOut: vi.fn(),
 }))
+// leaving the page with unsaved text is FormDialog's own test; here there is no router
+vi.mock("@/hooks/useConfirmLeave", () => ({
+  useConfirmLeave: () => ({ isAsking: false, stay: vi.fn(), leave: vi.fn() }),
+}))
 vi.mock("@/features/auth/hooks/useSession", () => ({ useSession: () => ({ user: state.user }) }))
 const { download } = vi.hoisted(() => ({ download: vi.fn() }))
 vi.mock("@/features/auth/hooks/useAccountActions", async (original) => ({

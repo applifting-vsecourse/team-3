@@ -104,7 +104,7 @@ export class GroupResponseDto {
 
   @ApiProperty({
     description:
-      '„Nenabíráme nové členy“ (#606): not in the list, nobody new joins or asks',
+      '„Nabíráme nové členy“ is off (#606): not in the list, nobody new joins or asks',
   })
   recruitingPaused!: boolean;
 
