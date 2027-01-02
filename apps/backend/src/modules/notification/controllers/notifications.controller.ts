@@ -8,7 +8,6 @@ import {
   Controller,
   Get,
   HttpCode,
-  Param,
   Patch,
   Post,
   Query,
@@ -29,6 +28,7 @@ import {
 import {
   ListNotificationsQueryDto,
   MarkAllReadResponseDto,
+  MarkReadDto,
   NotificationListResponseDto,
   UnreadCountResponseDto,
 } from './dto/notification.dto';
@@ -116,7 +116,6 @@ export class NotificationsController {
     return this.centre.updateEmailPreferences(user.id, body);
   }
 
-  // before :id/read, so „read-all“ is never taken for an id
   @Post('read-all')
   @UseGuards(WriteThrottlerGuard)
   @HttpCode(200)
@@ -127,19 +126,32 @@ export class NotificationsController {
     return { marked: await this.centre.markAllRead(user.id) };
   }
 
-  @Post(':id/read')
+  @Post('read')
   @UseGuards(WriteThrottlerGuard)
+  // the app has no global pipe: without this the DTO would check nothing
+  @UsePipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  )
   @HttpCode(204)
   @ApiOperation({
-    summary: 'Mark one as read (opening it); one already read stays as it was',
+    summary:
+      'Mark a row as read (opening it), all that is in it; one already read stays as it was',
   })
   @ApiResponse({ status: 204, description: 'Read' })
+  @ApiResponse({ status: 400, description: 'No ids, or malformed' })
   @ApiResponse({ status: 401, description: 'Not signed in' })
   @ApiResponse({
     status: 404,
-    description: 'NOTIFICATION_NOT_FOUND: no such upozornění of mine',
+    description: 'NOTIFICATION_NOT_FOUND: none of them is mine',
   })
-  markRead(@User() user: Identity, @Param('id') id: string): Promise<void> {
-    return this.centre.markRead(user.id, id);
+  markRead(
+    @User() user: Identity,
+    @Body() { ids }: MarkReadDto,
+  ): Promise<void> {
+    return this.centre.markRead(user.id, ids);
   }
 }

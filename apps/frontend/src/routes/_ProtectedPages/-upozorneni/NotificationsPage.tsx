@@ -8,7 +8,6 @@ import { PAGE_WITH_NAV } from "@/lib/pageLayout"
 
 import { unreadCountQueryOptions } from "@/features/notifications/api/notificationsQueryOptions"
 import { MarkAllReadButton } from "@/features/notifications/components/MarkAllReadButton"
-import { NotificationHistory } from "@/features/notifications/components/NotificationHistory"
 import { NotificationList } from "@/features/notifications/components/NotificationList"
 
 const back = { to: ROUTES.home, fallbackLabel: "Zpět" } as const
@@ -54,7 +53,6 @@ export function NotificationsPage({ viewerId }: { viewerId: string }) {
             viewerId={viewerId}
             headingLevel={2}
           />
-          <NotificationHistory viewerId={viewerId} />
         </div>
       </div>
     </>
