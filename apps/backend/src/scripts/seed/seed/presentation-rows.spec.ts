@@ -1,4 +1,8 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
+import {
+  MESSAGE_BODY_MAX_LENGTH,
+  MESSAGE_SUBJECT_MAX_LENGTH,
+} from '@/modules/event/domain/event-message';
 import { isPromotedAt } from '@/modules/event/domain/promoted';
 import { planOf } from '@/modules/premium/domain/plan';
 import {
@@ -6,6 +10,7 @@ import {
   promotionBalance,
 } from '@/modules/premium/domain/promotion';
 import { toppingBalance } from '@/modules/premium/domain/topping';
+import { isWithinRatingWindow } from '@/modules/rating/domain/rating-window';
 import { mockDeep } from 'jest-mock-extended';
 import { buildContentRows, type ContentRows } from './content-rows';
 import {
@@ -92,6 +97,47 @@ describe('buildPresentationRows', () => {
       ).toBeGreaterThan(0);
     },
   );
+
+  it("writes the organizer's messages after the event was created, as the API would take them", () => {
+    const { events, presentation } = build(MOMENTS[0]);
+
+    expect(presentation.messages.length).toBeGreaterThan(0);
+    for (const message of presentation.messages) {
+      const event = events.find((e) => e.id === message.eventId)!;
+      expect(message.senderId).toBe(event.organizerUserId);
+      expect((message.createdAt as Date).getTime()).toBeGreaterThan(
+        (event.createdAt as Date).getTime(),
+      );
+      expect(message.subject.length).toBeLessThanOrEqual(
+        MESSAGE_SUBJECT_MAX_LENGTH,
+      );
+      expect(message.body.length).toBeLessThanOrEqual(MESSAGE_BODY_MAX_LENGTH);
+    }
+  });
+
+  it('leaves Petra an event with several people to rate for five more days', () => {
+    const now = MOMENTS[1];
+    const { events, participations, participantRatings } = build(now);
+    const inFiveDays = new Date(now.getTime() + 5 * 24 * 60 * 60 * 1000);
+
+    const toRate = events
+      .filter(
+        (e) =>
+          e.organizerUserId === PETRA &&
+          e.status === 'published' &&
+          (e.endsAt as Date) < now &&
+          isWithinRatingWindow(
+            { startsAt: e.startsAt as Date, endsAt: e.endsAt as Date },
+            inFiveDays,
+          ),
+      )
+      .map(
+        ({ id }) =>
+          participations.filter((p) => p.eventId === id).length -
+          participantRatings.filter((r) => r.eventId === id).length,
+      );
+    expect(Math.max(...toRate)).toBeGreaterThanOrEqual(5);
+  });
 
   it('never lets the scheduler announce a seeded promotion to real people', () => {
     for (const promotion of build(MOMENTS[1]).presentation.promotions) {

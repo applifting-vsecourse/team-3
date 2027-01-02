@@ -3,7 +3,7 @@
  * (`spravce`) psal do skupiny, kde je Jakub (`uzivatel`) členem, takže
  * Jakub vidí sekci Oznámení na stránce skupiny, a do neveřejné skupiny,
  * kde Jakubova žádost čeká, takže ji tam nevidí. Texty jsou ilustrační
- * a bez dat v kalendáři, aby nezestárly.
+ * a bez dat v kalendáři, aby nezestárly. Petra (`organizator`) píše do skupiny, kterou spravuje.
  *
  * Pravidla, která hlídá group-announcements-data.spec.ts: skupina existuje
  * a je aktivní, autor je její aktivní správce, předmět a text se vejdou do
@@ -39,5 +39,12 @@ export const groupAnnouncements: SeedAnnouncement[] = [
     subject: 'Doplňujeme sestavu',
     body: 'Hledáme jednoho obránce na středy. Kdo zná někoho šikovného, ať mu pošle odkaz na skupinu.',
     daysAgo: 4,
+  },
+  {
+    groupKey: 'g-volejbal',
+    senderKey: 'organizator',
+    subject: 'Sejdeme se dřív kvůli stavění sítě',
+    body: 'Síť si teď stavíme sami, tak prosím přijďte o deset minut dřív.\nVe třech je to hned hotové.',
+    daysAgo: 3,
   },
 ];

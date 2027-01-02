@@ -12,6 +12,7 @@ import {
   PLUS_ACCOUNT,
   PLUS_PAID_HOURS_AGO,
   presentationBoosts,
+  presentationMessages,
   presentationReports,
   presentationSavedEvents,
   presentationWaitlist,
@@ -29,6 +30,7 @@ const HOUR_IN_MS = 60 * 60 * 1000;
 
 export type PresentationRows = {
   savedEvents: Prisma.SavedEventCreateManyInput[];
+  messages: Prisma.EventMessageCreateManyInput[];
   waitlist: Prisma.EventWaitlistCreateManyInput[];
   subscriptions: Prisma.SubscriptionCreateManyInput[];
   payments: Prisma.PaymentCreateManyInput[];
@@ -44,7 +46,11 @@ export type PresentationRefs = {
   now: Date;
   userId: (key: string) => string;
   groupId: (key: string) => string;
-  event: (key: string) => { id: string; startsAt: Date };
+  event: (key: string) => {
+    id: string;
+    startsAt: Date;
+    organizerId: string;
+  };
   rating: (
     eventKey: string,
     userKey: string,
@@ -73,7 +79,19 @@ const buildLists = ({
   now,
   userId,
   event,
-}: PresentationRefs): Pick<PresentationRows, 'savedEvents' | 'waitlist'> => ({
+}: PresentationRefs): Pick<
+  PresentationRows,
+  'savedEvents' | 'messages' | 'waitlist'
+> => ({
+  messages: presentationMessages.map(({ eventKey, hoursAgo, ...message }) => {
+    const { id: eventId, organizerId: senderId } = event(eventKey);
+    return {
+      ...message,
+      eventId,
+      senderId,
+      createdAt: hoursBefore(now, hoursAgo),
+    };
+  }),
   savedEvents: presentationSavedEvents.map((saved, index) => ({
     userId: userId(saved.userKey),
     eventId: event(saved.eventKey).id,
@@ -253,6 +271,7 @@ export async function insertPresentationRows(
   rows: PresentationRows,
 ): Promise<void> {
   await tx.savedEvent.createMany({ data: rows.savedEvents });
+  await tx.eventMessage.createMany({ data: rows.messages });
   await tx.eventWaitlist.createMany({ data: rows.waitlist });
   await tx.subscription.createMany({ data: rows.subscriptions });
   await tx.payment.createMany({ data: rows.payments });

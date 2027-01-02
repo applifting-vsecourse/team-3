@@ -116,7 +116,8 @@ const pastPlans: PastPlan[] = [
     key: 'fin-p-petra-volejbal-1',
     title: 'Volejbal na Letné – smíšené týmy',
     activitySlug: 'volejbal',
-    daysAgo: 14,
+    // still to be rated a few days after the seed
+    daysAgo: 8,
     time: '18:00',
     organizerKey: PLUS_ACCOUNT,
     address: LETNA,
@@ -368,6 +369,25 @@ export const presentationBoosts: SeedBoost[] = [
     source: 'purchased',
     hoursBefore: 3 * 24,
     from: 'start',
+  },
+];
+
+// ---------------------------------------------------------------------------
+// Zprávy organizátora
+// ---------------------------------------------------------------------------
+
+/** Zpráva účastníkům od organizátora akce. */
+export const presentationMessages: {
+  eventKey: string;
+  subject: string;
+  body: string;
+  hoursAgo: number;
+}[] = [
+  {
+    eventKey: PETRA_APPROVAL_EVENT,
+    subject: 'Které hry vzít s sebou',
+    body: 'Beru Ticket to Ride, Azul a Krycí jména.\nJestli máte doma něco, co byste rádi zahráli, vezměte to taky.',
+    hoursAgo: 20,
   },
 ];
 
