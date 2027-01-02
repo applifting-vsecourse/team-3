@@ -167,4 +167,19 @@ describe('EventDetailResponseDto.fromDomain', () => {
       EventDetailResponseDto.fromDomain(aView({ status: 'deleted' }), NOBODY),
     ).toThrow();
   });
+
+  it('until when it is topped and promoted, null when the event carries neither', () => {
+    const promotedUntil = new Date('2026-10-24T16:00:00.000Z');
+    const recommendedUntil = new Date('2026-10-23T16:30:00.000Z');
+    expect(
+      EventDetailResponseDto.fromDomain(
+        aView({ promotedUntil, recommendedUntil }),
+        NOBODY,
+      ),
+    ).toMatchObject({ promotedUntil, recommendedUntil });
+    expect(EventDetailResponseDto.fromDomain(aView(), NOBODY)).toMatchObject({
+      promotedUntil: null,
+      recommendedUntil: null,
+    });
+  });
 });

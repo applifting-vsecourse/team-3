@@ -8,6 +8,8 @@ import {
   plusPriceLabel,
   plusYearSavingLabel,
   productFromSearch,
+  promotionOfferLabel,
+  promotionOfferSentence,
   promotionQuestion,
   promotionsLeftLabel,
   toppingDaysLabel,
@@ -135,5 +137,30 @@ describe("promotion copy (#104)", () => {
     expect(promotionQuestion(balance(0, 1, 0))).toBe("Použít promování zdarma?")
     expect(promotionQuestion(balance(1, 0, 0))).toBe("Použít tvoje poslední promování?")
     expect(promotionQuestion(balance(1, 1, 0))).toBe("Použít 1 ze 2 promování?")
+  })
+})
+
+describe("promotion offer", () => {
+  it("uses the radius and activity, and always explains the free alternative", () => {
+    expect(promotionOfferSentence(16, "Běh")).toBe(
+      "Promování ji ukáže lidem do 16 km, které baví běh. Sdílet odkaz je zdarma.",
+    )
+  })
+
+  it("shows a price only for a known, empty balance", () => {
+    expect(promotionOfferLabel(79, undefined)).toBeNull()
+    expect(promotionOfferLabel(79, { fromPlan: 0, total: 0 })).toBe("79\u00a0Kč")
+  })
+
+  it.each([
+    [{ fromPlan: 1, total: 1 }, "Zbývá ti 1"],
+    [{ fromPlan: 0, total: 1 }, "Zbývá ti 1"],
+    [{ fromPlan: 0, total: 2 }, "Zbývají ti 2"],
+    [{ fromPlan: 0, total: 5 }, "Zbývá ti 5"],
+    [{ fromPlan: 0, total: 1, starter: 1 }, "Zbývá ti 1 zdarma"],
+    [{ fromPlan: 0, total: 3, starter: 1 }, "Zbývá ti 1 zdarma"],
+    [{ fromPlan: 1, total: 2, starter: 1 }, "Zbývají ti 2"],
+  ])("labels only the starter promotions as free when next: %j", (balance, label) => {
+    expect(promotionOfferLabel(99, balance)).toBe(label)
   })
 })

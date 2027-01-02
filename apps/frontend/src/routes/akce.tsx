@@ -91,6 +91,7 @@ function EventsPage() {
               page={page}
               isDesktop={isDesktop}
               hasSearchRow={hasSearchRow}
+              hasFloatingAction={Boolean(session.user)}
               onPeekHeightChange={setPanelPeekHeight}
             />
             <EventsMapPane

@@ -44,7 +44,9 @@ import {
 import {
   isPromotedAt,
   isPromotingList,
+  placementOf,
   withPromoted,
+  type EventPlacement,
 } from '@/modules/event/domain/promoted';
 import { summarize } from '@/modules/event/domain/summary';
 import {
@@ -223,6 +225,21 @@ const myRating = (
 ): Pick<MyEvent, 'myEventStars' | 'myRatingDeleted'> => ({
   myEventStars: rating && !rating.deletedAt ? rating.eventStars : null,
   myRatingDeleted: Boolean(rating?.deletedAt),
+});
+
+/** The event's running promotions for `placementOf`, the last to end first. */
+const runningPromotions = (
+  now: Date,
+): {
+  where: Prisma.EventPromotionWhereInput;
+  select: { endsAt: true };
+  orderBy: { endsAt: 'desc' };
+  take: number;
+} => ({
+  where: { refundedAt: null, startsAt: { lte: now }, endsAt: { gt: now } },
+  select: { endsAt: true },
+  orderBy: { endsAt: 'desc' },
+  take: 1,
 });
 
 /**
@@ -429,6 +446,11 @@ export class EventRepository {
         where: { userId },
         select: { eventStars: true, deletedAt: true },
       },
+      // Pořádám only: until when the event I pay for is promoted
+      promotions:
+        tab === 'organizing' &&
+        this.config.premiumEnabled &&
+        runningPromotions(now),
     } satisfies Prisma.EventInclude;
     const take = query.limit;
     // Uložené (#80): what is still ahead the soonest first, then what is over or cancelled the
@@ -477,6 +499,10 @@ export class EventRepository {
               ).length
             : null,
         ...myRating(event.ratings?.[0]),
+        // a group's other admins see the tag, not the end: it isn't their purchase
+        ...(event.promotions && event.organizer.id === userId
+          ? placementOf({ ...event, promotions: event.promotions }, now)
+          : {}),
       };
     });
   }
@@ -542,6 +568,24 @@ export class EventRepository {
       whatToBring: event.whatToBring,
       updatedAt: event.updatedAt,
     };
+  }
+
+  /**
+   * Until when the event is topped and promoted, for its organizer (the caller checks who asks).
+   * Nothing runs with the paid plan off.
+   */
+  async findPlacement(id: string, now: Date): Promise<EventPlacement | null> {
+    if (!this.config.premiumEnabled) return null;
+    const event = await this.prisma.event.findUnique({
+      where: { id },
+      select: {
+        status: true,
+        startsAt: true,
+        promotedUntil: true,
+        promotions: runningPromotions(now),
+      },
+    });
+    return event && placementOf(event, now);
   }
 
   /** Approved participants in the order they got their place. */

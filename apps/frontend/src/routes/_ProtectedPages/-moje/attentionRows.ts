@@ -7,10 +7,10 @@ import { MANAGEMENT_ANCHORS } from "@/features/events/lib/manageEvent"
 import { isShortSoon, requestsToDecide } from "@/features/events/lib/myEvents"
 import type { MyGroup } from "@/features/groups/api/groupSchemas"
 import { groupsWithRequests, myGroupsSections } from "@/features/groups/lib/myGroups"
+import { isPromotionOffered } from "@/features/premium/lib/promotionOffer"
 
 /**
- * A row of „Vyžaduje pozornost“ on Pořádám (#536): what it is about, why it is there, and — for
- * an event short of its minimum with too few requests to fill it — the next step.
+ * A row of „Vyžaduje pozornost“ on Pořádám (#536): what it is about and why it is there.
  */
 export type AttentionRow = {
   kind: "event" | "group"
@@ -20,26 +20,14 @@ export type AttentionRow = {
   reason: string
   /**
    * Where on the event's detail the row leads (#557: the management is part of the detail):
-   * the requests when some wait, otherwise the management's top. None for a group.
+   * the requests when some wait, otherwise its top. None for a group.
    */
-  anchor?: (typeof MANAGEMENT_ANCHORS)["requests" | "section"]
+  anchor?: (typeof MANAGEMENT_ANCHORS)["requests"]
 }
-
-/**
- * Short of its minimum within 48 h, and its requests can't fill it: sharing (and topping) is the
- * step — the offer card above the rows (N26, Figma Moje › Pořádám › Vyžaduje pozornost).
- */
-const needsSharing = (event: MyEvent, now: Date): boolean =>
-  isShortSoon(event, now) && requestsToDecide(event, now) < event.missingToMin
-
-/** The events that get the offer card on Pořádám (N26), soonest first as the API sends them. */
-export const eventsToShare = (events: MyEvent[], now: Date = new Date()): MyEvent[] =>
-  events.filter((event) => needsSharing(event, now))
 
 function eventRow(event: MyEvent, now: Date): AttentionRow | undefined {
   const requests = requestsToDecide(event, now)
-  // the offer card says it, with the share and the topping (N26): a row only for its requests
-  const isShort = isShortSoon(event, now) && !needsSharing(event, now)
+  const isShort = isShortSoon(event, now)
   if (requests === 0 && !isShort) return undefined
   const reasons = [
     ...(requests > 0 ? [requestsWaitingLabel(requests)] : []),
@@ -52,7 +40,8 @@ function eventRow(event: MyEvent, now: Date): AttentionRow | undefined {
     id: event.id,
     title: event.title,
     reason: reasons.join(" · "),
-    anchor: requests > 0 ? MANAGEMENT_ANCHORS.requests : MANAGEMENT_ANCHORS.section,
+    // short of people: the top of the detail, where sharing and promoting are
+    anchor: requests > 0 ? MANAGEMENT_ANCHORS.requests : undefined,
   }
 }
 
@@ -77,3 +66,17 @@ export function attentionRows(
   )
   return [...eventRows, ...groupRows]
 }
+
+/**
+ * Whether Pořádám shows the tip about promoting: only to who has an event ahead that is short of
+ * people and may be promoted, so its detail really offers it.
+ */
+export const canUsePromotionTip = (
+  events: MyEvent[],
+  viewerId: string,
+  options?: Parameters<typeof isPromotionOffered>[2],
+): boolean =>
+  events.some((event) => {
+    const visibility = event.membersOnly || event.isPrivate ? "limited" : "public"
+    return isPromotionOffered({ ...event, visibility }, viewerId, options)
+  })

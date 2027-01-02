@@ -61,6 +61,10 @@ export const formatOnEventDay = (date: Date): string => dayInSentence(date, "on"
 /** „Hodnotit jde … do pondělí 2. 11.“, „do středy 4. 11.“ */
 export const formatUntilDay = (date: Date): string => dayInSentence(date, "until")
 
+/** „Do pátku 23. 10., 18:30“: until when a topping or a promotion runs, in the detail's facts. */
+export const formatUntil = (date: Date): string =>
+  `${capitalize(formatUntilDay(date))}, ${startParts(date).time}`
+
 /** "Pá 23. 10. · 17:30" */
 export function formatEventStart(date: Date): string {
   return `${formatEventDay(date)} · ${startParts(date).time}`

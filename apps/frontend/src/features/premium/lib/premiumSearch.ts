@@ -41,7 +41,7 @@ export const dialogTabOf = ({
   propagovat === 1 ? "promotion" : topovat === 1 ? "topping" : undefined
 
 /**
- * What „Zviditelnit akci“ itself writes in the address: promotion first for an event missing
+ * What the detail's own button writes in the address: promotion first for an event missing
  * people (#104, US-15), otherwise topping.
  */
 export const dialogSearchOnOpen = (missingToMin: number): EventDetailSearch =>

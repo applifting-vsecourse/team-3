@@ -679,3 +679,85 @@ describe('PremiumRepository.starterMembersOnlyUsed', () => {
     await expect(repository.starterMembersOnlyUsed('u2')).resolves.toBe(0);
   });
 });
+
+describe('PremiumRepository.findPlacements', () => {
+  it('only mine, the newest first, without the events a superadmin deactivated', async () => {
+    const { prisma, repository } = setup();
+    const row = {
+      id: 't1',
+      startsAt: inDays(-1),
+      endsAt: inDays(2),
+      refundedAt: null,
+      event: {
+        id: 'e1',
+        title: 'Deskovky',
+        status: 'published',
+        startsAt: inDays(5),
+        visibility: 'public',
+        organizerUserId: 'org',
+        minParticipants: 2,
+        offAppCount: 0,
+        imageKey: null,
+        activity: { slug: 'deskove-hry' },
+        participations: [],
+      },
+    };
+    prisma.event.findFirst.mockResolvedValue({ id: 'e1' } as never);
+    prisma.topping.findMany.mockResolvedValue([row] as never);
+    prisma.eventPromotion.findMany.mockResolvedValue([]);
+
+    await expect(repository.findPlacements('org')).resolves.toEqual({
+      hasOwnEvent: true,
+      toppings: [row],
+      promotions: [],
+    });
+    const mine = expect.objectContaining({
+      where: {
+        userId: 'org',
+        event: { status: { in: ['published', 'cancelled'] } },
+      },
+      orderBy: { startsAt: 'desc' },
+    });
+    expect(prisma.topping.findMany).toHaveBeenCalledWith(mine);
+    expect(prisma.eventPromotion.findMany).toHaveBeenCalledWith(mine);
+  });
+
+  it('reads who joined and who waits, not the rejected and the gone', async () => {
+    const { prisma, repository } = setup();
+    prisma.event.findFirst.mockResolvedValue(null);
+    prisma.topping.findMany.mockResolvedValue([]);
+    prisma.eventPromotion.findMany.mockResolvedValue([]);
+
+    await repository.findPlacements('org');
+
+    const withPeople = expect.objectContaining({
+      select: expect.objectContaining({
+        event: {
+          select: expect.objectContaining({
+            imageKey: true,
+            activity: { select: { slug: true } },
+            participations: {
+              where: { status: { in: ['approved', 'pending'] } },
+              select: { userId: true, status: true, approvedAt: true },
+            },
+          }),
+        },
+      }),
+    });
+    expect(prisma.topping.findMany).toHaveBeenCalledWith(withPeople);
+    expect(prisma.eventPromotion.findMany).toHaveBeenCalledWith(withPeople);
+  });
+
+  it('says when I organize nothing', async () => {
+    const { prisma, repository } = setup();
+    prisma.event.findFirst.mockResolvedValue(null);
+    prisma.topping.findMany.mockResolvedValue([]);
+    prisma.eventPromotion.findMany.mockResolvedValue([]);
+
+    await expect(repository.findPlacements('org')).resolves.toEqual({
+      hasOwnEvent: false,
+      toppings: [],
+      promotions: [],
+    });
+  });
+});

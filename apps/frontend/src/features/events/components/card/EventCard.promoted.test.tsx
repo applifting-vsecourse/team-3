@@ -50,3 +50,33 @@ describe("a topped event (#69)", () => {
     expect(pinHtml("highlighted", "x", { isPromoted: true })).not.toMatch(/#[0-9a-f]{3,6}\b|rgb\(/i)
   })
 })
+
+describe("my own topped and promoted event (Pořádám)", () => {
+  const promotedUntil = new Date("2026-10-25T10:00:00.000Z")
+  const recommendedUntil = new Date("2026-10-23T10:00:00.000Z")
+
+  it("says until when, both under each other, instead of the label without a date", async () => {
+    await renderWithRouter(
+      <EventCard
+        event={{ ...anEvent({ isPromoted: true }), promotedUntil, recommendedUntil }}
+        variant="responsive"
+      />,
+    )
+
+    const promoted = screen.getByText("Promováno do 23. 10.")
+    const topped = screen.getByText("Topováno do 25. 10.")
+    expect(promoted.compareDocumentPosition(topped)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(screen.queryByText("Topováno")).not.toBeInTheDocument()
+  })
+
+  it("only what runs", async () => {
+    await renderWithRouter(
+      <EventCard
+        event={{ ...anEvent({ isPromoted: true }), promotedUntil, recommendedUntil: null }}
+      />,
+    )
+
+    expect(screen.getByText("Topováno do 25. 10.")).toBeInTheDocument()
+    expect(screen.queryByText(/Promováno/)).not.toBeInTheDocument()
+  })
+})

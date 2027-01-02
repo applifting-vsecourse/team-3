@@ -25,7 +25,7 @@ import {
 } from "@/features/events/lib/myEvents"
 import { useMyGroups } from "@/features/groups/hooks/useMyGroups"
 
-import { attentionRows, eventsToShare } from "./-moje/attentionRows"
+import { attentionRows, canUsePromotionTip } from "./-moje/attentionRows"
 import { MyPage } from "./-moje/MyPage"
 import { OrganizerAttention } from "./-moje/OrganizerAttention"
 
@@ -78,10 +78,8 @@ function MyEventsPage() {
   // so it is usually cached. Until it answers the block waits, so it doesn't jump; if it fails,
   // the events' rows are still worth showing.
   const myGroups = useMyGroups(viewerId)
-  const attention =
-    organizing.events && !myGroups.isPending
-      ? attentionRows(organizing.events, myGroups.groups ?? [])
-      : []
+  const settledEvents = myGroups.isPending ? [] : (organizing.events ?? [])
+  const attention = myGroups.isPending ? [] : attentionRows(settledEvents, myGroups.groups ?? [])
   // every saved event, past and cancelled ones too (PO-07, #546; #80, Figma C-08)
   const savedCount = useSavedEvents(viewerId).events?.length
   // ?tab, else Pořádám when requests wait or there is only something to run (#188)
@@ -158,8 +156,7 @@ function MyEventsPage() {
                 attention={
                   <OrganizerAttention
                     rows={attention}
-                    toShare={eventsToShare(organizing.events ?? [])}
-                    viewerId={user.id}
+                    hasPromotionTip={canUsePromotionTip(settledEvents, user.id)}
                   />
                 }
               />

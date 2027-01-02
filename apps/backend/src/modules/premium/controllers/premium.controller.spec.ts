@@ -158,5 +158,8 @@ describe('the premium controllers', () => {
 
     await new PremiumController(premium).me(user);
     expect(premium.status).toHaveBeenCalledWith('me');
+
+    await new PremiumController(premium).placements(user);
+    expect(premium.placements).toHaveBeenCalledWith('me');
   });
 });

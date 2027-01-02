@@ -14,6 +14,10 @@ import {
 } from '@/modules/premium/domain/card';
 import { composePaymentEmail } from '@/modules/premium/domain/payment-email';
 import {
+  placementsOf,
+  type Placement,
+} from '@/modules/premium/domain/placement';
+import {
   nextRefillAt,
   PAYMENT_TYPE_OF,
   planOf,
@@ -585,5 +589,18 @@ export class PremiumService {
       source: result.source,
       promotions: status.promotions,
     };
+  }
+
+  /**
+   * The overview of my topped and promoted events: what is over on an event still short of
+   * people first, then the newest first.
+   */
+  async placements(
+    userId: string,
+    now: Date = new Date(),
+  ): Promise<{ hasOwnEvent: boolean; placements: Placement[] }> {
+    const { hasOwnEvent, ...rows } =
+      await this.repository.findPlacements(userId);
+    return { hasOwnEvent, placements: placementsOf(rows, userId, now) };
   }
 }
