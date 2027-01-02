@@ -5,8 +5,8 @@
  * it checks what tests over a mocked Prisma cannot (BE-4, #594): two people
  * racing for the last place, two admins leaving a group at once, a stranger
  * refused with 403, an admin deleting the account while the other leaves,
- * a group restored while its organizer is unblocked, and two toppings at once with one left
- * (#763). It boots the whole app the way main.ts does
+ * a group restored while its organizer is unblocked, two toppings at once with one left
+ * (#763), and two members-only events at once with one free left. It boots the whole app the way main.ts does
  * (`configureApp`), on a random port, and talks to it over HTTP with each
  * user's own cookies.
  *
@@ -29,6 +29,10 @@ import { AppModule } from '@/app.module';
 import { configureApp } from '@/core/configure-app';
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { PRICES } from '@/modules/premium/domain/plan';
+import {
+  STARTER_MEMBERS_ONLY_EVENTS,
+  STARTER_TOPPINGS,
+} from '@/modules/premium/domain/starter';
 import { SIGN_UP_CONSENT } from '@/shared/auth/domain/consent';
 import { signUpNames } from '@/shared/auth/domain/name-policy';
 import { Config } from '@/shared/config/config.service';
@@ -822,6 +826,16 @@ const main = async (): Promise<void> => {
           return;
         }
         const organizerId = await idOf(organizer);
+        // the free ones go before the bought ones: used up first, long over
+        await prisma.topping.createMany({
+          data: Array.from({ length: STARTER_TOPPINGS }, () => ({
+            userId: organizerId,
+            eventId,
+            source: 'starter' as const,
+            startsAt: new Date(Date.now() - 4 * DAY_MS),
+            endsAt: new Date(Date.now() - DAY_MS),
+          })),
+        });
         for (let round = 1; round <= RACE_ROUNDS; round++) {
           const events: string[] = [];
           for (const n of [1, 2]) {
@@ -876,6 +890,68 @@ const main = async (): Promise<void> => {
               `round ${round}: expected ${round} bought toppings used, the database has ${used}`,
             );
           }
+        }
+      },
+    );
+
+    await step(
+      'two members-only events at once with one free left: exactly one is founded',
+      async () => {
+        if (!config.premiumEnabled) {
+          console.log('skip members-only events: PREMIUM_ENABLED is off');
+          return;
+        }
+        // two groups: in one the group's own lock would already put them in a row
+        const groupIds: string[] = [];
+        for (const n of [1, 2]) {
+          const created = await latecomer.request('POST', '/api/groups', {
+            name: `Souběh jen pro členy ${n} ${run}`,
+            activityId: activity.id,
+            localityId: locality.id,
+            type: 'public',
+          });
+          expectStatus('create group', created, 201);
+          groupIds.push(String(field(created.json, 'id') ?? ''));
+        }
+        await prisma.user.update({
+          where: { id: latecomerId },
+          data: { starterMembersOnlyUsed: STARTER_MEMBERS_ONLY_EVENTS - 1 },
+        });
+        const founded = await Promise.all(
+          groupIds.map((groupId) =>
+            latecomer.request('POST', '/api/events', {
+              title: 'Souběh jen pro členy',
+              activityId: activity.id,
+              localityId: locality.id,
+              lat: locality.lat,
+              lng: locality.lng,
+              address: 'Testovací 1',
+              startsAt: new Date(Date.now() + 5 * DAY_MS).toISOString(),
+              minParticipants: 1,
+              maxParticipants: 5,
+              approvalMode: 'open',
+              groupId,
+              visibility: 'members',
+            }),
+          ),
+        );
+        const refused = founded.find(({ status }) => status === 402);
+        if (
+          statusesOf(founded) !== '201,402' ||
+          !JSON.stringify(refused?.json).includes('PLUS_REQUIRED')
+        ) {
+          throw new StepFailed(
+            `expected one 201 and one 402 PLUS_REQUIRED, got ${JSON.stringify(founded.map(({ status, json }) => ({ status, json })))}`,
+          );
+        }
+        const { starterMembersOnlyUsed } = await prisma.user.findUniqueOrThrow({
+          where: { id: latecomerId },
+          select: { starterMembersOnlyUsed: true },
+        });
+        if (starterMembersOnlyUsed !== STARTER_MEMBERS_ONLY_EVENTS) {
+          throw new StepFailed(
+            `expected ${STARTER_MEMBERS_ONLY_EVENTS} free ones used, the database has ${starterMembersOnlyUsed}`,
+          );
         }
       },
     );

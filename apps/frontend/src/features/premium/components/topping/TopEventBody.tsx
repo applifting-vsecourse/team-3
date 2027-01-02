@@ -95,10 +95,12 @@ export function TopEventBody({
     return (
       <TopEventConfirm
         eventId={eventId}
-        total={topping.toppings.total}
+        balance={topping.toppings}
+        plan={topping.plan}
         endsAt={topping.endsAtIfToppedNow}
         onTopped={onTopped}
         onDone={onDone}
+        onShowPlus={() => onBuy({ kind: "offer", product: "plus" })}
       />
     )
   }
