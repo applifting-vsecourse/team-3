@@ -338,6 +338,7 @@ erDiagram
     Subscription {
         string id PK
         string userId FK, UK
+        datetime startedAt "odkdy Plus běží bez přerušení, od toho dne se měsíčně doplňuje"
         datetime validUntil "do kdy je Plus zaplacený"
     }
     Topping {
@@ -345,7 +346,6 @@ erDiagram
         string userId FK
         string eventId FK
         topping_source source "plan / starter / purchased"
-        string period "YYYY-MM pražského měsíce, jen u plan"
         datetime startsAt
         datetime endsAt "nejvýš 3 dny, nejdéle do začátku akce"
         datetime refundedAt "vráceno při zrušení akce"
@@ -355,11 +355,11 @@ erDiagram
         string userId FK
         string eventId FK
         topping_source source "plan / starter / purchased"
-        string period "YYYY-MM pražského měsíce, jen u plan"
         datetime startsAt
         datetime endsAt "nejvýš 3 dny, nejdéle do začátku akce"
-        datetime refundedAt "vráceno při zrušení akce"
+        datetime refundedAt "vráceno při zrušení akce, jen když notifiedCount je 0"
         datetime notifiedAt "kdy plánovač zapsal upozornění (jednou)"
+        int notifiedCount "kolik lidí upozornění dostalo"
         datetime emailedAt "kdy plánovač dokončil e-maily"
     }
 ```

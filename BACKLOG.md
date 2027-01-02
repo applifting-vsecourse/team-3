@@ -941,7 +941,7 @@ Ve sprintu 5 se nedělá a zatím ani není placená funkce (#68, #82).
 - „Topovat akci“ je v detailu akce, jen pro organizátora. Otevře dialog nad detailem: s topováním k dispozici „Použít 1 ze 3 topování? Akce bude nahoře do …“ Potvrdit / Zrušit; bez něj nabídne Plus nebo dokoupení jednoho topování a po „zaplacení“ se na dialog vrátí (PO 29. 11.).
 - Topování platí 3 dny, nejdéle do začátku akce (PO 29. 11. „omezený čas“, 3 dny návrh týmu v #69). Topovat jde jen veřejnou akci.
 - Topovaná akce: nahoře ve výpisu (v rámci filtrů), odlišená na mapě, štítek „Topováno“ v tlumeném stylu (ne jako reklama, ne `primary`). Topovaná akce je vždy označená, placené zvýhodnění neskrýváme (#354).
-- Topování končí začátkem nebo zrušením akce; při zrušení se běžící topování vrátí (návrh týmu v #69). Topování z tarifu vrácené až v dalším měsíci (topováno 30. 11., zrušeno 1. 12.) se připíše k měsíci, kdy se vrátilo, tedy v prosinci jsou 4.
+- Topování končí začátkem nebo zrušením akce; při zrušení se běžící topování vrátí (návrh týmu v #69). Topování z tarifu vrácené až v dalším měsíci Plus se připíše k měsíci, kdy se vrátilo, tedy jsou v něm 4. Měsíc Plus běží ode dne nákupu, ne od 1. dne (rozhodnuto 31. 12. 2026, #791).
 - S vypnutým `PREMIUM_ENABLED` se topování neuplatní: žádná akce není „Topováno“ ani se nepředřazuje; `promotedUntil` v databázi zůstane a po zapnutí znovu platí, dokud neuplyne.
 - E-mail organizátorovi 48 a 24 h před akcí, kolik lidí chybí do minima, nabízí Sdílet / Topovat / Zrušit (#405); „Topovat akci“ vede na detail akce s otevřeným dialogem (PO 29. 11.).
 
@@ -958,7 +958,7 @@ Ve sprintu 5 se nedělá a zatím ani není placená funkce (#68, #82).
 - Propagace akce = zobrazení relevantním uživatelům (PO 16. 11.), za paywallem (B-071). Jiná služba než topování ve výpisu (F-78). Hlavně pro akci, které chybí lidé (US-15).
 - Návrh kritérií v #104 (potvrdí PO na Sprint Review): v detailu akce ve stejném dialogu jako topování (záložka „Propagovat“, u akce pod minimem otevřená jako první); 1 propagace měsíčně v Plus, 1 zdarma na začátek (#797), jinak 99 Kč stejnou simulovanou platbou.
 - 3 dny (nejdéle do začátku) se akce ukazuje se štítkem „Propagováno“ v „Podle tvých zájmů“ a „Kousek od tebe“ lidem, kteří mají její aktivitu v zájmech a domov do 25 km; ne organizátorovi, ne těm, kdo už na akci jsou. Ti při spuštění dostanou jedno upozornění (nejvýš 200 nejbližších) a e-mail jen s vypínačem „Propagované akce v okolí“ (výchozí vypnutý, zapíná si ho každý sám), nejvýš jeden za 7 dní. Posílá plánovač, ne požadavek.
-- Zrušení akce propagaci ukončí a vrátí. S vypnutým `PREMIUM_ENABLED` není nic vidět. Export a smazání účtu propagace zahrnují.
+- Zrušení akce propagaci ukončí. Vrátí ji, jen když o ní ještě nikdo nedostal upozornění (rozhodnuto 31. 12. 2026, #791). S vypnutým `PREMIUM_ENABLED` není nic vidět. Export a smazání účtu propagace zahrnují.
 
 ---
 
