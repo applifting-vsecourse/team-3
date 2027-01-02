@@ -1,11 +1,18 @@
 import type { InAppType } from '@/modules/notification/domain/in-app';
+import type { TextPart } from '@/modules/notification/domain/sentence';
 import type {
   Centre,
   CentreItem,
-  WaitingItem,
 } from '@/modules/notification/services/notification-center.service';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 
 export const IN_APP_TYPES: InAppType[] = [
   'request_received',
@@ -39,92 +46,97 @@ export const IN_APP_TYPES: InAppType[] = [
   'friend_invite_joined_request',
   'place_freed',
   'event_repeated',
+  'event_promoted',
 ];
 
-class NotificationItemDto implements CentreItem {
-  @ApiProperty() id!: string;
-  @ApiProperty({ enum: IN_APP_TYPES }) type!: InAppType;
-  @ApiProperty({
-    example: 'Jana Nováková se chce zúčastnit akce „Deskovky ve středu“.',
-  })
-  text!: string;
-  @ApiProperty({
-    example: '/akce/clx123#zadosti',
-    description: 'Where a click leads in the frontend',
-  })
-  path!: string;
-  @ApiProperty() createdAt!: Date;
-  @ApiProperty({
-    type: Date,
-    nullable: true,
-    description: 'null = unread',
-  })
-  readAt!: Date | null;
+class TextPartDto implements TextPart {
+  @ApiProperty({ example: 'Jana Nováková' }) text!: string;
+  @ApiProperty({ description: 'A name of a person, an event or a group' })
+  isStrong!: boolean;
 }
 
-class WaitingPersonDto {
-  @ApiProperty() id!: string;
-  @ApiProperty({ example: 'Jana N.' }) nickname!: string;
+class NotificationPersonDto {
+  @ApiProperty({
+    example: 'Jana Nováková',
+    description: 'As the sentence names them (#346)',
+  })
+  name!: string;
   @ApiProperty({
     type: String,
     nullable: true,
-    example: null,
     description:
-      '#346: only when close to me — who asks to my event or group is; who asks for friendship is not yet',
+      'Only when they show the photo to me (`canSee`), else the initials',
   })
-  fullName!: string | null;
+  photoKey!: string | null;
 }
 
-class WaitingDecisionDto {
-  @ApiProperty({ enum: ['event', 'group', 'friend'] })
-  kind!: 'event' | 'group' | 'friend';
+class NotificationItemDto implements CentreItem {
+  @ApiProperty({ description: 'Of the newest one in the row' }) id!: string;
+  @ApiProperty({ enum: IN_APP_TYPES }) type!: InAppType;
   @ApiProperty({
-    description: 'The event or the group; for a friendship who asked',
-  })
-  targetId!: string;
-  @ApiProperty({ type: WaitingPersonDto, description: 'Who asked' })
-  person!: WaitingPersonDto;
-  @ApiProperty({
+    type: [TextPartDto],
     description:
-      'A group that does not recruit now (#606): a rejected applicant may ask again only later; false for the rest',
+      'The sentence in pieces: „Jana Nováková“ · „ se chce zúčastnit akce „“ · „Deskovky ve středu“ · „“.“. Several upozornění of one kind about one event or group from one day are one sentence: „Martin Dvořák a další 2 jdou na akci …“',
   })
-  recruitingPaused!: boolean;
-}
-
-class WaitingItemDto extends NotificationItemDto implements WaitingItem {
+  parts!: TextPart[];
   @ApiProperty({
-    type: WaitingDecisionDto,
+    type: NotificationPersonDto,
     nullable: true,
-    description:
-      "What the row's buttons decide (Schválit/Zamítnout, Přijmout/Zamítnout); null on a freed place, which is only a link",
+    description: 'Whom it is about; null for what happened to a thing',
   })
-  decision!: WaitingItem['decision'];
+  person!: NotificationPersonDto | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '/akce/clx123#zadosti',
+    description: 'Where a click leads in the frontend; null = nowhere',
+  })
+  path!: string | null;
+  @ApiProperty() createdAt!: Date;
+  @ApiProperty({
+    type: [String],
+    description:
+      'The unread in the row, for `POST /notifications/read`; empty = read',
+  })
+  unreadIds!: string[];
+}
+
+/** POST /api/notifications/read: a row, which may be several upozornění. */
+export class MarkReadDto {
+  @ApiProperty({ type: [String], description: '`unreadIds` of the row' })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(1000)
+  @IsString({ each: true })
+  @MaxLength(64, { each: true })
+  ids!: string[];
 }
 
 /** GET /api/notifications: the centre (#86). */
 export class NotificationListResponseDto implements Centre {
   @ApiProperty({
     type: [NotificationItemDto],
-    description: 'The newest 50 (or the 50 before `before`), newest first',
+    description:
+      'The newest 20 rows (or the 20 after `before`), without those in `waiting`',
   })
   items!: CentreItem[];
-  @ApiProperty({ description: 'All unread, also beyond the 50 listed' })
+  @ApiProperty({ description: 'All unread, also beyond the listed' })
   unreadCount!: number;
   @ApiProperty({
     description: 'Older ones follow: ask again with `before` = the last id',
   })
   hasMore!: boolean;
   @ApiProperty({
-    type: [WaitingItemDto],
+    type: [NotificationItemDto],
     description:
-      '„Čeká na tebe“ (#596): every one still waiting for me – a pending request to my event or group, for my friendship, a freed place I wait for – newest first, also older than `items`; empty on a page of the history (`before`)',
+      '„Čeká na tebe“ (#596): every one still waiting for me – a pending request to my event or group, for my friendship, a freed place I wait for – newest first, each on its own, also older than `items`; empty on a page of the history (`before`)',
   })
-  waiting!: WaitingItem[];
+  waiting!: CentreItem[];
   @ApiProperty({ description: 'How many of `waiting` are unread: the bell' })
   waitingUnreadCount!: number;
 }
 
-/** GET /api/notifications?before=: the history, 50 at a time. */
+/** GET /api/notifications?before=: the history, 20 rows at a time. */
 export class ListNotificationsQueryDto {
   @ApiPropertyOptional({
     description: 'The id of the last one shown: the page after it',

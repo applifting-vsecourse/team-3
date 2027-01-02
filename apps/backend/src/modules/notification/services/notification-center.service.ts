@@ -1,3 +1,4 @@
+import { pragueDayOf } from '@/modules/event/domain/prague-day';
 import {
   DEFAULT_EMAIL_PREFERENCES,
   EMAIL_GROUPS,
@@ -7,30 +8,39 @@ import {
   InAppType,
   notificationPath,
 } from '@/modules/notification/domain/in-app';
-import { WaitingDecision } from '@/modules/notification/domain/waiting';
+import { Merged, mergeSimilar } from '@/modules/notification/domain/merge';
+import { TextPart } from '@/modules/notification/domain/sentence';
 import {
+  ListPosition,
   NotificationCenterRepository,
   StoredNotification,
 } from '@/modules/notification/repositories/notification-center.repository';
-import {
-  NotificationWaitingRepository,
-  WaitingNotification,
-} from '@/modules/notification/repositories/notification-waiting.repository';
-import { Person, toPerson } from '@/modules/person/domain/person-name';
-import { PersonNameService } from '@/modules/person/services/person-name.service';
+import { NotificationWaitingRepository } from '@/modules/notification/repositories/notification-waiting.repository';
+import { PersonPhotoService } from '@/modules/person/services/person-photo.service';
 import { Injectable, NotFoundException } from '@nestjs/common';
 
-/** How many the centre shows at once, and a page of the history (docs/navrh-upozorneni.md › Chování centra). */
-export const NOTIFICATION_LIST_LIMIT = 50;
+/** How many rows the centre shows at once, and a page of the history; merged ones are one row. */
+export const NOTIFICATION_LIST_LIMIT = 20;
 
+/** How many are read at once while the rows of a page are put together. */
+export const LIST_BATCH = 100;
+
+const DAY_WITH_TIME_CHANGE_MS = 25 * 60 * 60 * 1000;
+
+/** One row of the centre: one upozornění, or several that say the same (`mergeSimilar`). */
 export type CentreItem = {
+  /** The newest one's; the page after this row starts from it. */
   id: string;
   type: InAppType;
-  text: string;
-  /** Where a click leads in the frontend (`notificationPath`). */
-  path: string;
+  /** The sentence in pieces, the names in it marked. */
+  parts: TextPart[];
+  /** Whom it is about, with the photo when they show it to the user; null for a thing. */
+  person: { name: string; photoKey: string | null } | null;
+  /** Where a click leads in the frontend (`notificationPath`); null = nowhere. */
+  path: string | null;
   createdAt: Date;
-  readAt: Date | null;
+  /** All the unread in the row: opening it reads them. None = the row is read. */
+  unreadIds: string[];
 };
 
 export type Centre = {
@@ -39,36 +49,32 @@ export type Centre = {
   /** Older ones follow: ask again with `before` = the last item's id. */
   hasMore: boolean;
   /**
-   * „Čeká na tebe“ (N13, #596): every upozornění still waiting for the user, newest first,
-   * whether it is among `items` or older. On the first page only: a page of the history has none.
+   * „Čeká na tebe“ (N13, #596): every upozornění still waiting for the user, newest first, never
+   * merged, as each is decided on its own. On the first page only; `items` leave them out.
    */
-  waiting: WaitingItem[];
+  waiting: CentreItem[];
   /** The bell's number: how many of `waiting` are unread. */
   waitingUnreadCount: number;
 };
 
-/** A „Čeká na tebe“ row: what its buttons decide (N13, #596); null = only a link. */
-export type WaitingItem = CentreItem & {
-  decision: CentreDecision | null;
-};
-
-/**
- * Whose request, to what. Who asked as the user may see them (#346): the nickname, the full name
- * only when close — a friend-to-be isn't yet. `recruitingPaused`: a rejected applicant to a group
- * may ask again only once it recruits (#606).
- */
-export type CentreDecision = Omit<WaitingDecision, 'userId'> & {
-  person: Person;
-  recruitingPaused: boolean;
-};
+const countUnread = (rows: StoredNotification[]): number =>
+  rows.filter((row) => row.readAt === null).length;
 
 /** The bell (#596): its number counts what waits for the user, „Označit vše“ every unread. */
 export type BellCounts = { waitingUnread: number; unread: number };
 
-const toItem = ({ targetId, ...row }: StoredNotification): CentreItem => ({
-  ...row,
-  path: notificationPath(row.type, targetId),
-});
+type Row = Merged<StoredNotification>;
+
+/** The person a row's picture shows: who did it, for a friendship whom it leads to. */
+const personIdOf = ({ rows: [newest], name }: Row): string | null => {
+  if (name === null) return null;
+  return newest.type.startsWith('friend_') ? newest.targetId : newest.actorId;
+};
+
+const isOlder = (row: ListPosition, than: ListPosition): boolean => {
+  const difference = row.createdAt.getTime() - than.createdAt.getTime();
+  return difference < 0 || (difference === 0 && row.id < than.id);
+};
 
 /** The centre of upozornění (#86, B-044): always the signed-in user's own. */
 @Injectable()
@@ -76,46 +82,102 @@ export class NotificationCenterService {
   constructor(
     private readonly repository: NotificationCenterRepository,
     private readonly waitingRepository: NotificationWaitingRepository,
-    private readonly personNames: PersonNameService,
+    private readonly personPhotos: PersonPhotoService,
   ) {}
 
   /**
-   * The newest 50, or with `beforeId` the 50 before that one (the history), and how many of all
-   * of them are unread (more may be unread than listed).
+   * The newest rows, or with `beforeId` the ones after that row (the history), and how many of
+   * all the upozornění are unread (more may be unread than listed).
    */
   async list(
     userId: string,
     beforeId?: string,
     now: Date = new Date(),
   ): Promise<Centre> {
-    const [rows, unreadCount, waiting] = await Promise.all([
-      // one more than shown, to know whether there is a next page
-      this.repository.list(userId, NOTIFICATION_LIST_LIMIT + 1, beforeId),
+    const [stored, unreadCount] = await Promise.all([
+      this.waitingRepository.findWaiting(userId, now),
       this.repository.countUnread(userId),
-      // a page of the history doesn't show them: the first page has them already
-      beforeId
-        ? ([] as WaitingNotification[])
-        : this.waitingRepository.findWaiting(userId, now),
     ]);
-    const close = await this.personNames.closeTo(
+    const { rows, hasMore } = await this.page(
       userId,
-      waiting.flatMap(({ decision }) => (decision ? [decision.person.id] : [])),
+      new Set(stored.map(({ id }) => id)),
+      beforeId,
     );
-    return {
-      items: rows.slice(0, NOTIFICATION_LIST_LIMIT).map(toItem),
-      unreadCount,
-      hasMore: rows.length > NOTIFICATION_LIST_LIMIT,
-      waiting: waiting.map(({ decision, ...row }) => ({
-        ...toItem(row),
-        decision: decision && {
-          kind: decision.kind,
-          targetId: decision.targetId,
-          person: toPerson(decision.person, close),
-          recruitingPaused: decision.recruitingPaused,
-        },
-      })),
-      waitingUnreadCount: waiting.filter((row) => row.readAt === null).length,
+    // the first page has them already
+    const waiting = beforeId
+      ? []
+      : stored.flatMap((notification) => mergeSimilar([notification]));
+    const photos = await this.personPhotos.photosFor(
+      userId,
+      [...waiting, ...rows]
+        .map(personIdOf)
+        .filter((id): id is string => id !== null),
+    );
+    const toItem = (row: Row): CentreItem => {
+      const [{ id, type, targetId, createdAt }] = row.rows;
+      return {
+        id,
+        type,
+        parts: row.parts,
+        person:
+          row.name === null
+            ? null
+            : {
+                name: row.name,
+                photoKey: photos.get(personIdOf(row) ?? '') ?? null,
+              },
+        path: notificationPath(type, targetId),
+        createdAt,
+        unreadIds: row.rows.flatMap((one) => (one.readAt ? [] : [one.id])),
+      };
     };
+    return {
+      items: rows.map(toItem),
+      unreadCount,
+      hasMore,
+      waiting: waiting.map(toItem),
+      waitingUnreadCount: beforeId ? 0 : countUnread(stored),
+    };
+  }
+
+  /**
+   * A page of rows, each whole: as upozornění merge within a day, the day of the page's last row
+   * is read to its end, and the next page reads the day it starts in from its beginning, so that
+   * a row shown above doesn't come back with what is left of it.
+   */
+  private async page(
+    userId: string,
+    waitingIds: ReadonlySet<string>,
+    beforeId?: string,
+  ): Promise<{ rows: Row[]; hasMore: boolean }> {
+    const before = beforeId
+      ? await this.repository.findPosition(userId, beforeId)
+      : undefined;
+    // cleaned up meanwhile, or not theirs: no page after it
+    if (before === null) return { rows: [], hasMore: false };
+    const until =
+      before && new Date(before.createdAt.getTime() + DAY_WITH_TIME_CHANGE_MS);
+    const loaded: StoredNotification[] = [];
+    for (;;) {
+      const batch = await this.repository.list(userId, LIST_BATCH, {
+        after: loaded[loaded.length - 1],
+        until,
+      });
+      loaded.push(...batch);
+      const rows = mergeSimilar(
+        loaded.filter(({ id }) => !waitingIds.has(id)),
+      ).filter((row) => !before || isOlder(row.rows[0], before));
+      const isWhole =
+        rows.length > NOTIFICATION_LIST_LIMIT &&
+        pragueDayOf(rows[NOTIFICATION_LIST_LIMIT - 1].rows[0].createdAt) !==
+          pragueDayOf(loaded[loaded.length - 1].createdAt);
+      if (isWhole || batch.length < LIST_BATCH) {
+        return {
+          rows: rows.slice(0, NOTIFICATION_LIST_LIMIT),
+          hasMore: rows.length > NOTIFICATION_LIST_LIMIT,
+        };
+      }
+    }
   }
 
   /** For the bell, asked for often: counts, no list. */
@@ -124,23 +186,25 @@ export class NotificationCenterService {
     now: Date = new Date(),
   ): Promise<BellCounts> {
     const [waiting, unread] = await Promise.all([
-      // only counted: without who asked and the paused groups (review #705)
-      this.waitingRepository.findWaiting(userId, now, { withDecisions: false }),
+      this.waitingRepository.findWaiting(userId, now),
       this.repository.countUnread(userId),
     ]);
     return {
-      waitingUnread: waiting.filter((row) => row.readAt === null).length,
+      waitingUnread: countUnread(waiting),
       unread,
     };
   }
 
-  /** 404 when the user has no such upozornění: somebody else's is never confirmed to exist. */
+  /**
+   * Opening a row reads all that is in it. 404 when none of them is the user's: somebody else's
+   * is never confirmed to exist.
+   */
   async markRead(
     userId: string,
-    id: string,
+    ids: string[],
     now: Date = new Date(),
   ): Promise<void> {
-    if (!(await this.repository.markRead(userId, id, now))) {
+    if (!(await this.repository.markRead(userId, ids, now))) {
       throw new NotFoundException({
         code: 'NOTIFICATION_NOT_FOUND',
         message: 'Upozornění neexistuje.',
