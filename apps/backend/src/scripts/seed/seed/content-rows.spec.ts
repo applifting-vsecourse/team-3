@@ -1,3 +1,4 @@
+import { isWithinRatingWindow } from '@/modules/rating/domain/rating-window';
 import {
   communityEvents,
   communityGroups,
@@ -11,6 +12,11 @@ import {
 } from '@/scripts/seed/data/demo-data';
 import { groupEvents } from '@/scripts/seed/data/group-events-data';
 import { generatedPastEvents } from '@/scripts/seed/data/past-data';
+import {
+  presentationEvents,
+  presentationNotifications,
+  presentationPastEvents,
+} from '@/scripts/seed/data/presentation-data';
 import { pastEvents } from '@/scripts/seed/data/rating-data';
 import {
   showcaseEvents,
@@ -19,6 +25,7 @@ import {
   showcaseNotifications,
   showcasePastEvents,
 } from '@/scripts/seed/data/showcase-data';
+import type { FriendshipRow } from './close-people';
 import {
   buildContentRows,
   ContentRows,
@@ -36,7 +43,7 @@ const resolver =
 
 const now = new Date('2026-11-02T12:00:00+01:00');
 
-const build = (): ContentRows => {
+const build = (takenFriendships: FriendshipRow[] = []): ContentRows => {
   let next = 0;
   return buildContentRows({
     now,
@@ -53,6 +60,7 @@ const build = (): ContentRows => {
       'l',
     ),
     newId: () => `id-${next++}`,
+    takenFriendships,
   });
 };
 
@@ -70,10 +78,14 @@ describe('buildContentRows', () => {
         pastEvents.length +
         generatedPastEvents.length +
         showcaseEvents.length +
-        showcasePastEvents.length,
+        showcasePastEvents.length +
+        presentationEvents.length +
+        presentationPastEvents.length,
     );
     expect(rows.friendships).toHaveLength(showcaseFriendships.length);
-    expect(rows.notifications).toHaveLength(showcaseNotifications.length);
+    expect(rows.notifications).toHaveLength(
+      showcaseNotifications.length + presentationNotifications.length,
+    );
     const ids = [
       ...rows.groups,
       ...rows.events,
@@ -105,8 +117,69 @@ describe('buildContentRows', () => {
     expect(texts).toContain(
       'Nové oznámení ve skupině „Florbal Podvinný mlýn“: Změna šatny',
     );
+    // Jakub doesn't know David's full name yet: no friend, no application
+    expect(texts).toContain('David P. ti posílá žádost o přátelství.');
     expect(rows.notifications.some((n) => n.readAt)).toBe(true);
     expect(rows.notifications.some((n) => !n.readAt)).toBe(true);
+  });
+
+  describe('with a friendship a tester left between Jakub and Petra', () => {
+    const jakub = 'u-uzivatel';
+    const petra = 'u-organizator';
+    const pairKey = [jakub, petra].sort().join(':');
+    const left = (
+      requesterId: string,
+      status: FriendshipRow['status'],
+    ): ContentRows =>
+      build([
+        {
+          requesterId,
+          addresseeId: requesterId === jakub ? petra : jakub,
+          pairKey,
+          status,
+        },
+      ]);
+    const between = (
+      rows: ContentRows,
+      type: string,
+      userId: string,
+      personId: string,
+    ): string[] =>
+      rows.notifications
+        .filter(
+          (n) =>
+            n.type === type && n.userId === userId && n.targetId === personId,
+        )
+        .map((n) => n.text);
+
+    it('says nothing of an acceptance while the request still waits', () => {
+      const rows = left(jakub, 'pending');
+
+      expect(between(build(), 'friend_accepted', jakub, petra)).toHaveLength(1);
+      expect(rows.friendships.map((f) => f.pairKey)).not.toContain(pairKey);
+      expect(between(rows, 'friend_accepted', jakub, petra)).toEqual([]);
+      const jakubs = rows.notifications.filter((n) => n.userId === jakub);
+      expect(jakubs.some((n) => n.text.includes('Petra Nováková'))).toBe(false);
+    });
+
+    it('leaves out a request the other one sent', () => {
+      const rows = left(petra, 'pending');
+
+      expect(between(build(), 'friend_request', petra, jakub)).toHaveLength(1);
+      expect(between(rows, 'friend_request', petra, jakub)).toEqual([]);
+      expect(between(rows, 'friend_accepted', jakub, petra)).toEqual([]);
+    });
+
+    it('keeps the acceptance with the full name when they are friends again', () => {
+      const [text] = between(
+        left(jakub, 'accepted'),
+        'friend_accepted',
+        jakub,
+        petra,
+      );
+
+      expect(text).toContain('Petra Nováková');
+    });
   });
 
   it('keys each friendship by its pair, as the friendship module does (#460)', () => {
@@ -127,6 +200,38 @@ describe('buildContentRows', () => {
       expect(groupIds.has(announcement.groupId)).toBe(true);
       expect(new Date(announcement.createdAt!).getTime()).toBeLessThan(
         now.getTime(),
+      );
+    }
+  });
+
+  it('dates each rating after its event ended, within the time to rate it', () => {
+    const rows = build();
+    const events = new Map(
+      rows.events.map((e) => [
+        e.id,
+        { startsAt: e.startsAt as Date, endsAt: e.endsAt as Date },
+      ]),
+    );
+
+    for (const rating of [...rows.ratings, ...rows.participantRatings]) {
+      const event = events.get(rating.eventId)!;
+      const ratedAt = rating.createdAt as Date;
+      expect(ratedAt.getTime()).toBeGreaterThan(event.endsAt.getTime());
+      expect(ratedAt.getTime()).toBeLessThanOrEqual(now.getTime());
+      expect(isWithinRatingWindow(event, ratedAt)).toBe(true);
+    }
+  });
+
+  it('creates each event before its participants were approved', () => {
+    const rows = build();
+    const createdAt = new Map(
+      rows.events.map((e) => [e.id, new Date(e.createdAt!).getTime()]),
+    );
+
+    for (const { eventId, approvedAt } of rows.participations) {
+      if (!approvedAt) continue;
+      expect(createdAt.get(eventId)).toBeLessThan(
+        new Date(approvedAt).getTime(),
       );
     }
   });

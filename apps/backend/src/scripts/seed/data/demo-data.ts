@@ -920,7 +920,7 @@ export const demoUsers: DemoUser[] = [
     username: 'petra.novakova',
     email: 'petra.novakova@example.com',
     emailVerified: true,
-    bio: 'Demo účet: organizátorka. Pořádám volejbal, deskovky a běhání a hledám lidi, kteří opravdu dorazí.',
+    bio: 'Pořádám volejbal, deskovky a běhání a hledám lidi, kteří opravdu dorazí.',
     homeLocalitySlug: 'praha-7',
     interestSlugs: ['volejbal', 'beh', 'deskove-hry', 'fotografie', 'pub-kviz'],
   },
@@ -930,7 +930,7 @@ export const demoUsers: DemoUser[] = [
     username: 'tomas.dvorak',
     email: 'tomas.dvorak@example.com',
     emailVerified: true,
-    bio: 'Demo účet: správce skupin. Florbal hraju 15 let, na Podvinném mlýně dávám dohromady partu.',
+    bio: 'Florbal hraju 15 let, na Podvinném mlýně dávám dohromady partu.',
     homeLocalitySlug: 'praha-9',
     interestSlugs: ['florbal', 'fotbal', 'badminton', 'nohejbal'],
   },
@@ -940,7 +940,7 @@ export const demoUsers: DemoUser[] = [
     username: 'jakub.kral',
     email: 'jakub.kral@example.com',
     emailVerified: true,
-    bio: 'Demo účet: hledající. Před měsícem jsem se přestěhoval z Pardubic a nikoho tu neznám.',
+    bio: 'Před měsícem jsem se přestěhoval z Pardubic a nikoho tu neznám.',
     homeLocalitySlug: 'praha-3',
     interestSlugs: [
       'florbal',
@@ -2443,7 +2443,7 @@ export const demoEvents: DemoEvent[] = [
   {
     key: 'e29',
     scenario: 'volno',
-    title: 'Nedělní deskovky v Holešovicích',
+    title: 'Pohodové deskovky v Holešovicích',
     description:
       'Lehčí a středně těžké hry, přijď klidně bez zkušeností. Hry máme.',
     activitySlug: 'deskove-hry',

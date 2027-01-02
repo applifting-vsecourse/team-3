@@ -5,6 +5,7 @@ import {
   composeEventInApp,
   composeFriendInApp,
   composeGroupRequestInApp,
+  composeRatingInApp,
   InAppMessage,
 } from '@/modules/notification/domain/in-app';
 import type { NotifiedEvent } from '@/modules/notification/domain/notification';
@@ -22,9 +23,14 @@ import { toEventRow, toGroupRow } from '@/scripts/seed/data/demo-rows';
 import { groupAnnouncements } from '@/scripts/seed/data/group-announcements-data';
 import { groupEvents } from '@/scripts/seed/data/group-events-data';
 import { generatedPastEvents } from '@/scripts/seed/data/past-data';
+import {
+  presentationEvents,
+  presentationNotifications,
+  presentationPastEvents,
+  type PresentationNotification,
+} from '@/scripts/seed/data/presentation-data';
 import { pastEvents, toPastEventRow } from '@/scripts/seed/data/rating-data';
 import {
-  SeedNotification,
   showcaseEvents,
   showcaseFriendships,
   showcaseGroups,
@@ -32,6 +38,13 @@ import {
   showcasePastEvents,
   showcaseUsers,
 } from '@/scripts/seed/data/showcase-data';
+import { stableHash } from '@/scripts/seed/data/stable-hash';
+import { signUpNames } from '@/shared/auth/domain/name-policy';
+import { closePeople, type FriendshipRow } from './close-people';
+import {
+  buildPresentationRows,
+  type PresentationRows,
+} from './presentation-rows';
 
 /** Účty seedu: demo #47, komunita #150 a lidé mimo Prahu #460. Superadmin mezi nimi není. */
 export const seedAccounts = [...demoUsers, ...communityUsers, ...showcaseUsers];
@@ -43,6 +56,11 @@ export type ContentRefs = {
   activityId: (slug: string) => string;
   localityId: (slug: string) => string;
   newId: () => string;
+  /**
+   * Friendships already between the seed accounts, made by testers. Their pair is taken, so the
+   * seed adds none of its own there, and the notifications go by theirs.
+   */
+  takenFriendships?: readonly FriendshipRow[];
 };
 
 export type ContentRows = {
@@ -55,6 +73,7 @@ export type ContentRows = {
   participantRatings: Prisma.ParticipantRatingCreateManyInput[];
   friendships: Prisma.FriendshipCreateManyInput[];
   notifications: Prisma.NotificationCreateManyInput[];
+  presentation: PresentationRows;
 };
 
 /**
@@ -65,7 +84,8 @@ export type ContentRows = {
  */
 export function buildContentRows(refs: ContentRefs): ContentRows {
   const { now, userId, activityId, localityId, newId } = refs;
-  const rows: ContentRows = {
+  const { takenFriendships = [] } = refs;
+  const rows: Omit<ContentRows, 'presentation'> = {
     groups: [],
     groupMembers: [],
     groupAnnouncements: [],
@@ -86,7 +106,10 @@ export function buildContentRows(refs: ContentRefs): ContentRows {
   };
 
   // #460: what the notifications point at, by the data's keys
-  const events = new Map<string, { id: string; title: string }>();
+  const events = new Map<
+    string,
+    { id: string; title: string; startsAt: Date; organizerId: string }
+  >();
   const groups = new Map<string, { id: string; name: string }>();
 
   for (const group of [
@@ -136,9 +159,15 @@ export function buildContentRows(refs: ContentRefs): ContentRows {
     ...communityEvents,
     ...groupEvents,
     ...showcaseEvents,
+    ...presentationEvents,
   ].map((e) => toEventRow(e, now))) {
     const eventId = newId();
-    events.set(event.key, { id: eventId, title: event.title });
+    events.set(event.key, {
+      id: eventId,
+      title: event.title,
+      startsAt: event.startsAt,
+      organizerId: userId(event.organizerKey),
+    });
     rows.events.push({
       id: eventId,
       title: event.title,
@@ -162,6 +191,7 @@ export function buildContentRows(refs: ContentRefs): ContentRows {
       status: event.status,
       cancelReason: event.cancelReason,
       cancelledAt: event.cancelledAt,
+      createdAt: hoursBefore(now, (1 + (stableHash(event.key) % 42)) * 24),
     });
     rows.participations.push(
       ...event.participations.map((participation) => ({
@@ -178,9 +208,15 @@ export function buildContentRows(refs: ContentRefs): ContentRows {
     ...pastEvents,
     ...generatedPastEvents,
     ...showcasePastEvents,
+    ...presentationPastEvents,
   ].map((e) => toPastEventRow(e, now))) {
     const eventId = newId();
-    events.set(event.key, { id: eventId, title: event.title });
+    events.set(event.key, {
+      id: eventId,
+      title: event.title,
+      startsAt: event.startsAt,
+      organizerId: userId(event.organizerKey),
+    });
     rows.events.push({
       id: eventId,
       title: event.title,
@@ -208,6 +244,11 @@ export function buildContentRows(refs: ContentRefs): ContentRows {
             ),
           }
         : { status: 'published' as const }),
+      // before its participants were approved, two days before the start
+      createdAt: hoursBefore(
+        event.startsAt,
+        (4 + (stableHash(event.key) % 9)) * 24,
+      ),
     });
     rows.participations.push(
       ...event.participations.map((participation) => ({
@@ -217,37 +258,53 @@ export function buildContentRows(refs: ContentRefs): ContentRows {
         approvedAt: participation.approvedAt,
       })),
     );
+    // one an hour from the end, before anyone could report them or hear of them
+    const ratedAt = (index: number): Date =>
+      new Date(
+        Math.min(
+          event.endsAt.getTime() + (index + 1) * HOUR_IN_MS,
+          now.getTime(),
+        ),
+      );
     rows.ratings.push(
-      ...event.ratings.map((rating) => ({
+      ...event.ratings.map((rating, index) => ({
+        id: newId(),
         eventId,
         userId: userId(rating.userKey),
         eventStars: rating.eventStars,
         organizerStars: rating.organizerStars,
         comment: rating.comment,
         deletedAt: rating.deleted ? now : null,
+        createdAt: ratedAt(index),
+        updatedAt: ratedAt(index),
       })),
     );
     rows.participantRatings.push(
-      ...event.participantRatings.map((rating) => ({
+      ...event.participantRatings.map((rating, index) => ({
         eventId,
         participantId: userId(rating.userKey),
         stars: rating.stars,
         comment: rating.comment,
         deletedAt: rating.deleted ? now : null,
+        createdAt: ratedAt(index),
+        updatedAt: ratedAt(index),
       })),
     );
   }
 
   // #460: friends of the demo accounts and their notifications
+  const takenPairs = new Set(takenFriendships.map((f) => f.pairKey));
   for (const friendship of showcaseFriendships) {
     const requesterId = userId(friendship.requesterKey);
     const addresseeId = userId(friendship.addresseeKey);
+    const pairKey = friendshipPairKey(requesterId, addresseeId);
+    if (takenPairs.has(pairKey)) continue;
     const createdAt = hoursBefore(now, friendship.daysAgo * 24);
     rows.friendships.push({
       id: newId(),
       requesterId,
       addresseeId,
-      pairKey: friendshipPairKey(requesterId, addresseeId),
+      pairKey,
       status: friendship.status,
       // accepted an hour after the request
       acceptedAt:
@@ -264,20 +321,39 @@ export function buildContentRows(refs: ContentRefs): ContentRows {
     if (!found) throw new Error(`Unknown ${label} ${key}`);
     return found;
   };
-  const person = (key: string): { id: string; name: string } => ({
-    id: userId(key),
-    name: known(accountNames, key, 'seed account'),
-  });
-  for (const notification of showcaseNotifications) {
+  const friendships = [...takenFriendships, ...rows.friendships];
+  const isClose = closePeople({ ...rows, friendships });
+  for (const notification of [
+    ...showcaseNotifications,
+    ...presentationNotifications,
+  ]) {
+    const recipientId = userId(notification.userKey);
+    if (
+      (notification.type === 'friend_request' ||
+        notification.type === 'friend_accepted') &&
+      !hasHappened(
+        notification.type,
+        recipientId,
+        userId(notification.personKey),
+        friendships,
+      )
+    ) {
+      continue;
+    }
     const message = notificationMessage(notification, {
       event: (key) => known(events, key, 'event'),
       group: (key) => known(groups, key, 'group'),
-      person,
+      // the full name only to who may see it, as the app writes it
+      person: (key) => {
+        const id = userId(key);
+        const { name, nickname } = known(accountNames, key, 'seed account');
+        return { id, name: isClose(recipientId, id) ? name : nickname };
+      },
     });
     const createdAt = hoursBefore(now, notification.hoursAgo);
     rows.notifications.push({
       id: newId(),
-      userId: userId(notification.userKey),
+      userId: recipientId,
       ...message,
       createdAt,
       // read within the hour it came
@@ -287,14 +363,51 @@ export function buildContentRows(refs: ContentRefs): ContentRows {
     });
   }
 
-  return rows;
+  const presentation = buildPresentationRows({
+    now,
+    userId,
+    groupId: (key) => known(groups, key, 'group').id,
+    event: (key) => known(events, key, 'event'),
+    rating: (eventKey, userKey) => {
+      const eventId = known(events, eventKey, 'event').id;
+      const row = rows.ratings.find(
+        (r) => r.eventId === eventId && r.userId === userId(userKey),
+      );
+      if (!row) throw new Error(`Unknown rating ${eventKey} ${userKey}`);
+      return { ...row, id: row.id!, comment: row.comment ?? null };
+    },
+  });
+  // the lists read the topping from the event itself
+  for (const topping of presentation.toppings) {
+    const event = rows.events.find((e) => e.id === topping.eventId)!;
+    event.promotedUntil = topping.endsAt;
+  }
+
+  return { ...rows, presentation };
 }
+
+/** Whether the friendships hold what the notification says: who asked, and that it was accepted. */
+const hasHappened = (
+  type: 'friend_request' | 'friend_accepted',
+  recipientId: string,
+  personId: string,
+  friendships: readonly FriendshipRow[],
+): boolean =>
+  friendships.some((f) =>
+    type === 'friend_request'
+      ? f.requesterId === personId && f.addresseeId === recipientId
+      : f.requesterId === recipientId &&
+        f.addresseeId === personId &&
+        f.status === 'accepted',
+  );
 
 const HOUR_IN_MS = 60 * 60 * 1000;
 const hoursBefore = (now: Date, hours: number): Date =>
   new Date(now.getTime() - hours * HOUR_IN_MS);
 
-const accountNames = new Map(seedAccounts.map((a) => [a.key, a.name]));
+const accountNames = new Map(
+  seedAccounts.map((a) => [a.key, signUpNames(a.name)]),
+);
 
 /**
  * The upozornění as the app would have written it (#460): its text comes from
@@ -303,7 +416,7 @@ const accountNames = new Map(seedAccounts.map((a) => [a.key, a.name]));
  * the type.
  */
 export function notificationMessage(
-  notification: SeedNotification,
+  notification: PresentationNotification,
   refs: {
     event: (key: string) => { id: string; title: string };
     group: (key: string) => { id: string; name: string };
@@ -398,6 +511,16 @@ export function notificationMessage(
         },
         refs.group(notification.groupKey),
         refs.person(notification.personKey),
+      );
+    case 'event_rated':
+      return composeRatingInApp(
+        { type: 'event-rated', eventId: '' },
+        refs.event(notification.eventKey),
+      );
+    case 'participant_rated':
+      return composeRatingInApp(
+        { type: 'participant-rated', eventId: '', participantIds: [] },
+        refs.event(notification.eventKey),
       );
     case 'friend_request':
     case 'friend_accepted':

@@ -3,6 +3,10 @@ import { czechTowns } from './czech-towns';
 import { demoEvents, demoLocalities } from './demo-data';
 import { groupEvents } from './group-events-data';
 import { generatedPastEvents } from './past-data';
+import {
+  presentationEvents,
+  presentationPastEvents,
+} from './presentation-data';
 import { pastEvents } from './rating-data';
 import { showcaseEvents, showcasePastEvents } from './showcase-data';
 import { VENUE_COORDINATES } from './venue-coordinates';
@@ -25,6 +29,8 @@ const allEvents: {
   ...generatedPastEvents,
   ...showcaseEvents,
   ...showcasePastEvents,
+  ...presentationEvents,
+  ...presentationPastEvents,
   ...demoEvents,
   ...pastEvents,
 ];
