@@ -8,6 +8,7 @@ import { router } from "@/app/router"
 import { authKeys } from "@/lib/auth-keys"
 
 import { authClient } from "@/features/auth/lib/auth-client"
+import { publicUserKeys } from "@/features/users/api/publicProfile"
 
 const { toast } = vi.hoisted(() => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock("sonner", async (load) => ({ ...(await load<object>()), toast }))
@@ -67,6 +68,8 @@ const reply = (body: unknown, status = 200) =>
   )
 
 let friendship: string
+let isOwnProfileBroken: boolean
+let isAnswerHeld: boolean
 let refusal: string | null
 const sent: string[] = []
 const fetchMock = vi.fn(async (input: Request | string) => {
@@ -74,6 +77,7 @@ const fetchMock = vi.fn(async (input: Request | string) => {
   const method = typeof input === "string" ? "GET" : input.method
   if (url.includes("/friends/petra")) {
     sent.push(`${method} ${url.slice(url.indexOf("/friends/petra"))}`)
+    if (isAnswerHeld) return new Promise<Response>(() => undefined)
     if (refusal) return reply({ message: refusal }, 409)
     friendship = method === "PATCH" ? "none" : "friends"
     return reply({ state: friendship })
@@ -81,11 +85,14 @@ const fetchMock = vi.fn(async (input: Request | string) => {
   if (url.endsWith("/users/petra")) {
     return reply({ ...petra, friendship, upcomingEvents: friendship === "friends" ? [] : null })
   }
-  if (url.endsWith("/me/profile")) return reply(ownProfile)
+  if (url.endsWith("/users/karel")) {
+    return reply({ ...petra, id: "karel", nickname: "KarelN", friendship: "incoming" })
+  }
+  if (url.endsWith("/me/profile")) return isOwnProfileBroken ? reply({}, 500) : reply(ownProfile)
   return reply([])
 })
 
-async function open() {
+async function openProfile() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   queryClient.setQueryData(authKeys.session(), { user: member })
   vi.mocked(authClient.getSession).mockResolvedValue({
@@ -103,6 +110,11 @@ async function open() {
       <RouterProvider router={app} />
     </QueryClientProvider>,
   )
+  return { app, queryClient }
+}
+
+async function open() {
+  await openProfile()
   return screen.findByRole("region", { name: /^PetraN si tě chce přidat do\spřátel$/ })
 }
 const band = () => screen.getByRole("heading", { level: 1, name: "PetraN" }).closest(".on-hero")!
@@ -111,6 +123,8 @@ describe("a friendship request on the profile of who sent it", () => {
   beforeEach(() => {
     friendship = "incoming"
     refusal = null
+    isOwnProfileBroken = false
+    isAnswerHeld = false
     sent.length = 0
     vi.stubGlobal("fetch", fetchMock)
     vi.stubGlobal("matchMedia", (query: string) => ({
@@ -176,5 +190,46 @@ describe("a friendship request on the profile of who sent it", () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledOnce())
     expect(accept).toBeInTheDocument()
     expect(accept).toHaveFocus()
+  })
+
+  it("can be decided even when my own profile didn't load, only without the shared interests", async () => {
+    isOwnProfileBroken = true
+    const card = await open()
+
+    expect(within(card).getByRole("button", { name: "Přijmout" })).toBeInTheDocument()
+    expect(within(card).queryByText("Oba vás baví")).not.toBeInTheDocument()
+  })
+
+  it("coming while I look at the profile, it leaves the open tab as it is", async () => {
+    friendship = "none"
+    const { queryClient } = await openProfile()
+    await userEvent.click(await screen.findByRole("tab", { name: "Hodnocení" }))
+    const panel = screen.getByRole("tabpanel", { name: "Hodnocení" })
+
+    friendship = "incoming"
+    await queryClient.invalidateQueries({ queryKey: publicUserKeys.all() })
+
+    expect(
+      await screen.findByRole("region", { name: /^PetraN si tě chce přidat do\spřátel$/ }),
+    ).toBeInTheDocument()
+    expect(panel).toBeInTheDocument()
+  })
+
+  it("a decision on its way doesn't follow me to another person's request", async () => {
+    isAnswerHeld = true
+    const { app } = await openProfile()
+    await userEvent.click(await screen.findByRole("button", { name: "Přijmout" }))
+    expect(screen.getByRole("button", { name: "Přijmout" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    )
+
+    await app.navigate({ to: "/uzivatele/$userId", params: { userId: "karel" } })
+
+    await screen.findByRole("region", { name: /^KarelN si tě chce přidat do\spřátel$/ })
+    expect(screen.getByRole("button", { name: "Přijmout" })).not.toHaveAttribute(
+      "aria-disabled",
+      "true",
+    )
   })
 })

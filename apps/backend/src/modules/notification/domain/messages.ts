@@ -437,6 +437,16 @@ export const composeEventMessage = (
 });
 
 /**
+ * The profile with the card of a waiting request, by way of the sign-in: the profile is public, so
+ * a signed-out recipient would see it without the request. Who is signed in goes straight on.
+ */
+const friendRequestUrl = (personId: string, frontendUrl: string): string => {
+  const url = new URL('/login', frontendUrl);
+  url.searchParams.set('from', `/uzivatele/${encodeURIComponent(personId)}`);
+  return url.toString();
+};
+
+/**
  * Friends (#307, #86): both lead to the person's profile, where a waiting
  * request has its card with the decision. The first line is the upozornění in
  * the centre, word for word.
@@ -462,10 +472,7 @@ export const composeFriendMessage = (
             quote: null,
             action: {
               label: 'Zobrazit žádost',
-              url: new URL(
-                `/uzivatele/${encodeURIComponent(person.id)}`,
-                frontendUrl,
-              ).toString(),
+              url: friendRequestUrl(person.id, frontendUrl),
             },
           },
         }
@@ -539,13 +546,19 @@ const composeInviteJoinedMessage = (
     ],
     details: [],
     quote: null,
-    action: {
-      label: friendship === 'requested' ? 'Zobrazit žádost' : 'Zobrazit profil',
-      url: new URL(
-        `/uzivatele/${encodeURIComponent(person.id)}`,
-        frontendUrl,
-      ).toString(),
-    },
+    action:
+      friendship === 'requested'
+        ? {
+            label: 'Zobrazit žádost',
+            url: friendRequestUrl(person.id, frontendUrl),
+          }
+        : {
+            label: 'Zobrazit profil',
+            url: new URL(
+              `/uzivatele/${encodeURIComponent(person.id)}`,
+              frontendUrl,
+            ).toString(),
+          },
   },
 });
 

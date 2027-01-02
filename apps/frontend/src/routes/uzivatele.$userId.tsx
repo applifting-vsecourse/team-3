@@ -39,6 +39,8 @@ const publicUserSearchSchema = z.object({
 export const Route = createFileRoute("/uzivatele/$userId")({
   component: PublicUserPage,
   validateSearch: publicUserSearchSchema,
+  // another person is another page: no open tab, no decision on its way comes along
+  remountDeps: ({ params }) => params,
 })
 
 function PublicUserPage() {
@@ -91,10 +93,11 @@ function PublicUserPage() {
       queryClient.invalidateQueries({ queryKey: notificationKeys.all() }),
     ])
   const isRequestWaiting = profile?.friendship === "incoming"
-  // what we share needs the viewer's own interests; waited for, so the buttons never jump
+  // what we share needs the viewer's own interests; waited for, so the buttons never jump. Loaded
+  // before a request waits: one that comes meanwhile must not put the page back to loading
   const own = useQuery({
     ...profileQueryOptions(viewerId ?? ""),
-    enabled: isRequestWaiting && viewerId !== null,
+    enabled: viewerId !== null && viewerId !== userId,
   })
   const decision = useRequestDecision({
     userId,
