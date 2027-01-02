@@ -16,6 +16,8 @@ U akce skupiny se před zámkem akce čte řádek členství s `FOR SHARE` (#266
 
 Členství čekajících se tu čte **bez zámku**. `FOR SHARE` po zámku akce by obrátilo pořadí výš a dvě transakce by se mohly zablokovat. Nevadí to: kdo ze skupiny právě odchází, toho odchod z akce stáhne hned, jak zámek dostane.
 
+Přidělení zapisuje přihlášku za někoho jiného, a kontrola cizího klíče proto pod zámkem akce sáhne na jeho řádek uživatele. Smazání účtu drží na tom řádku jen `FOR NO KEY UPDATE`, dokud nemá zámky svých akcí, a anonymizuje ho až potom (ADR 0002).
+
 ## Důsledky
 
 - Operace na téže akci se řadí za sebe; na různých akcích se neblokují. Zámek drží jen krátkou transakci, žádné volání ven (e-mail se plánuje až po commitu přes `NotificationService.notify`).

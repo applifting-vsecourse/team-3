@@ -339,19 +339,15 @@ export class AccountRepository {
     return this.prisma.$transaction(async (tx) => {
       // first, under the row's lock: of two deletions at once one writes, and
       // a photo uploaded meanwhile (#64) waits, so the one read here is the last.
-      // NO KEY UPDATE, not UPDATE: the anonymizing never changes the key, and a plain UPDATE
-      // lock would block the foreign-key check (KEY SHARE) of a row that points at the user,
-      // inserted under a group's lock below, which waits for this very transaction (deadlock)
+      // NO KEY UPDATE, not UPDATE: a plain UPDATE lock would block the foreign-key check
+      // (KEY SHARE) of a row that points at the user, inserted under a group's or an event's
+      // lock below, which waits for this very transaction (deadlock)
       await tx.$executeRaw`SELECT 1 FROM "user" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
       const row = await tx.user.findUnique({
         where: { id: userId },
-        select: { photoImageKey: true },
+        select: { photoImageKey: true, deletedAt: true },
       });
-      const { count } = await tx.user.updateMany({
-        where: { id: userId, deletedAt: null },
-        data: anonymizedAccount(userId, now),
-      });
-      if (count === 0) return null;
+      if (!row || row.deletedAt) return null;
       // BE-1 (#594): of two admins deleting at once each saw the other as the one who stays.
       // Under the groups' locks (in id order, as leaving takes them) the admins are counted
       // again; a group this account would leave without any is not left to it
@@ -381,9 +377,6 @@ export class AccountRepository {
           .map((row) => row.groupId);
         if (alone.length > 0) throw new GroupsRunAloneError(alone);
       }
-      // the profile photo (#64): the row let go of it above, the image goes too
-      const photoKey = row?.photoImageKey ?? null;
-      if (photoKey) await deleteImage(tx, photoKey);
       // before the events' locks: a join holds its membership and then waits for the event
       // (docs/adr/0001-zamek-akce.md)
       await tx.groupMember.deleteMany({ where: { userId } });
@@ -403,6 +396,14 @@ export class AccountRepository {
         tx,
         held.map(({ id }) => id),
       );
+      // only with the groups' and events' locks held: it changes the unique e-mail and username,
+      // and that locks the row as a plain UPDATE does (see above)
+      await tx.user.updateMany({
+        where: { id: userId, deletedAt: null },
+        data: anonymizedAccount(userId, now),
+      });
+      // the profile photo (#64): the row let go of it, the image goes too
+      if (row.photoImageKey) await deleteImage(tx, row.photoImageKey);
       const places = await tx.participation.findMany({
         where: { ...upcomingPlaces(userId, now), status: 'approved' },
         select: { eventId: true },

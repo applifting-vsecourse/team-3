@@ -1,5 +1,9 @@
 import { EventNotificationEmailProps } from '@/core/email/templates/event-notification';
-import { Headcount, takenPlaces } from '@/modules/event/domain/capacity';
+import {
+  Headcount,
+  takenPlaces,
+  wouldOverfill,
+} from '@/modules/event/domain/capacity';
 import { formatRange, formatShortWhen, formatWhen } from './format-when';
 import {
   EventChange,
@@ -364,9 +368,11 @@ export const composeMessage = (
         email: {
           preview: first,
           heading: isRemoved ? 'Odebrání z akce' : 'Odhlášení z akce',
-          // a place to fill only where there is a maximum (QA-A160)
+          // a place to fill only where there is a maximum (QA-A160), and not when somebody has
+          // it already: who waited longest gets it in the moment it is freed
           paragraphs: [
-            event.maxParticipants === null
+            event.maxParticipants === null ||
+            wouldOverfill(event.maxParticipants, event, 1)
               ? first
               : `${first} Místo je zase volné.`,
           ],

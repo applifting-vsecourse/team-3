@@ -20,8 +20,9 @@ export function freedPlaceRule(
 /** Under „Čekat na místo“: what waiting brings. */
 export const FULL_EVENT_NOTE: Record<FreedPlaceRule, string> = {
   assigned: "Akce je plná. Až se uvolní místo a budeš na řadě, dostaneš ho automaticky.",
-  request: "Akce je plná. Až se místo uvolní, dáme ti vědět.",
-  first: "Akce je plná. Až se místo uvolní, dáme ti vědět.",
+  request:
+    "Akce je plná. Až se místo uvolní, dáme ti vědět. Pak pošleš žádost a rozhodne organizátor.",
+  first: "Akce je plná. Až se místo uvolní, dáme ti vědět. Dostane ho, kdo se přihlásí první.",
 }
 
 /** Beside „Čekám na místo“. */

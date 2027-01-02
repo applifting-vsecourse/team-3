@@ -52,7 +52,12 @@ export function useParticipationCallbacks(eventId: string, userId: string) {
           .mutateAsync()
           .then((updated) => toast.success(WAITING_TOAST[freedPlaceRule(updated)]), failWith),
       onLeave: () =>
-        leaveWaitlist.mutateAsync().then(() => toast.success("Na místo už nečekáš."), failWith),
+        leaveWaitlist.mutateAsync().then((updated) => {
+          // they got the place meanwhile: not waiting any more doesn't mean not going
+          if (updated.myParticipation === "approved") {
+            toast.info("Místo už máš. Když nemůžeš přijít, odhlas se.")
+          } else toast.success("Na místo už nečekáš.")
+        }, failWith),
     },
   }
 }

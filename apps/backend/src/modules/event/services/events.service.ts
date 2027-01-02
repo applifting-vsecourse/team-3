@@ -1032,6 +1032,7 @@ export class EventsService {
     // but the waiting get a freed place or hear of it: a higher
     // maximum, or fewer people off the app (#556)
     if (
+      decision.assigned.length > 0 ||
       freesPlace(
         {
           maxParticipants: event.maxParticipants,

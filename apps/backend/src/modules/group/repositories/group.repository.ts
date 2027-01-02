@@ -486,6 +486,10 @@ export class GroupRepository {
           // undo both: a rejected transaction writes nothing
           throw new AdminTransferConflict();
         }
+        // who manages an event doesn't wait for a place on it
+        await tx.eventWaitlist.deleteMany({
+          where: { userId: toUserId, event: { groupId } },
+        });
         // the group's upcoming events the giver runs go with the group (review #509): the
         // new admin manages them and hears of their requests; the giver may then leave
         const handedOver: Prisma.EventWhereInput = {

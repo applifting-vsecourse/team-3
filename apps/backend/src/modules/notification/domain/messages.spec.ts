@@ -462,6 +462,16 @@ describe('composeMessage', () => {
     });
   });
 
+  it('the place that somebody from the waitlist has already is not free', () => {
+    const message = composeMessage(
+      { type: 'participant-left', eventId: 'e1', participantId: 'u2' },
+      context({ event: { ...event, maxParticipants: 6, approvedCount: 6 } }),
+    );
+    expect(message.email.paragraphs[0]).toBe(
+      'Jana Nováková už na akci „Deskovky ve středu“ nejde.',
+    );
+  });
+
   it('without a maximum there is no place to free, so it says nothing of one (QA-A160)', () => {
     const message = composeMessage(
       { type: 'participant-left', eventId: 'e1', participantId: 'u2' },

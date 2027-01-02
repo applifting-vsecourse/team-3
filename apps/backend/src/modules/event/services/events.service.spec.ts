@@ -1588,6 +1588,23 @@ describe('EventsService.updateEvent', () => {
     };
   };
 
+  it('who got a place by a change that frees none itself hears of it', async () => {
+    const { repository, notifications, service } = setup();
+    repository.updateEvent.mockResolvedValue({
+      ok: true,
+      data: {},
+      assigned: ['u7'],
+    });
+
+    await service.updateEvent('e1', 'u1', { title: 'Deskovky' }, now);
+
+    expect(notifications.notify).toHaveBeenCalledWith({
+      type: 'place-assigned',
+      eventId: 'e1',
+      participantId: 'u7',
+    });
+  });
+
   it('the organizer changes the event and gets the updated detail', async () => {
     const { repository, service } = setup();
     const changes = { title: 'Deskovky ve středu', maxParticipants: 8 };

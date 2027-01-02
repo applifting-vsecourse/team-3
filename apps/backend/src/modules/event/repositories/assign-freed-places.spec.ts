@@ -16,7 +16,7 @@ const setup = (
     free?: number;
     event?: Record<string, unknown>;
     participations?: { userId: string; status: string }[];
-    memberships?: { userId: string; status: string }[];
+    memberships?: { userId: string; status: string; role?: string }[];
   } = {},
 ): DeepMockProxy<PrismaService> => {
   const tx = mockDeep<PrismaService>();
@@ -65,6 +65,18 @@ describe('assignFreedPlaces (#79)', () => {
     expect(tx.eventWaitlist.deleteMany.mock.calls).toEqual([
       [{ where: { eventId: 'e1', userId: 'u1' } }],
     ]);
+  });
+
+  it('skips who manages the event since they began to wait', async () => {
+    const tx = setup(['u-petra', 'u1', 'u2'], {
+      event: { groupId: 'g1' },
+      memberships: [
+        { userId: 'u1', status: 'active', role: 'admin' },
+        { userId: 'u2', status: 'active', role: 'member' },
+      ],
+    });
+
+    await expect(assignFreedPlaces(tx, 'e1', now)).resolves.toEqual(['u2']);
   });
 
   it('as many places as were freed, in the order they wait', async () => {

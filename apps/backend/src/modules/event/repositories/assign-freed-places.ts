@@ -58,7 +58,7 @@ export async function assignFreedPlaces(
   const memberships = event.groupId
     ? await tx.groupMember.findMany({
         where: { groupId: event.groupId, userId: { in: userIds } },
-        select: { userId: true, status: true },
+        select: { userId: true, status: true, role: true },
       })
     : [];
   const participationOf = new Map(
@@ -67,7 +67,16 @@ export async function assignFreedPlaces(
   const membershipOf = new Map(
     memberships.map(({ userId, status }) => [userId, status]),
   );
-  let waiting: Waiter[] = userIds.map((userId) => ({
+  // who manages the event doesn't wait (`decideWaitlist`), though they may have got the group
+  // while they did
+  const managerIds = new Set([
+    event.organizerUserId,
+    ...memberships
+      .filter(({ status, role }) => status === 'active' && role === 'admin')
+      .map(({ userId }) => userId),
+  ]);
+  const joinable = userIds.filter((userId) => !managerIds.has(userId));
+  let waiting: Waiter[] = joinable.map((userId) => ({
     userId,
     existingStatus: participationOf.get(userId) ?? null,
     isOutsideGroup: isOutsideGroup(

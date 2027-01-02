@@ -1071,6 +1071,7 @@ describe('EventRepository: the waitlist is told again once the event is full (re
       groupId: null,
     } as never);
     prisma.participation.findUnique.mockResolvedValue(null);
+    prisma.eventWaitlist.findMany.mockResolvedValue([]);
     prisma.participation.findMany.mockResolvedValue([
       { userId: 'u5', status: 'pending' },
     ] as never);
@@ -1167,6 +1168,26 @@ describe('EventRepository: the waitlist is told again once the event is full (re
       assignNow,
     );
     expect(prisma.eventWaitlist.updateMany).toHaveBeenCalledWith(rearmed);
+  });
+
+  // the place stood free in the last day before the start, when nobody gets it by themselves
+  it('moved further away, the event gives a place that stood free to who waits', async () => {
+    const prisma = setup([5, 5]);
+    prisma.eventWaitlist.findMany.mockResolvedValue([
+      { userId: 'u7' },
+    ] as never);
+    prisma.eventWaitlist.deleteMany.mockResolvedValue({ count: 1 });
+    prisma.participation.findMany.mockResolvedValue([]);
+    await expect(
+      new EventRepository(prisma, premiumOn).updateEvent(
+        'e1',
+        () => ({
+          ok: true,
+          data: { startsAt: new Date('2026-10-25T16:00:00.000Z') },
+        }),
+        assignNow,
+      ),
+    ).resolves.toMatchObject({ ok: true, assigned: ['u7'] });
   });
 
   // #556: the people off the app fill places like a join does

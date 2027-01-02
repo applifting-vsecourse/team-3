@@ -15,6 +15,10 @@ describe('AccountRepository.deleteAccount (B-080, #64)', () => {
       run: (tx: PrismaService) => Promise<unknown>,
     ) => run(prisma)) as never);
     prisma.user.updateMany.mockResolvedValue({ count: 1 });
+    prisma.user.findUnique.mockResolvedValue({
+      photoImageKey: null,
+      deletedAt: null,
+    } as never);
     prisma.participation.findMany.mockResolvedValue([
       { eventId: 'e1' },
     ] as never);
@@ -118,6 +122,16 @@ describe('AccountRepository.deleteAccount (B-080, #64)', () => {
         deletedAt: now,
       }),
     });
+  });
+
+  // the unique e-mail changes, which locks the row as FOR UPDATE: whoever gives this account a
+  // place holds the event and waits for the row, so the event comes first
+  it('anonymizes the row only with the events locked', async () => {
+    await repository.deleteAccount('u1', now);
+
+    expect(prisma.user.updateMany.mock.invocationCallOrder[0]!).toBeGreaterThan(
+      prisma.$executeRaw.mock.invocationCallOrder[1]!,
+    );
   });
 
   it('gives up places and requests on events not started yet, past ones stay', async () => {
@@ -325,15 +339,16 @@ describe('AccountRepository.deleteAccount (B-080, #64)', () => {
 
     prisma.user.findUnique.mockResolvedValue({
       photoImageKey: 'img-1',
+      deletedAt: now,
     } as never);
-    prisma.user.updateMany.mockResolvedValue({ count: 0 });
     await repository.deleteAccount('u1', now);
     expect(prisma.uploadedImage.delete).not.toHaveBeenCalled();
   });
 
-  it('writes nothing more when the account was deleted meanwhile', async () => {
-    prisma.user.updateMany.mockResolvedValue({ count: 0 });
+  it('writes nothing when the account was deleted meanwhile', async () => {
+    prisma.user.findUnique.mockResolvedValue({ deletedAt: now } as never);
     await expect(repository.deleteAccount('u1', now)).resolves.toBeNull();
+    expect(prisma.user.updateMany).not.toHaveBeenCalled();
     expect(prisma.session.deleteMany).not.toHaveBeenCalled();
     expect(prisma.participation.updateMany).not.toHaveBeenCalled();
   });

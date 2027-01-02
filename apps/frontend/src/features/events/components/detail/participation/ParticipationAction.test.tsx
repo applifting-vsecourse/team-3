@@ -1003,7 +1003,9 @@ describe("ParticipationAction: waiting for a place", () => {
       "href",
       "/login?from=%2Fakce%2Fe1%3Fcekat%3D1",
     )
-    expect(screen.getByText("Akce je plná. Až se místo uvolní, dáme ti vědět.")).toBeInTheDocument()
+    expect(
+      screen.getByText(/^Akce je plná\. .* Dostane ho, kdo se přihlásí první\.$/),
+    ).toBeInTheDocument()
     // who already has a place or a request still gets back to it
     expect(screen.getByRole("link", { name: "Přihlas se k účtu" })).toBeInTheDocument()
     expect(waitlist.onJoin).not.toHaveBeenCalled()
@@ -1013,7 +1015,9 @@ describe("ParticipationAction: waiting for a place", () => {
     const waitlist = await renderWaitlist(full)
 
     expect(screen.queryByRole("button", { name: "Plno" })).not.toBeInTheDocument()
-    expect(screen.getByText("Akce je plná. Až se místo uvolní, dáme ti vědět.")).toBeInTheDocument()
+    expect(
+      screen.getByText(/^Akce je plná\. .* Dostane ho, kdo se přihlásí první\.$/),
+    ).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Podobné akce v okolí" })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole("button", { name: "Čekat na místo" }))

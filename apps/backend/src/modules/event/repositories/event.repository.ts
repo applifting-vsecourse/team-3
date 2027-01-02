@@ -49,7 +49,6 @@ import {
 } from '@/modules/event/domain/promoted';
 import { summarize } from '@/modules/event/domain/summary';
 import {
-  freesPlace,
   WaitlistDecision,
   waitlistToldBefore,
 } from '@/modules/event/domain/waitlist';
@@ -1099,9 +1098,9 @@ export class EventRepository {
       ) {
         await rearmWaitlistWhenFull(tx, id);
       }
-      const assigned = freesPlace(event, decision.data)
-        ? await assignFreedPlaces(tx, id, now)
-        : [];
+      // whatever changed: a place that stood free in the last day before the start goes to the
+      // waitlist once the event is moved further away
+      const assigned = await assignFreedPlaces(tx, id, now);
       return { ...decision, assigned };
     });
   }

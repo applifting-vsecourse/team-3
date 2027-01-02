@@ -547,17 +547,17 @@ const main = async (): Promise<void> => {
       },
     );
 
+    const waiters = [user('waiter-1'), user('waiter-2'), user('waiter-3')];
+    // from a user with no events yet: the organizer is at the hourly limit
+    const host = user('host');
     await step(
       'two people leave a full event at once: the two who waited get the places',
       async () => {
-        const waiters = [user('waiter-1'), user('waiter-2'), user('waiter-3')];
         await Promise.all([
           signUpAndVerify(waiters[0], 'Nina Náhradní', config.frontendUrl),
           signUpAndVerify(waiters[1], 'Oto Náhradní', config.frontendUrl),
           signUpAndVerify(waiters[2], 'Pavla Náhradní', config.frontendUrl),
         ]);
-        // from a user with no events yet: the organizer is at the hourly limit
-        const host = user('host');
         await signUpAndVerify(host, 'Hana Hostitelka', config.frontendUrl);
         for (let round = 1; round <= RACE_ROUNDS; round++) {
           const created = await host.request('POST', '/api/events', {
@@ -622,6 +622,86 @@ const main = async (): Promise<void> => {
               `round ${round} (leaving answered ${statusesOf(left)}): expected the first two waiters in and the third waiting, got in: ${emailsOf(approved)}, waiting: ${emailsOf(waiting)}`,
             );
           }
+        }
+      },
+    );
+
+    await step(
+      'a place is freed for somebody who is deleting the account: neither request fails',
+      async () => {
+        const created = await host.request('POST', '/api/events', {
+          title: 'Souběh se smazáním účtu',
+          activityId: activity.id,
+          localityId: locality.id,
+          lat: locality.lat,
+          lng: locality.lng,
+          address: 'Testovací 1',
+          startsAt: new Date(Date.now() + 3 * DAY_MS).toISOString(),
+          minParticipants: 1,
+          maxParticipants: 1,
+          approvalMode: 'open',
+        });
+        expectStatus('create event', created, 201);
+        const raceId = String(field(created.json, 'id') ?? '');
+        const path = `/api/events/${raceId}`;
+        expectStatus(
+          'join',
+          await participant.request('POST', `${path}/participation`, {}),
+          200,
+        );
+        const leaver = waiters[0];
+        expectStatus(
+          'wait for a place',
+          await leaver.request('POST', `${path}/waitlist`),
+          200,
+        );
+        /** How many transactions wait for a row lock on an event right now. */
+        const waitingForEvent = async (): Promise<number> => {
+          const [row] = await prisma.$queryRaw<{ count: number }[]>`
+            SELECT count(*)::int AS count FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'
+              AND query LIKE '%FROM "event" WHERE%FOR UPDATE%'`;
+          return row?.count ?? 0;
+        };
+        const untilWaiting = async (count: number): Promise<void> => {
+          for (let attempt = 0; attempt < 60; attempt++) {
+            if ((await waitingForEvent()) >= count) return;
+            await new Promise((resolve) => setTimeout(resolve, 50));
+          }
+          throw new StepFailed(
+            `${count} requests must wait for the event's lock`,
+          );
+        };
+        // the event is held until both wait for it, the one giving the place away first
+        const requests = await prisma.$transaction(
+          async (tx) => {
+            await tx.$executeRaw`SELECT 1 FROM "event" WHERE "id" = ${raceId} FOR UPDATE`;
+            const leaving = participant.request(
+              'DELETE',
+              `${path}/participation`,
+            );
+            await untilWaiting(1);
+            const deleting = leaver.request('DELETE', '/api/me', {
+              password: PASSWORD,
+            });
+            await untilWaiting(2);
+            return [leaving, deleting];
+          },
+          { timeout: 10_000 },
+        );
+        const [left, deleted] = await Promise.all(requests);
+        expectStatus('leave the event', left, 200);
+        expectStatus('delete account', deleted, 204);
+        const [approved, waiting] = await Promise.all([
+          prisma.participation.count({
+            where: { eventId: raceId, status: 'approved' },
+          }),
+          prisma.eventWaitlist.count({ where: { eventId: raceId } }),
+        ]);
+        if (approved !== 0 || waiting !== 0) {
+          throw new StepFailed(
+            `expected an empty event, got ${approved} approved and ${waiting} waiting`,
+          );
         }
       },
     );
