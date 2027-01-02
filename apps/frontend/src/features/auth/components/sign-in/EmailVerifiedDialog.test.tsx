@@ -107,6 +107,15 @@ describe("EmailVerifiedDialog", () => {
     expect(screen.getByRole("dialog", { name: "E-mail je ověřený" })).toBeInTheDocument()
   })
 
+  it("is a panel when it asks for an e-mail, otherwise a short question", async () => {
+    const { unmount } = await renderDialog({ result: { error: "TOKEN_EXPIRED" }, user: null })
+    expect(await screen.findByRole("dialog")).toHaveAttribute("data-shape", "panel")
+    unmount()
+
+    await renderDialog({ result: { error: "TOKEN_EXPIRED" } })
+    expect(await screen.findByRole("dialog")).toHaveAttribute("data-shape", "question")
+  })
+
   it("an expired email-change link on Nastavení points to the form under it (QA-A136)", async () => {
     await renderDialog({
       url: "/profil/nastaveni",
@@ -224,6 +233,26 @@ describe("EmailVerifiedDialog", () => {
     expect(request.email).toBe("jana@example.com")
     expect(new URL(request.callbackURL!).searchParams.get("from")).toBe("/akce/e1?obsazenost=chybi")
     expect(await screen.findByRole("status")).toHaveTextContent("Pokud e-mail čeká na ověření")
+  })
+
+  it("stays open while the new link is being sent: its failure shows only there", async () => {
+    let fail: (error: Error) => void = vi.fn()
+    vi.mocked(authClient.sendVerificationEmail).mockReturnValueOnce(
+      new Promise((_, reject) => {
+        fail = reject
+      }),
+    )
+    await renderDialog({ result: { error: "TOKEN_EXPIRED" }, user: null })
+    await userEvent.type(screen.getByLabelText("E-mail k ověření"), "jana@example.com")
+    await userEvent.click(screen.getByRole("button", { name: "Poslat odkaz znovu" }))
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Zavřít" })).toBeDisabled())
+    await userEvent.keyboard("{Escape}")
+    expect(screen.getByRole("dialog")).toBeInTheDocument()
+
+    fail(new Error("Zkontroluj připojení a zkus to znovu."))
+    expect(await screen.findByRole("alert")).toHaveTextContent("Zkontroluj připojení")
+    expect(screen.getByRole("button", { name: "Zavřít" })).toBeEnabled()
   })
 
   it("shows resend failure and allows another attempt", async () => {

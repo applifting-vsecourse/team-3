@@ -11,6 +11,10 @@ import {
 } from "@/features/reports/components/ReportDialog"
 
 const { api } = vi.hoisted(() => ({ api: { post: vi.fn() } }))
+// leaving the page with unsaved text is FormDialog's own test; here there is no router
+vi.mock("@/hooks/useConfirmLeave", () => ({
+  useConfirmLeave: () => ({ isAsking: false, stay: vi.fn(), leave: vi.fn() }),
+}))
 vi.mock("@/lib/api-client", () => ({ api }))
 
 const renderDialog = () =>

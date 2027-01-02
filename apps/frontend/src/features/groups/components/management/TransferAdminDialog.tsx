@@ -47,14 +47,13 @@ export function TransferAdminDialog({
   return (
     <Dialog
       open={isOpen}
+      isSending={isPending}
       onOpenChange={(isNowOpen) => {
-        // closing while it's on its way would hide whether it went through (review #262)
-        if (!isNowOpen && isPending) return
         if (!isNowOpen) setPickedId(null)
         onOpenChange(isNowOpen)
       }}
     >
-      <DialogContent>
+      <DialogContent shape="panel">
         <DialogHeader>
           <DialogTitle>Předat správcovství?</DialogTitle>
           <DialogDescription>
@@ -66,7 +65,6 @@ export function TransferAdminDialog({
             aria-label="Komu předat správcovství"
             value={pickedId ?? ""}
             onValueChange={setPickedId}
-            className="max-h-72 overflow-y-auto"
           >
             {candidates.map((candidate) => (
               <div

@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -152,6 +153,58 @@ describe("PlusDialog: HobbyHub Plus where a paid feature is reached (Figma T-04,
     await userEvent.click(screen.getByRole("button", { name: "Hledat dál" }))
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
     expect(onPaid).toHaveBeenCalledTimes(1)
+  })
+
+  describe("opened by the page's own button too, not only by its trigger (#354)", () => {
+    const Page = ({ onPaid }: { onPaid?: () => void }) => {
+      const [opener, setOpener] = useState<HTMLElement | null>(null)
+      return (
+        <>
+          <button onClick={(event) => setOpener(event.currentTarget)}>Přidat</button>
+          <PlusDialog
+            viewerId="u1"
+            context="partners"
+            trigger={<Button type="button">Zobrazit tarify</Button>}
+            opener={opener}
+            onClose={() => setOpener(null)}
+            onPaid={onPaid}
+            continueLabel="Hledat dál"
+          />
+        </>
+      )
+    }
+    const renderPage = (onPaid?: () => void) =>
+      renderWithRouter(
+        <QueryClientProvider client={new QueryClient()}>
+          <Page onPaid={onPaid} />
+        </QueryClientProvider>,
+      )
+
+    it("pays the same way and tells the page it closed", async () => {
+      const onPaid = vi.fn()
+      await renderPage(onPaid)
+      await userEvent.click(screen.getByRole("button", { name: "Přidat" }))
+      await userEvent.click(await screen.findByRole("button", { name: "Pořídit Plus" }))
+      await payWithTestCard()
+
+      expect(await screen.findByRole("heading", { name: "Zaplaceno" })).toBeVisible()
+      await userEvent.click(screen.getByRole("button", { name: "Hledat dál" }))
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+      expect(onPaid).toHaveBeenCalledTimes(1)
+    })
+
+    it("Esc gives the focus back to whichever of the two opened it", async () => {
+      await renderPage()
+
+      for (const name of ["Přidat", "Zobrazit tarify", "Přidat"]) {
+        await userEvent.click(screen.getByRole("button", { name }))
+        await screen.findByRole("dialog", { name: "HobbyHub Plus" })
+        await userEvent.keyboard("{Escape}")
+
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+        await waitFor(() => expect(screen.getByRole("button", { name })).toHaveFocus())
+      }
+    })
   })
 
   it("closed without paying, the page has nothing to refresh", async () => {

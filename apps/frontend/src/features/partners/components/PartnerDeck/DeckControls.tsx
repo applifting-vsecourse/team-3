@@ -13,6 +13,8 @@ const SOFT_DISABLED = "aria-disabled:cursor-not-allowed aria-disabled:opacity-50
 type DeckControlsProps = {
   hasCard: boolean
   canRequest: boolean
+  /** At the limit „Přidat“ opens the HobbyHub Plus dialog, so it isn't a disabled button. */
+  canOfferPlus: boolean
   canUndo: boolean
   /** Requests left today. */
   left: number
@@ -34,6 +36,7 @@ type DeckControlsProps = {
  */
 export function DeckControls({ skipButtonRef, requestButtonRef, ...props }: DeckControlsProps) {
   const isAtLimit = props.hasCard && !props.canRequest
+  const doesOpenPlus = isAtLimit && props.canOfferPlus
   const leftLabel = requestsLeftLabel(props.left)
   return (
     <div
@@ -66,7 +69,8 @@ export function DeckControls({ skipButtonRef, requestButtonRef, ...props }: Deck
           type="button"
           ref={requestButtonRef}
           className={`min-h-12 ${SOFT_DISABLED}`}
-          aria-disabled={!props.canRequest}
+          aria-disabled={!props.canRequest && !doesOpenPlus}
+          aria-haspopup={doesOpenPlus ? "dialog" : undefined}
           aria-describedby={isAtLimit ? props.limitId : undefined}
           onClick={props.onRequest}
         >
