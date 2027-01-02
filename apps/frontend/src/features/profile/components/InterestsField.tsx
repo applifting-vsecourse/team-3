@@ -7,15 +7,19 @@ import type { Activity, ActivityCategory } from "@/lib/catalog/catalogSchemas"
 
 import type { ProfileInput } from "@/features/profile/api/profileSchemas"
 
+import { InterestsCard } from "./InterestsCard"
 import { PickedInterests } from "./PickedInterests"
 
-/** What the interest picker gets: the catalog, what is picked and how to (un)pick one. */
+/** What „Upravit“ on the Zájmy card gets: the catalog, what is picked and how to change it. */
 export type InterestChoice = {
   categories: ActivityCategory[]
-  selected: string[]
+  picked: { id: string; name: string }[]
+  /** As many as the API takes. */
+  limit: number
   /** While the profile saves. */
   isDisabled: boolean
   onToggle: (activity: Activity) => void
+  onRemove: (id: string) => void
 }
 
 /** As many as the API takes (profileInputSchema). */
@@ -25,7 +29,7 @@ type InterestsFieldProps = {
   control: Control<ProfileInput>
   categories: ActivityCategory[]
   nameOf: (id: string) => string | undefined
-  /** A picker by category in place of the search. */
+  /** /profil/upravit: „Upravit“ with a dialog on a card, in place of the search. */
   interestChoice?: (choice: InterestChoice) => ReactNode
   isDisabled: boolean
 }
@@ -41,62 +45,64 @@ export function InterestsField({
     <FormField
       control={control}
       name="interestIds"
-      render={({ field }) => (
-        <FormItem>
-          {interestChoice ? (
-            // the picker is no single control, so a heading names it, not a <label>
-            <p className="text-sm leading-none font-medium">Zájmy</p>
-          ) : (
-            <>
-              <FormLabel>Zájmy</FormLabel>
-              <FormControl>
-                <ActivityCombobox
-                  categories={categories}
-                  value=""
-                  disabled={isDisabled || field.value.length >= MAX_INTERESTS}
-                  onChange={(id) => {
-                    if (!field.value.includes(id)) field.onChange([...field.value, id])
-                  }}
-                />
-              </FormControl>
-            </>
-          )}
-          {field.value.length ? (
-            <PickedInterests
-              interests={field.value.map((id) => ({ id, name: nameOf(id) ?? "Aktivita" }))}
-              onRemove={(id) => field.onChange(field.value.filter((current) => current !== id))}
-            />
-          ) : (
-            <p className="text-sm text-muted-foreground">Vyber aktivity, které tě zajímají.</p>
-          )}
-          {/* a pick over the limit does nothing, so say why — here by the picked ones, not under
-              a picker several screens long (review #419) */}
-          {field.value.length >= MAX_INTERESTS ? (
-            <p
-              role="status"
-              className="text-sm text-muted-foreground"
-            >
-              Víc než {MAX_INTERESTS} zájmů vybrat nejde. Některý odeber a pak přidej jiný.
-            </p>
-          ) : null}
-          {/* PO 26. 11.: the same choice by category and activity as in the onboarding;
-              locked while saving, so no pick is lost when the saved profile comes back */}
-          {interestChoice?.({
-            categories,
-            selected: field.value,
-            isDisabled,
-            onToggle: (activity) =>
-              field.onChange(
-                field.value.includes(activity.id)
-                  ? field.value.filter((current) => current !== activity.id)
-                  : field.value.length < MAX_INTERESTS
-                    ? [...field.value, activity.id]
-                    : field.value,
-              ),
-          })}
-          <FormMessage />
-        </FormItem>
-      )}
+      render={({ field }) => {
+        const picked = field.value.map((id) => ({ id, name: nameOf(id) ?? "Aktivita" }))
+        const isFull = field.value.length >= MAX_INTERESTS
+        const remove = (id: string) =>
+          field.onChange(field.value.filter((current) => current !== id))
+        const add = (id: string) => {
+          if (!isFull && !field.value.includes(id)) field.onChange([...field.value, id])
+        }
+        if (interestChoice) {
+          return (
+            <FormItem>
+              <InterestsCard
+                picked={picked}
+                edit={interestChoice({
+                  categories,
+                  picked,
+                  limit: MAX_INTERESTS,
+                  isDisabled,
+                  onToggle: ({ id }) => (field.value.includes(id) ? remove(id) : add(id)),
+                  onRemove: remove,
+                })}
+              />
+              <FormMessage />
+            </FormItem>
+          )
+        }
+        return (
+          <FormItem>
+            <FormLabel>Zájmy</FormLabel>
+            <FormControl>
+              <ActivityCombobox
+                categories={categories}
+                value=""
+                disabled={isDisabled || isFull}
+                onChange={add}
+              />
+            </FormControl>
+            {picked.length ? (
+              <PickedInterests
+                interests={picked}
+                onRemove={remove}
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">Vyber aktivity, které tě zajímají.</p>
+            )}
+            {/* a pick over the limit does nothing, so say why */}
+            {isFull ? (
+              <p
+                role="status"
+                className="text-sm text-muted-foreground"
+              >
+                Víc než {MAX_INTERESTS} zájmů vybrat nejde. Některý odeber a pak přidej jiný.
+              </p>
+            ) : null}
+            <FormMessage />
+          </FormItem>
+        )
+      }}
     />
   )
 }
