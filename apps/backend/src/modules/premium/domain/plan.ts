@@ -20,13 +20,14 @@ export const PRODUCTS = ['plus', 'plus_year', 'topping', 'promotion'] as const;
 export type Product = (typeof PRODUCTS)[number];
 
 /**
- * Kč, whole crowns. A proposal for the PO (#354), in one place. A promotion reaches up to 200
- * people with an upozornění, so it costs more than a topping; a month of Plus holds one. A year
- * of Plus costs ten months („2 měsíce zdarma“, as Spotify, Strava and Duolingo price theirs).
+ * Kč, whole crowns, by the team's pricing model. A promotion reaches up to 200 people with an
+ * upozornění, so it costs more than a topping. A month of Plus costs more than one promotion and
+ * less than what it holds bought one by one. A year costs ten months („2 měsíce zdarma“, as
+ * Spotify, Strava and Duolingo price theirs). A payment keeps the amount it was created with.
  */
 export const PRICES: Record<Product, number> = {
-  plus: 99,
-  plus_year: 990,
+  plus: 149,
+  plus_year: 1490,
   topping: 49,
   promotion: 99,
 };

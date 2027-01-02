@@ -14,7 +14,7 @@ vi.mock("@/lib/api-client", () => ({
 }))
 
 const plans = {
-  prices: { plus: 99, plus_year: 990, topping: 49, promotion: 99 },
+  prices: { plus: 149, plus_year: 1490, topping: 49, promotion: 99 },
   plusToppingsPerMonth: 3,
   plusPromotionsPerMonth: 1,
   promotionDays: 3,
@@ -33,7 +33,7 @@ const refusal = (code: string, message: string) => ({
 const payment = (status: "pending" | "confirmed", product = "topping") => ({
   id: "p1",
   product,
-  amount: product === "plus" ? 99 : product === "plus_year" ? 990 : 49,
+  amount: product === "plus" ? 149 : product === "plus_year" ? 1490 : 49,
   status,
   eventId: null,
   createdAt: "2026-11-29T10:00:00.000Z",
@@ -178,7 +178,7 @@ describe("PaymentPage: the simulated payment (#354)", () => {
     confirm = () => paid("plus")
     await renderPage({ product: "plus" })
     await fillCard()
-    await userEvent.click(screen.getByRole("button", { name: "Zaplatit 99 Kč" }))
+    await userEvent.click(screen.getByRole("button", { name: "Zaplatit 149 Kč" }))
 
     expect(
       await screen.findByText("Plus máš do 29. 12. 2026. Zbývají 3 topování. Zbývá 1 promování."),
@@ -187,7 +187,7 @@ describe("PaymentPage: the simulated payment (#354)", () => {
     expect(api.post).toHaveBeenCalledWith("payments", { json: { product: "plus" } })
   })
 
-  it("a year of Plus: 990 Kč a year, 12 months from paying, and the e-mail is promised (#354)", async () => {
+  it("a year of Plus: 1 490 Kč a year, 12 months from paying, and the e-mail is promised (#354)", async () => {
     confirm = () => paid("plus_year")
     api.post.mockImplementation((url: string) =>
       url === "payments" ? answer(payment("pending", "plus_year")) : confirm(),
@@ -197,7 +197,7 @@ describe("PaymentPage: the simulated payment (#354)", () => {
     expect(await screen.findByRole("heading", { name: "Tarif Plus na rok" })).toBeVisible()
     expect(screen.getByText("Platí rok od zaplacení, sám se neobnoví")).toBeVisible()
     await fillCard()
-    await userEvent.click(screen.getByRole("button", { name: "Zaplatit 990\u00a0Kč" }))
+    await userEvent.click(screen.getByRole("button", { name: "Zaplatit 1\u00a0490\u00a0Kč" }))
 
     expect(
       await screen.findByText("Plus máš do 29. 11. 2027. Zbývají 3 topování. Zbývá 1 promování."),
@@ -216,7 +216,7 @@ describe("PaymentPage: the simulated payment (#354)", () => {
       "aria-checked",
       "true",
     )
-    await userEvent.click(screen.getByRole("radio", { name: "Ročně · 990\u00a0Kč" }))
+    await userEvent.click(screen.getByRole("radio", { name: "Ročně · 1\u00a0490\u00a0Kč" }))
     expect(onPlusProductChange).toHaveBeenCalledWith("plus_year")
   })
 
@@ -224,10 +224,10 @@ describe("PaymentPage: the simulated payment (#354)", () => {
     confirm = () => ({ json: () => new Promise(() => undefined) })
     await renderPage({ product: "plus", onPlusProductChange: vi.fn() })
     await fillCard()
-    await userEvent.click(screen.getByRole("button", { name: "Zaplatit 99\u00a0Kč" }))
+    await userEvent.click(screen.getByRole("button", { name: "Zaplatit 149\u00a0Kč" }))
 
     await waitFor(() =>
-      expect(screen.getByRole("radio", { name: "Ročně · 990\u00a0Kč" })).toBeDisabled(),
+      expect(screen.getByRole("radio", { name: "Ročně · 1\u00a0490\u00a0Kč" })).toBeDisabled(),
     )
     expect(screen.getByRole("radio", { name: "Měsíčně" })).toBeDisabled()
   })
@@ -253,7 +253,7 @@ describe("PaymentPage: the simulated payment (#354)", () => {
     )
     const view = await renderWithRouter(page("plus"))
     await fillCard("4000000000000002")
-    await userEvent.click(screen.getByRole("button", { name: "Zaplatit 99\u00a0Kč" }))
+    await userEvent.click(screen.getByRole("button", { name: "Zaplatit 149\u00a0Kč" }))
     expect(await screen.findByText("Banka platbu zamítla. Zkus jinou kartu.")).toBeVisible()
 
     view.rerender(page("plus_year"))
@@ -261,7 +261,7 @@ describe("PaymentPage: the simulated payment (#354)", () => {
     const number = screen.getByLabelText("Číslo karty *")
     await userEvent.clear(number)
     await userEvent.type(number, "4242424242424242")
-    await userEvent.click(screen.getByRole("button", { name: "Zaplatit 990\u00a0Kč" }))
+    await userEvent.click(screen.getByRole("button", { name: "Zaplatit 1\u00a0490\u00a0Kč" }))
 
     expect(
       await screen.findByText("Plus máš do 29. 11. 2027. Zbývají 3 topování. Zbývá 1 promování."),

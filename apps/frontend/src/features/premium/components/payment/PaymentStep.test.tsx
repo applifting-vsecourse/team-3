@@ -16,7 +16,7 @@ vi.mock("@/lib/api-client", () => ({
 
 const NB = " "
 const plans = {
-  prices: { plus: 99, plus_year: 990, topping: 49, promotion: 199 },
+  prices: { plus: 149, plus_year: 1490, topping: 49, promotion: 199 },
   plusToppingsPerMonth: 3,
   plusPromotionsPerMonth: 1,
   promotionDays: 3,
@@ -67,14 +67,14 @@ describe("PaymentStep: the payment inside the dialog (Figma T-04p)", () => {
       </QueryClientProvider>,
     )
 
-    expect(await screen.findByRole("radio", { name: `Ročně · 990${NB}Kč` })).toBeEnabled()
+    expect(await screen.findByRole("radio", { name: `Ročně · 1${NB}490${NB}Kč` })).toBeEnabled()
     await userEvent.type(screen.getByLabelText("Číslo karty *"), "4242424242424242")
     await userEvent.type(screen.getByLabelText("Platnost *"), "1234")
     await userEvent.type(screen.getByLabelText("CVC *"), "123")
-    await userEvent.click(screen.getByRole("button", { name: `Zaplatit 99${NB}Kč` }))
+    await userEvent.click(screen.getByRole("button", { name: `Zaplatit 149${NB}Kč` }))
 
     await waitFor(() =>
-      expect(screen.getByRole("radio", { name: `Ročně · 990${NB}Kč` })).toBeDisabled(),
+      expect(screen.getByRole("radio", { name: `Ročně · 1${NB}490${NB}Kč` })).toBeDisabled(),
     )
     expect(screen.getByRole("radio", { name: "Měsíčně" })).toBeDisabled()
   })

@@ -19,7 +19,7 @@ vi.mock("@/lib/api-client", () => ({
 
 const NB = " "
 const plans = {
-  prices: { plus: 99, plus_year: 990, topping: 49, promotion: 199 },
+  prices: { plus: 149, plus_year: 1490, topping: 49, promotion: 199 },
   plusToppingsPerMonth: 3,
   plusPromotionsPerMonth: 1,
   promotionDays: 3,
@@ -49,7 +49,7 @@ const answer = (body: unknown) => ({ json: () => Promise.resolve(body) })
 const payment = (state: "pending" | "confirmed") => ({
   id: "p1",
   product: "plus",
-  amount: 99,
+  amount: 149,
   status: state,
   eventId: null,
   createdAt: "2026-12-07T10:00:00.000Z",
@@ -114,7 +114,7 @@ const payWithTestCard = async () => {
   await userEvent.type(await screen.findByLabelText("Číslo karty *"), "4242424242424242")
   await userEvent.type(screen.getByLabelText("Platnost *"), "1234")
   await userEvent.type(screen.getByLabelText("CVC *"), "123")
-  await userEvent.click(screen.getByRole("button", { name: `Zaplatit 99${NB}Kč` }))
+  await userEvent.click(screen.getByRole("button", { name: `Zaplatit 149${NB}Kč` }))
 }
 
 describe("PlusDialog: HobbyHub Plus where a paid feature is reached (Figma T-04, PO 7. 12.)", () => {
@@ -125,7 +125,7 @@ describe("PlusDialog: HobbyHub Plus where a paid feature is reached (Figma T-04,
     const dialog = await screen.findByRole("dialog", { name: "HobbyHub Plus" })
     expect(dialog).toHaveAccessibleDescription("S Plus přidáš až 50 lidí denně místo 3.")
     const card = within(dialog).getByRole("region", { name: "Tarif Plus" })
-    expect(card).toHaveTextContent(/99\sKč\s+měsíčně/)
+    expect(card).toHaveTextContent(/149\sKč\s+měsíčně/)
     expect(within(card).getByText("Pro organizátory")).toBeVisible()
     expect(within(card).getByText("Až 50 nových lidí denně v Najdi parťáka")).toBeVisible()
     expect(within(card).getByText("Další topování za 49 Kč, promování za 199 Kč")).toBeVisible()

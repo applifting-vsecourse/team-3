@@ -7,7 +7,7 @@ describe('composePaymentEmail (#354)', () => {
   it('a year of Plus: what, how much and until when, simulated', () => {
     const { subject, email } = composePaymentEmail({
       product: 'plus_year',
-      amount: 990,
+      amount: 1490,
       confirmedAt,
       plusValidUntil: new Date('2027-12-06T10:00:00.000Z'),
       profileUrl,
@@ -16,14 +16,14 @@ describe('composePaymentEmail (#354)', () => {
     expect(subject).toBe('Platba proběhla: Tarif Plus na rok');
     expect(email.heading).toBe('Platba proběhla');
     expect(email.paragraphs[0]).toBe(
-      'Díky, máme zaplaceno: Tarif Plus na rok za 990 Kč. Plus máš do 6. 12. 2027.',
+      'Díky, máme zaplaceno: Tarif Plus na rok za 1 490 Kč. Plus máš do 6. 12. 2027.',
     );
     expect(email.paragraphs.join(' ')).toContain(
       'Testovací platba, peníze se nestrhly.',
     );
     expect(email.details).toEqual([
       { label: 'Co', value: 'Tarif Plus na rok' },
-      { label: 'Částka', value: '990 Kč' },
+      { label: 'Částka', value: '1 490 Kč' },
       { label: 'Zaplaceno', value: 'ne 6. 12. 2026 v 11:00' },
       { label: 'Plus platí do', value: '6. 12. 2027' },
     ]);

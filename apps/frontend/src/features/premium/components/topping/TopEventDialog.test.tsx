@@ -19,7 +19,7 @@ vi.mock("@/lib/api-client", () => ({
 vi.mock("sonner", () => ({ toast }))
 
 const plans = {
-  prices: { plus: 99, plus_year: 990, topping: 49, promotion: 99 },
+  prices: { plus: 149, plus_year: 1490, topping: 49, promotion: 99 },
   plusToppingsPerMonth: 3,
   plusPromotionsPerMonth: 1,
   promotionDays: 3,
@@ -252,7 +252,7 @@ describe("TopEventDialog (#69, PO 29. 11.)", () => {
 
     const dialog = await screen.findByRole("dialog", { name: "Topovat akci" })
     expect(
-      await within(dialog).findByRole("button", { name: "Pořídit Plus · 99 Kč měsíčně" }),
+      await within(dialog).findByRole("button", { name: "Pořídit Plus · 149 Kč měsíčně" }),
     ).toBeInTheDocument()
     expect(
       within(dialog).getByRole("button", { name: "Koupit 1 topování · 49 Kč" }),
@@ -361,7 +361,7 @@ describe("TopEventDialog (#69, PO 29. 11.)", () => {
     await userEvent.click(within(offer).getByRole("radio", { name: /^Ročně/ }))
     await userEvent.click(within(offer).getByRole("button", { name: "Pořídit Plus" }))
     expect(await screen.findByRole("heading", { name: "Pořídit Plus" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Zaplatit 990 Kč" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Zaplatit 1 490 Kč" })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole("button", { name: "Zpět" }))
     expect(await screen.findByRole("dialog", { name: "HobbyHub Plus" })).toBeInTheDocument()
@@ -582,7 +582,7 @@ describe("TopEventDialog: promování (#104, US-15)", () => {
     // while buying the tabs step aside: switching them can't drop the payment (review #727)
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument()
     await fillCard()
-    await userEvent.click(screen.getByRole("button", { name: "Zaplatit 99 Kč" }))
+    await userEvent.click(screen.getByRole("button", { name: "Zaplatit 149 Kč" }))
 
     expect(
       await screen.findByText("Plus máš do 7. 1. 2027. Zbývají 3 topování. Zbývá 1 promování."),

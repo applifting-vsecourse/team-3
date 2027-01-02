@@ -11,7 +11,7 @@ const { api } = vi.hoisted(() => ({ api: { get: vi.fn() } }))
 vi.mock("@/lib/api-client", () => ({ api }))
 
 const plans = {
-  prices: { plus: 99, plus_year: 990, topping: 49, promotion: 99 },
+  prices: { plus: 149, plus_year: 1490, topping: 49, promotion: 99 },
   plusToppingsPerMonth: 3,
   toppingDays: 7,
   plusPromotionsPerMonth: 1,
