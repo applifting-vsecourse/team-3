@@ -284,6 +284,18 @@ describe('PartnerService.request („Přidat“, #84)', () => {
     });
   });
 
+  it('„Přijmout“ passes its intent on, so a request withdrawn meanwhile isn’t sent anew', async () => {
+    const { friendships, service } = setup();
+    friendships.request.mockResolvedValue('friends');
+
+    await service.request('me', 'other', now, 'accept');
+
+    expect(friendships.request).toHaveBeenCalledWith('me', 'other', now, {
+      source: 'deck',
+      intent: 'accept',
+    });
+  });
+
   it('the friendship module’s daily limit passes through as it is', async () => {
     const { friendships, service } = setup();
     friendships.request.mockRejectedValue(

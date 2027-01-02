@@ -130,6 +130,12 @@ describe("what a card and the deck say (#84)", () => {
     expect(announce("match", a, b)).toBe("Je to shoda: Člověk a.")
   })
 
+  it("says that the next one asked first: the button turns to Přijmout with them", () => {
+    expect(announce("skip", a, partner("b", { hasRequestedMe: true }))).toBe(
+      "Přeskočeno. Další: Člověk b, posílá ti žádost, asi 5 km, 1 společný zájem.",
+    )
+  })
+
   it("reads the next one's mutual friends in the live region (#473)", () => {
     expect(announce("skip", a, partner("b", { mutualFriendsCount: 3 }))).toBe(
       "Přeskočeno. Další: Člověk b, asi 5 km, 1 společný zájem, 3 společní přátelé.",

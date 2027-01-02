@@ -1,7 +1,7 @@
 /**
  * The swipe's numbers (#84, brief › Swipe balíček), pure so they can be tested: the card turns
  * with the drag up to 15°, the stamp fades in until the threshold, and a release decides by
- * distance (30 % of the card's width) or by speed. The buttons and the arrow keys do the same
+ * distance (30 % of the card's width, of a phone's card at most) or by speed. The buttons and the arrow keys do the same
  * (WCAG 2.5.1, 2.5.7): the swipe is a shortcut, never the only way.
  */
 
@@ -11,6 +11,8 @@ export type SwipeDirection = "skip" | "request"
 export const DEAD_ZONE_PX = 8
 const MAX_TILT_DEG = 15
 const COMMIT_SHARE = 0.3
+/** A card on its side is twice as wide; the way to a commit stays the same. */
+const COMMIT_MAX_WIDTH = 400
 const FLICK_SPEED = 0.5 // px/ms
 const FLICK_MIN_PX = 24
 const FLING_MIN_MS = 180
@@ -25,12 +27,14 @@ export const CROSSFADE_MS = 150
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
+const commitPx = (width: number) => COMMIT_SHARE * Math.min(width, COMMIT_MAX_WIDTH)
+
 export const tiltDeg = (dx: number, width: number): number =>
   width > 0 ? clamp((dx / width) * MAX_TILT_DEG, -MAX_TILT_DEG, MAX_TILT_DEG) : 0
 
 /** How far along to a commit, 0 to 1: the stamps' opacity and the next card's growth. */
 export const dragProgress = (dx: number, width: number): number =>
-  width > 0 ? clamp(Math.abs(dx) / (COMMIT_SHARE * width), 0, 1) : 0
+  width > 0 ? clamp(Math.abs(dx) / commitPx(width), 0, 1) : 0
 
 /**
  * Whether the pointer started a sideways drag (`drag`), a vertical scroll the page should keep
@@ -47,7 +51,7 @@ export function releaseDirection(
   vx: number,
   width: number,
 ): SwipeDirection | undefined {
-  const isFar = Math.abs(dx) > COMMIT_SHARE * width
+  const isFar = Math.abs(dx) > commitPx(width)
   const isFlick =
     Math.abs(vx) > FLICK_SPEED && Math.abs(dx) > FLICK_MIN_PX && Math.sign(vx) === Math.sign(dx)
   if (!isFar && !isFlick) return undefined

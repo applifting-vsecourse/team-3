@@ -110,6 +110,9 @@ export function requestsLeftLabel(left: number): string | undefined {
   return left > 0 && left <= REQUESTS_LEFT_SHOWN ? `Dnes ještě ${left} přidání.` : undefined
 }
 
+/** Under „Přijmout“: only new requests count into the day's limit. */
+export const ACCEPTING_IS_FREE = "Přijetí žádosti se do přidání nepočítá."
+
 /** Under the buttons at zero (#473): true about when, no countdown, no false urgency. */
 export const DAILY_LIMIT_REACHED =
   "Na dnešek máš přidáno dost. Další lidi můžeš přidat zítra od 0:00."
@@ -125,11 +128,13 @@ export const isPlusOffered = (plan: "free" | "plus", isPremiumEnabled: boolean) 
 /** Only with the paid plan on (#473, B-071). */
 export const PLUS_LIMIT_HINT = "S tarifem Plus jich přidáš až 50 denně."
 
-/** Who comes next, for the live region: name, distance, events together, what we share, mutual friends. */
+/** Who comes next, for the live region: name, whether they asked first, distance, common ground. */
 const nextOne = (next: Partner | undefined) =>
   next
     ? ` Další: ${[
         next.nickname,
+        // the button already says „Přijmout“, so its reason has to be heard too
+        ...(next.hasRequestedMe ? ["posílá ti žádost"] : []),
         distanceLabel(next.distanceBandKm),
         ...(next.sharedEventsCount > 0 ? [sharedEventsLabel(next.sharedEventsCount)] : []),
         sharedInterestsLabel(next.sharedInterests.length),

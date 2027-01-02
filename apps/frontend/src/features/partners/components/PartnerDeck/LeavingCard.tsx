@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils"
 
 import { PartnerCard } from "@/features/partners/components/PartnerCard"
 import { DeckStamps } from "@/features/partners/components/PartnerDeck/DeckStamps"
+import { DECK_LAYER } from "@/features/partners/lib/deckLayout"
 import { FLY_EASING } from "@/features/partners/lib/deckMotion"
 import type { Leaving } from "@/features/partners/lib/partnerFling"
 
@@ -43,7 +44,8 @@ export function LeavingCard({
       inert
       style={{ transform: leaving.from }}
       className={cn(
-        "hh-deck-card pointer-events-none absolute inset-x-0 top-0 z-20 rounded-2xl",
+        "hh-deck-card pointer-events-none absolute inset-x-0 top-0 z-20 rounded-2xl lg:relative",
+        DECK_LAYER,
         !leaving.isFade && "shadow-lg",
       )}
     >
@@ -51,7 +53,10 @@ export function LeavingCard({
         partner={leaving.partner}
         isInteractive={false}
       />
-      <DeckStamps shown={leaving.direction} />
+      <DeckStamps
+        shown={leaving.direction}
+        isAccepting={leaving.partner.hasRequestedMe}
+      />
     </div>
   )
 }

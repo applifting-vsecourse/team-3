@@ -26,19 +26,25 @@ const card = async (changes: Partial<Partner> = {}) => {
       nameId="name"
     />,
   )
-  return screen.getByRole("article", { name: "Tomáš Novák" })
+  return screen.getByRole("article", { name: changes.nickname ?? "Tomáš Novák" })
 }
 
+it("lets a long nickname wrap without widening the deck on a phone", async () => {
+  const nickname = "W".repeat(30)
+  const article = await card({ nickname })
+
+  expect(within(article).getByRole("heading", { name: nickname })).toHaveClass("wrap-anywhere")
+})
+
 describe("PartnerCard: společní přátelé (#473)", () => {
-  it("shows how many, above Oba vás baví, with the icon hidden from screen readers", async () => {
+  it("shows how many, under Oba vás baví, with the icon hidden from screen readers", async () => {
     const article = await card({ mutualFriendsCount: 3 })
 
     const line = within(article).getByText("3 společní přátelé")
     expect(line.tagName).toBe("P")
     expect(line.querySelector("svg")).toHaveAttribute("aria-hidden", "true")
-    // in the body, before the chips' heading
     const heading = within(article).getByText("Oba vás baví")
-    expect(line.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(heading.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it("5 and more in the genitive plural", async () => {
@@ -65,7 +71,7 @@ describe("PartnerCard: společné akce (PO 29. 11.)", () => {
     expect(within(article).getByText(label)).toBeInTheDocument()
   })
 
-  it("comes first in the body, before the mutual friends and the chips, its icon hidden", async () => {
+  it("comes after what we both like and before the mutual friends, its icon hidden", async () => {
     const article = await card({ sharedEventsCount: 2, mutualFriendsCount: 3 })
 
     const line = within(article).getByText("Společně na 2 akcích")
@@ -74,7 +80,7 @@ describe("PartnerCard: společné akce (PO 29. 11.)", () => {
     const friends = within(article).getByText("3 společní přátelé")
     const heading = within(article).getByText("Oba vás baví")
     expect(line.compareDocumentPosition(friends) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(line.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(heading.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it("nothing at zero: no „na 0 akcích“", async () => {
@@ -87,6 +93,65 @@ describe("PartnerCard: společné akce (PO 29. 11.)", () => {
     const article = await card({ sharedEventsCount: 2 })
 
     expect(within(article).queryAllByRole("link")).toHaveLength(1) // the name only
+  })
+})
+
+describe("PartnerCard: the reasons", () => {
+  it("„Proč se k sobě hodíte“ leads them, the other interests come last", async () => {
+    const article = await card({
+      sharedEventsCount: 2,
+      mutualFriendsCount: 3,
+      otherInterests: [{ id: "beh", name: "Běh", slug: "beh" }],
+    })
+
+    expect(
+      within(article).getByRole("heading", { level: 4, name: "Proč se k sobě hodíte" }),
+    ).toBeInTheDocument()
+    const texts = [
+      "Proč se k sobě hodíte",
+      "Oba vás baví",
+      "Společně na 2 akcích",
+      "3 společní přátelé",
+      "Další zájmy",
+    ]
+    const positions = texts.map((text) => article.textContent.indexOf(text))
+    expect(positions).not.toContain(-1)
+    expect(positions).toEqual([...positions].sort((a, b) => a - b))
+  })
+
+  it("five interests at most, the rest as a number", async () => {
+    const interests = (prefix: string, count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        id: `${prefix}${index}`,
+        name: `${prefix} ${index}`,
+        slug: "volejbal",
+      }))
+    const article = await card({
+      sharedInterests: interests("Společný", 3),
+      otherInterests: interests("Další", 4),
+    })
+
+    expect(
+      within(within(article).getByRole("list", { name: "Oba vás baví" })).getAllByRole("listitem"),
+    ).toHaveLength(3)
+    expect(within(article).getByRole("list", { name: "Další zájmy" })).toHaveTextContent(
+      "a další 2",
+    )
+  })
+
+  it("more than five in common: the number stands with them, not among the others", async () => {
+    const article = await card({
+      sharedInterests: Array.from({ length: 7 }, (_, index) => ({
+        id: `s${index}`,
+        name: `Společný ${index}`,
+        slug: "volejbal",
+      })),
+    })
+
+    expect(within(article).getByRole("list", { name: "Oba vás baví" })).toHaveTextContent(
+      "a další 2",
+    )
+    expect(within(article).queryByText("Další zájmy")).not.toBeInTheDocument()
   })
 })
 

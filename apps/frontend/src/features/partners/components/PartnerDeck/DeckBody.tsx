@@ -1,9 +1,11 @@
 import type { ReactNode, RefObject } from "react"
 
 import { Skeleton } from "@/components/ui/skeleton"
+import { cn } from "@/lib/utils"
 
 import type { PartnerRadius } from "@/features/partners/api/partnersSchemas"
 import { PartnersEmpty, PartnersError } from "@/features/partners/components/PartnersEmpty"
+import { DECK_LAYER, DECK_PHOTO } from "@/features/partners/lib/deckLayout"
 import type { DeckStatus } from "@/features/partners/lib/partnerDeckStatus"
 
 type DeckBodyProps = {
@@ -25,10 +27,15 @@ export function DeckBody({ status, onRetry, emptyHeadingRef, ...props }: DeckBod
       <div
         role="status"
         aria-label="Načítám lidi z okolí"
-        className="flex flex-col gap-4"
+        className={cn(
+          "flex flex-col gap-4 lg:gap-0 lg:overflow-hidden lg:rounded-2xl lg:border lg:border-card-border lg:bg-card",
+          DECK_LAYER,
+        )}
       >
-        <Skeleton className="aspect-[4/3] w-full rounded-2xl" />
-        <Skeleton className="h-20 w-full rounded-2xl" />
+        <Skeleton
+          className={cn("w-full rounded-2xl lg:row-span-full lg:rounded-none", DECK_PHOTO)}
+        />
+        <Skeleton className="h-20 rounded-2xl lg:m-8" />
       </div>
     )
   }

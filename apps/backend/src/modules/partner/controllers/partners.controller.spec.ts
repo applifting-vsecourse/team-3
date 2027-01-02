@@ -55,7 +55,7 @@ describe('PartnersController (#84)', () => {
     const controller = new PartnersController(partners);
 
     const error = (await controller
-      .request('other', user)
+      .request('other', {}, user)
       .catch((caught: unknown) => caught)) as HttpException;
 
     expect(error.getStatus()).toBe(429);
@@ -63,6 +63,23 @@ describe('PartnersController (#84)', () => {
       code: 'FRIEND_REQUEST_DAILY_LIMIT',
     });
   });
+
+  it.each([[undefined], ['accept']] as const)(
+    'hands the button’s intent (%s) over',
+    async (intent) => {
+      const partners = mock<PartnerService>();
+      const controller = new PartnersController(partners);
+
+      await controller.request('other', { intent }, user);
+
+      expect(partners.request).toHaveBeenCalledWith(
+        'me',
+        'other',
+        expect.any(Date),
+        intent,
+      );
+    },
+  );
 
   it('the home preview, Skrýt and the visit are the session’s user’s (#474)', async () => {
     const partners = mock<PartnerService>();

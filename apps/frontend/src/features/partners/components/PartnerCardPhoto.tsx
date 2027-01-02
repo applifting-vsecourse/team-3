@@ -7,9 +7,10 @@ import { photoOf } from "@/lib/image"
 import { cn } from "@/lib/utils"
 
 import type { Partner } from "@/features/partners/api/partnersSchemas"
+import { DECK_PHOTO } from "@/features/partners/lib/deckLayout"
 import { cardPhotoSlug, distanceLabel } from "@/features/partners/lib/partnerDeck"
 
-/** The top of a deck's card: the photo, and over it the name and how far they are. */
+/** A deck card's photo (its left side on a wide screen), over it the name and how far they are. */
 export function PartnerCardPhoto({
   partner,
   nameId,
@@ -23,13 +24,18 @@ export function PartnerCardPhoto({
   const portraitKey = partner.photoKey !== failedKey ? partner.photoKey : null
   const photo = photoOf({ activity: { slug: cardPhotoSlug(partner) }, imageKey: portraitKey })
   return (
-    <div className="relative isolate flex aspect-[4/3] flex-col justify-end gap-1 bg-hero p-5 text-on-hero">
+    <div
+      className={cn(
+        "relative isolate flex flex-col justify-end gap-1 bg-hero p-5 text-on-hero lg:col-start-1 lg:row-span-full lg:p-6",
+        DECK_PHOTO,
+      )}
+    >
       {photo ? (
         <img
           src={photo.src}
           srcSet={photo.srcSet}
-          // the deck is a phone's width, at most 400 px
-          sizes="(min-width: 27rem) 400px, 100vw"
+          // the deck is a phone's width, at most 400 px; beside the reasons a bit wider
+          sizes="(min-width: 64rem) 560px, (min-width: 27rem) 400px, 100vw"
           alt=""
           draggable={false}
           decoding="async"
@@ -55,7 +61,7 @@ export function PartnerCardPhoto({
         <PersonAvatar
           name={partner.nickname}
           // PersonAvatar is size="lg": only a data-[size=lg] size wins over its 40 px
-          className="absolute right-5 bottom-5 data-[size=lg]:size-12"
+          className="absolute right-5 bottom-5 data-[size=lg]:size-12 lg:right-6 lg:bottom-6"
         />
       )}
       {partner.hasRequestedMe ? (
@@ -65,7 +71,7 @@ export function PartnerCardPhoto({
       ) : null}
       <h3
         id={nameId}
-        className={cn("min-w-0 type-feature break-words", !portraitKey && "pr-16")}
+        className={cn("min-w-0 type-feature wrap-anywhere", !portraitKey && "pr-16")}
       >
         {isInteractive ? (
           <Link

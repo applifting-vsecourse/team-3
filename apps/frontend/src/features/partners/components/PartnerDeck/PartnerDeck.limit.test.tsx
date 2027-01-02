@@ -250,9 +250,11 @@ describe("Najdi parťáka: Přidat over the free limit offers Plus (#354)", () =
   it("additions left, or their request waiting for me: no offer", async () => {
     const onPlusOffer = await show({}, true)
 
-    await userEvent.click(screen.getByRole("button", { name: "Přidat" }))
+    await userEvent.click(screen.getByRole("button", { name: "Přijmout" }))
 
-    expect(api.post).toHaveBeenCalledWith("partners/tomas/request")
+    expect(api.post).toHaveBeenCalledWith("partners/tomas/request", {
+      searchParams: { intent: "accept" },
+    })
     expect(onPlusOffer).not.toHaveBeenCalled()
   })
 })

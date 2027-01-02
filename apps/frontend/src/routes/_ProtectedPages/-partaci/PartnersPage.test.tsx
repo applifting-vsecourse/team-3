@@ -8,7 +8,7 @@ import { renderWithRouter } from "@/test/renderWithRouter"
 import { PartnersPage } from "./PartnersPage"
 
 const { api } = vi.hoisted(() => ({ api: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }))
-vi.mock("@/lib/api-client", () => ({ api }))
+vi.mock("@/lib/api-client", () => ({ api, apiErrorCode: () => undefined }))
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }))
 
 describe("/partaci (#84)", () => {
@@ -39,6 +39,8 @@ describe("/partaci (#84)", () => {
     const title = screen.getByRole("heading", { level: 1, name: "Najdi parťáka" })
     // the section keyword's dark text would vanish on the dark band
     expect(title.querySelector(".highlight-keyword")).toBeNull()
+    // Parťáci are in the navigation: no way back to Můj profil
+    expect(screen.queryByRole("link", { name: "Můj profil" })).not.toBeInTheDocument()
     expect(screen.getByRole("radio", { name: "+25 km" })).toHaveAttribute("aria-checked", "true")
     await userEvent.click(screen.getByRole("radio", { name: "+50 km" }))
     expect(onRadiusChange).toHaveBeenCalledWith(50)

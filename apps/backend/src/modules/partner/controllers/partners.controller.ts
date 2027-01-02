@@ -1,3 +1,4 @@
+import { RequestFriendshipQueryDto } from '@/modules/friendship/controllers/dto/friendship.dto';
 import { DEFAULT_PARTNER_RADIUS_KM } from '@/modules/partner/domain/partner-suggestions';
 import { PartnerService } from '@/modules/partner/services/partner.service';
 import { User } from '@/shared/auth/decorators/user.decorator';
@@ -129,7 +130,7 @@ export class PartnersController {
   @UseGuards(VerifiedUserGuard, WriteThrottlerGuard)
   @ApiOperation({
     summary:
-      'Přidat: a friendship request with its notification (#307, #86), or accepting theirs = a match; a daily limit of new requests by plan, free 20 (#84, #473)',
+      'Přidat: a friendship request with its notification (#307, #86), or accepting theirs = a match (`intent=accept` only accepts, 409 NO_REQUEST once it was taken back); a daily limit of new requests by plan, free 20, plus 50 (#84, #473); with the paid plans on, Free adds 3 of those a day from this deck, accepting is never counted',
   })
   @ApiResponse({ status: 200, type: PartnerRequestResponseDto })
   @ApiResponse({ status: 400, description: 'SELF' })
@@ -141,7 +142,8 @@ export class PartnersController {
   })
   @ApiResponse({
     status: 409,
-    description: 'ALREADY_FRIENDS, ALREADY_REQUESTED',
+    description:
+      'ALREADY_FRIENDS, ALREADY_REQUESTED; NO_REQUEST with intent=accept when no request waits for me',
   })
   @ApiResponse({
     status: 429,
@@ -150,9 +152,10 @@ export class PartnersController {
   })
   request(
     @Param('userId') userId: string,
+    @Query() { intent }: RequestFriendshipQueryDto,
     @User() user: Identity,
   ): Promise<PartnerRequestResponseDto> {
-    return this.partners.request(user.id, userId);
+    return this.partners.request(user.id, userId, new Date(), intent);
   }
 
   @Post(':userId/skip')
