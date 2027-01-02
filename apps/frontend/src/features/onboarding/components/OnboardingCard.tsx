@@ -11,6 +11,10 @@ type OnboardingCardProps = {
   icon: string
   kind: "activity" | "category"
   isSelected: boolean
+  /** Leads somewhere instead of being picked, so it isn't announced as pressed or not. */
+  isLink?: boolean
+  /** The profile distinguishes selected interests from sign-up choices. */
+  isProfileActivity?: boolean
   isDisabled?: boolean
   order: number
   onSelect: (event: MouseEvent<HTMLButtonElement>) => void
@@ -23,6 +27,8 @@ export function OnboardingCard({
   icon,
   kind,
   isSelected,
+  isLink = false,
+  isProfileActivity = false,
   isDisabled,
   order,
   onSelect,
@@ -36,14 +42,15 @@ export function OnboardingCard({
     <button
       type="button"
       data-interest-id={interestId}
-      aria-pressed={isSelected}
+      aria-pressed={isLink ? undefined : isSelected}
       disabled={isDisabled}
       onClick={onSelect}
       style={style}
       className={cn(
         "hh-wizard-card group relative isolate flex min-w-0 items-end overflow-hidden rounded-xl border-2 border-transparent bg-hero text-left text-on-hero outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
         "aspect-[5/4] min-h-24 p-3",
-        isSelected && "border-on-hero ring-2 ring-primary-edge",
+        isSelected && "ring-2 ring-primary-edge",
+        isSelected && (isProfileActivity ? "border-primary" : "border-on-hero"),
       )}
     >
       {photo ? (

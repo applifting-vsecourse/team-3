@@ -19,7 +19,7 @@ import type { SaveProfile } from "@/features/profile/hooks/useSaveOnceReady"
 
 type ProfileEditPageProps = {
   viewerId: string
-  /** Zájmy: the onboarding's picker by category (the route puts it in, PO 26. 11.). */
+  /** Zájmy: „Upravit“ with its dialog (the route puts it in). */
   interestChoice: (choice: InterestChoice) => ReactNode
   /** After saving: what else shows the name, the interests or Najdi parťáka refreshes. */
   onSaved: () => Promise<void>

@@ -7,7 +7,7 @@ import { resizeImage } from '@/shared/image/resize-image';
 /** The row that says which set of photos this database already got. */
 export const SEED_PHOTOS_KEY = 'demo-profile-photos';
 /** Raise it when photos are added: accounts that still have none then get theirs. */
-export const SEED_PHOTOS_VERSION = 1;
+export const SEED_PHOTOS_VERSION = 2;
 
 const PHOTOS_DIR = join(__dirname, '../photos');
 const EXTENSION = '.webp';

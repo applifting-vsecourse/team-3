@@ -45,6 +45,32 @@ describe('seedPhotos', () => {
     expect(prisma.seedState.upsert).toHaveBeenCalledTimes(1);
   });
 
+  it('adds the new portraits to existing accounts when upgrading from v1', async () => {
+    const prisma = setup({ done: false });
+    prisma.seedState.findUnique.mockResolvedValue({ version: 1 } as never);
+    const usernames = [
+      'petr.holub',
+      'ladislav.novotny',
+      'ivan.petrov',
+      'ondrej.kratochvil',
+      'filip.hanak',
+      'simona.vackova',
+      'daniel.pavlik',
+      'lukas.hruby',
+      'lenka.sindelarova',
+    ];
+    const accounts = usernames.map((username) => ({
+      userId: `u-${username}`,
+      username,
+      created: false,
+    }));
+    await seedPhotos(prisma, accounts);
+    expect(prisma.user.updateMany).toHaveBeenCalledTimes(accounts.length);
+    expect(prisma.seedState.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ update: { version: SEED_PHOTOS_VERSION } }),
+    );
+  });
+
   it('never replaces a photo the account already has', async () => {
     const prisma = setup({ done: false, photo: 'their-own' });
     await seedPhotos(prisma, [petra]);

@@ -187,6 +187,35 @@ describe("/profil/upravit: unsaved changes (#761)", () => {
     expect(router.state.location.pathname).toBe("/profil")
   })
 
+  it.each(["saved", "failed"])(
+    "restores keyboard focus after Enter when the browser drops it (%s)",
+    async (result) => {
+      let finish!: () => void
+      api.patch.mockReturnValue({
+        json: () =>
+          new Promise((resolve, reject) => {
+            finish = () =>
+              result === "saved"
+                ? resolve({ ...profile, nickname: "Jana N.X" })
+                : reject(new Error("Server neodpovídá."))
+          }),
+      })
+      await open()
+      const field = await screen.findByLabelText("Přezdívka")
+      await userEvent.type(field, "X{Enter}")
+      await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1))
+      field.blur()
+      finish()
+      if (result === "saved") {
+        await screen.findByText("Změny jsou uložené")
+        expect(field).toHaveFocus()
+      } else {
+        await screen.findByRole("alert")
+        expect(screen.getByRole("button", { name: "Uložit změny" })).toHaveFocus()
+      }
+    },
+  )
+
   it("a failed „Uložit změny“ guards the unsaved changes again", async () => {
     api.patch.mockReturnValue({ json: () => Promise.reject(new Error("Server neodpovídá.")) })
     const { router } = await open()

@@ -45,7 +45,7 @@ export function ProfileForm({
   /** Something not saved yet, for the page's useConfirmLeave (QA-A038). */
   onDirtyChange?: (isDirty: boolean) => void
   saveRef?: Ref<SaveProfile>
-  /** The onboarding's picker by category (the route puts it in): PO 26. 11. */
+  /** „Upravit“ with the interests' dialog (the route puts it in). */
   interestChoice: (choice: InterestChoice) => ReactNode
 }) {
   const activities = useQuery(activityTreeQueryOptions())

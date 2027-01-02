@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { History, RefreshCw } from "lucide-react"
@@ -16,7 +16,6 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
@@ -40,7 +39,67 @@ import {
   type ReportQueueSearch,
 } from "@/features/admin/lib/reportQueue"
 
+import { ReportQueueSkeleton } from "./ReportQueueSkeleton"
 import { QUEUE_GRID, ReportTargetRow } from "./ReportTargetRow"
+
+function useReportQueue(viewerId: string, search: ReportQueueSearch) {
+  const navigate = useNavigate()
+  const params = queueParams(search)
+  const query = useQuery(reportQueueQueryOptions(viewerId, params))
+  const data = query.data
+  const isHistory = search.stav === "historie"
+  const isOpenStatus = !isHistory && params.status === "open"
+  const go = (next: Partial<ReportQueueSearch>) =>
+    void navigate({ to: ROUTES.admin, search: { ...search, ...next }, replace: true })
+  const statusChip = STATUS_CHIPS.find((item) => item.status === params.status)!
+  const tab = isHistory ? "historie" : statusChip.value
+  const isPastEnd = useBackToLastPage(
+    data && !isHistory && !query.isPlaceholderData
+      ? { ...data, rowCount: data.targets.length }
+      : undefined,
+    (strana) => go({ strana }),
+  )
+
+  return {
+    query,
+    params,
+    isOpenStatus,
+    isHistory,
+    isPastEnd,
+    status: statusChip.value,
+    tabs: {
+      value: tab,
+      // another status: its own rows, from the first page, none expanded, no history filters
+      onValueChange: (stav: string) =>
+        go({
+          stav: stav === "otevrena" ? undefined : (stav as ReportQueueSearch["stav"]),
+          strana: undefined,
+          otevreny: undefined,
+          filtr: undefined,
+          obdobi: undefined,
+          q: undefined,
+        }),
+    },
+    typeChips: {
+      value: TYPE_CHIPS.find((item) => item.type === params.type)!.value,
+      onChange: (typ: string) =>
+        go({
+          typ: typ === "vse" ? undefined : (typ as ReportQueueSearch["typ"]),
+          strana: undefined,
+          otevreny: undefined,
+        }),
+    },
+    sortChip: {
+      value: SORTS.find((item) => item.sort === params.sort)!.value,
+      onChange: (razeni: string) =>
+        go({
+          razeni: razeni === "nejstarsi" ? undefined : (razeni as ReportQueueSearch["razeni"]),
+          strana: undefined,
+        }),
+    },
+    onToggle: (key: string) => go({ otevreny: search.otevreny === key ? undefined : key }),
+  }
+}
 
 type ReportQueueProps = {
   viewerId: string
@@ -58,44 +117,13 @@ type ReportQueueProps = {
  * can be dismissed in bulk. Everything but the selection is in the URL.
  */
 export function ReportQueue({ viewerId, search, decisions, dismissSelected }: ReportQueueProps) {
-  const navigate = useNavigate()
-  const params = queueParams(search)
-  const query = useQuery(reportQueueQueryOptions(viewerId, params))
+  const queue = useReportQueue(viewerId, search)
+  const { query, params, isOpenStatus, isHistory, isPastEnd } = queue
   const data = query.data
-  const isHistory = search.stav === "historie"
-  // a phone scrolls the chips: the picked „Historie zásahů“ at the end must be in view, also
-  // once the counts have come and made the chips before it wider
-  const historyChip = useRef<HTMLButtonElement>(null)
-  const hasCounts = data !== undefined
-  useEffect(() => {
-    if (isHistory) historyChip.current?.scrollIntoView?.({ block: "nearest", inline: "end" })
-  }, [isHistory, hasCounts])
-  const isOpenStatus = !isHistory && params.status === "open"
-  const go = (next: Partial<ReportQueueSearch>) =>
-    void navigate({ to: ROUTES.admin, search: { ...search, ...next }, replace: true })
-  const statusChip = STATUS_CHIPS.find((item) => item.status === params.status)!
-  const tab = isHistory ? "historie" : statusChip.value
-  const isPastEnd = useBackToLastPage(
-    data && !isHistory && !query.isPlaceholderData
-      ? { ...data, rowCount: data.targets.length }
-      : undefined,
-    (strana) => go({ strana }),
-  )
 
   return (
     <Tabs
-      value={tab}
-      // another status: its own rows, from the first page, none expanded, no history filters
-      onValueChange={(stav) =>
-        go({
-          stav: stav === "otevrena" ? undefined : (stav as ReportQueueSearch["stav"]),
-          strana: undefined,
-          otevreny: undefined,
-          filtr: undefined,
-          obdobi: undefined,
-          q: undefined,
-        })
-      }
+      {...queue.tabs}
       className="gap-4"
     >
       <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-6">
@@ -112,36 +140,15 @@ export function ReportQueue({ viewerId, search, decisions, dismissSelected }: Re
               {item.label}
             </ChipTabsItem>
           ))}
-          <ChipTabsItem
-            ref={historyChip}
-            value="historie"
-          >
+          <ChipTabsItem value="historie">
             <History />
             Historie zásahů
           </ChipTabsItem>
         </ChipTabs>
         {isHistory ? null : (
           <>
-            <TypeChips
-              value={TYPE_CHIPS.find((item) => item.type === params.type)!.value}
-              onChange={(typ) =>
-                go({
-                  typ: typ === "vse" ? undefined : (typ as ReportQueueSearch["typ"]),
-                  strana: undefined,
-                  otevreny: undefined,
-                })
-              }
-            />
-            <SortChip
-              value={SORTS.find((item) => item.sort === params.sort)!.value}
-              onChange={(razeni) =>
-                go({
-                  razeni:
-                    razeni === "nejstarsi" ? undefined : (razeni as ReportQueueSearch["razeni"]),
-                  strana: undefined,
-                })
-              }
-            />
+            <TypeChips {...queue.typeChips} />
+            <SortChip {...queue.sortChip} />
           </>
         )}
       </div>
@@ -154,7 +161,7 @@ export function ReportQueue({ viewerId, search, decisions, dismissSelected }: Re
         ) : null}
       </TabsContent>
       <TabsContent
-        value={statusChip.value}
+        value={queue.status}
         className="flex flex-col gap-4"
       >
         {query.error ? (
@@ -178,15 +185,7 @@ export function ReportQueue({ viewerId, search, decisions, dismissSelected }: Re
             )}
           </Alert>
         ) : !data ? (
-          <div
-            className="flex flex-col gap-3"
-            aria-busy
-            aria-label="Načítám nahlášení"
-          >
-            <Skeleton className="h-14 w-full" />
-            <Skeleton className="h-14 w-full" />
-            <Skeleton className="h-14 w-full" />
-          </div>
+          <ReportQueueSkeleton />
         ) : isPastEnd ? null : data.targets.length === 0 ? (
           params.type !== "all" ? (
             // a list emptied by the chip, not an empty one: something else may wait
@@ -210,7 +209,7 @@ export function ReportQueue({ viewerId, search, decisions, dismissSelected }: Re
             isSelectable={isOpenStatus}
             decisions={decisions}
             dismissSelected={dismissSelected}
-            onToggle={(key) => go({ otevreny: search.otevreny === key ? undefined : key })}
+            onToggle={queue.onToggle}
           />
         )}
         <p className="text-sm text-muted-foreground">
