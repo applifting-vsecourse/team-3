@@ -5,7 +5,8 @@ import { useComposedRefs } from "radix-ui/internal"
 
 import { Button } from "@/components/ui/button"
 import { useKeyboardInset } from "@/hooks/useKeyboardInset"
-import { usePullDown } from "@/hooks/usePullDown"
+import { DESKTOP_QUERY, useMediaQuery } from "@/hooks/useMediaQuery"
+import { usePullDown, usePullDownAnywhere } from "@/hooks/usePullDown"
 import { markWindowOpen } from "@/lib/openWindows"
 import { cn } from "@/lib/utils"
 
@@ -119,6 +120,20 @@ function OpenWindowMark({ openerRef }: { openerRef: React.RefObject<Element | nu
   return null
 }
 
+/** In the page only while the window is open, as `OpenWindowMark`. */
+function PullDownArea({
+  windowRef,
+  onPull,
+  onClose,
+}: {
+  windowRef: React.RefObject<HTMLDivElement | null>
+  onPull: (distance: number) => void
+  onClose: () => void
+}) {
+  usePullDownAnywhere(windowRef, onPull, onClose)
+  return null
+}
+
 /** On a phone a window ends above the bottom navigation, or above the keyboard while typing. */
 function phoneClass(shape: DialogShape, isKeyboardOpen: boolean, coversNavigation: boolean) {
   if (shape === "free") return undefined
@@ -159,12 +174,12 @@ function DialogContent({
   const closer = React.useRef<HTMLButtonElement>(null)
   const opener = React.useRef<Element>(null)
   const contentRef = useComposedRefs(ref, content)
-  const pullDown = usePullDown(
-    (distance) => {
-      if (content.current) content.current.style.translate = distance ? `0 ${distance}px` : ""
-    },
-    () => closer.current?.click(),
-  )
+  const pull = (distance: number) => {
+    if (content.current) content.current.style.translate = distance ? `0 ${distance}px` : ""
+  }
+  const close = () => closer.current?.click()
+  const pullDown = usePullDown(pull, close)
+  const isDesktop = useMediaQuery(DESKTOP_QUERY)
   const keyboard = useKeyboardInset()
   const hasHandle = shape === "panel" || shape === "question"
 
@@ -228,6 +243,13 @@ function DialogContent({
               ref={closer}
               hidden
             />
+            {isDesktop ? null : (
+              <PullDownArea
+                windowRef={content}
+                onPull={pull}
+                onClose={close}
+              />
+            )}
           </>
         )}
         {shape === "free" ? (

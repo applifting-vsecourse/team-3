@@ -3,6 +3,7 @@ import { Globe, Lock } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { cn } from "@/lib/utils"
 
 import type { GroupDetail } from "@/features/groups/api/groupSchemas"
 import { groupTypeHint } from "@/features/groups/lib/formatGroup"
@@ -47,7 +48,8 @@ export function GroupTypeIcon({ group, className }: { group: GroupDetail; classN
             variant="ghost"
             size="icon-lg"
             aria-label={name}
-            className={className}
+            // it only explains, and a box around it would touch the name it stands by
+            className={cn("hover:bg-transparent hover:text-current", className)}
           >
             <Icon className="size-6" />
           </Button>
