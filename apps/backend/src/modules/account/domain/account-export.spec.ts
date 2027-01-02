@@ -55,6 +55,7 @@ const rows = (): AccountExportRows => ({
       { providerId: 'google', createdAt: at },
     ],
     subscription: null,
+    starterMembersOnlyUsed: 2,
   },
   participations: [
     {
@@ -244,6 +245,7 @@ describe('account export (B-080, GDPR art. 20)', () => {
       email: 'jana@example.com',
       homeLocality: 'Praha 8',
       interests: ['Deskové hry'],
+      starterMembersOnlyUsed: 2,
       signInMethods: [
         { provider: 'password', since: at },
         { provider: 'google', since: at },

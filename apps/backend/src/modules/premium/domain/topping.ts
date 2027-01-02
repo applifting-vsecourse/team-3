@@ -1,5 +1,6 @@
 import { isPromotedAt } from '@/modules/event/domain/promoted';
 import { PLUS_TOPPINGS_PER_MONTH, type Plan } from './plan';
+import { STARTER_TOPPINGS } from './starter';
 
 /**
  * Topování (#69, PO 29. 11.): the event goes on top of the lists for a limited time, at most
@@ -13,12 +14,15 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const toppingEndsAt = (now: Date, startsAt: Date): Date =>
   new Date(Math.min(now.getTime() + TOPPING_DAYS * DAY_MS, startsAt.getTime()));
 
-export type ToppingSource = 'plan' | 'purchased';
+export const TOPPING_SOURCES = ['plan', 'starter', 'purchased'] as const;
+export type ToppingSource = (typeof TOPPING_SOURCES)[number];
 
 /** How many toppings the user has left, and from where. */
 export type ToppingBalance = {
   /** Left of this month's 3 in Plus (more with one given back from an earlier month); 0 on Free. */
   fromPlan: number;
+  /** Left of those every account gets once, for free; they don't expire. */
+  starter: number;
   /** Bought one at a time and not used yet; they don't expire. */
   purchased: number;
   total: number;
@@ -26,29 +30,34 @@ export type ToppingBalance = {
 
 /**
  * The balance from the counts: this month's toppings from the plan that weren't given back,
- * the confirmed payments for a topping, and the bought ones used and not given back.
+ * the starter ones and the bought ones used and not given back, and the confirmed payments for
+ * a topping.
  *
  * A plan topping given back in a later month than it was used in (used 30. 11., the event
  * cancelled 1. 12.) can't go back to its own month, that one is over: it is added to the
  * month it was given back in (`creditedFromPlanThisMonth`), so December has 4.
  */
 export const toppingBalance = (counts: BalanceCounts): ToppingBalance =>
-  monthlyBalance(PLUS_TOPPINGS_PER_MONTH, counts);
+  creditBalance(
+    { perMonth: PLUS_TOPPINGS_PER_MONTH, starter: STARTER_TOPPINGS },
+    counts,
+  );
 
 export type BalanceCounts = {
   plan: Plan;
   usedFromPlanThisMonth: number;
   creditedFromPlanThisMonth: number;
+  starterUsed: number;
   purchasedPaid: number;
   purchasedUsed: number;
 };
 
 /**
- * The rule behind both balances, with the plan's monthly number: 3 toppings (#69), 1 promotion
- * (#104).
+ * The rule behind both balances, the toppings' and the promotions': `perMonth` is what a month
+ * of Plus holds, `starter` what every account gets once.
  */
-export const monthlyBalance = (
-  perMonth: number,
+export const creditBalance = (
+  { perMonth, starter: starterTotal }: { perMonth: number; starter: number },
   counts: BalanceCounts,
 ): ToppingBalance => {
   const fromPlan =
@@ -60,15 +69,27 @@ export const monthlyBalance = (
             counts.usedFromPlanThisMonth,
         )
       : 0;
+  const starter = Math.max(0, starterTotal - counts.starterUsed);
   const purchased = Math.max(0, counts.purchasedPaid - counts.purchasedUsed);
-  return { fromPlan, purchased, total: fromPlan + purchased };
+  return {
+    fromPlan,
+    starter,
+    purchased,
+    total: fromPlan + starter + purchased,
+  };
 };
 
-/** The plan's first: they expire at the month's end, the bought ones don't. */
+/**
+ * The plan's first, they expire at the month's end; then the starter ones, so nobody spends what
+ * they paid for while something free is left.
+ */
 export const pickToppingSource = (
   balance: ToppingBalance,
-): ToppingSource | null =>
-  balance.fromPlan > 0 ? 'plan' : balance.purchased > 0 ? 'purchased' : null;
+): ToppingSource | null => {
+  if (balance.fromPlan > 0) return 'plan';
+  if (balance.starter > 0) return 'starter';
+  return balance.purchased > 0 ? 'purchased' : null;
+};
 
 export const TOPPING_REFUSALS = [
   'NOT_ORGANIZER',
