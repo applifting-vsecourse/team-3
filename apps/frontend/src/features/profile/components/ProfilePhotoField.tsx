@@ -16,6 +16,7 @@ export function ProfilePhotoField({
   error,
   onChange,
   onPreparingChange,
+  onProblemChange,
 }: {
   name: string
   photoKey?: string | null
@@ -25,14 +26,20 @@ export function ProfilePhotoField({
   onChange: (value: PhotoChange | undefined) => void
   /** A picked photo is being made ready (shrunk, QA-A193): saving waits for it (review #704). */
   onPreparingChange?: (isPreparing: boolean) => void
+  /** Why the picked file can't be used, so the form can bring it into view. */
+  onProblemChange?: (problem: string | undefined) => void
 }) {
   const id = useId()
   const input = useRef<HTMLInputElement>(null)
-  const [invalid, setInvalid] = useState<string>()
+  const [invalid, setInvalidMessage] = useState<string>()
   const [isPreparing, setIsPreparing] = useState(false)
   const [preview, setPreview] = useState<{ file: File; url: string }>()
   const file = value?.type === "replace" ? value.file : undefined
   const message = invalid ?? error
+  const setInvalid = (problem: string | undefined) => {
+    setInvalidMessage(problem)
+    onProblemChange?.(problem)
+  }
 
   useEffect(() => {
     if (!file) return
