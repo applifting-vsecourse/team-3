@@ -33,6 +33,14 @@ describe('CreateEventDto', () => {
     expect(invalid({ ...valid, groupId: '' })).toEqual(['groupId']);
   });
 
+  it('the guard against spending a starter event takes a boolean', () => {
+    const group = { ...valid, groupId: 'g1', visibility: 'members' };
+    expect(invalid({ ...group, requirePlusForMembersOnly: true })).toEqual([]);
+    expect(invalid({ ...group, requirePlusForMembersOnly: 'true' })).toEqual([
+      'requirePlusForMembersOnly',
+    ]);
+  });
+
   it('the practical facts are optional: a whole price from 0, a known level, a short „Co s sebou“ (#543)', () => {
     expect(
       invalid({

@@ -27,13 +27,23 @@ const plans = {
   promotionAudienceCap: 200,
   toppingDays: 3,
   friendRequestsPerDay: { free: 3, plus: 50 },
+  starterToppings: 3,
+  starterPromotions: 1,
+  starterMembersOnlyEvents: 3,
 }
-const balance = (total: number) => ({ fromPlan: total, purchased: 0, total, refillsAt: null })
+const balance = (total: number) => ({
+  fromPlan: total,
+  starter: 0,
+  purchased: 0,
+  total,
+  refillsAt: null,
+})
 const status = (plan: "free" | "plus") => ({
   plan,
   plusValidUntil: plan === "plus" ? "2027-01-07T10:00:00.000Z" : null,
   toppings: balance(plan === "plus" ? 3 : 0),
   promotions: balance(plan === "plus" ? 1 : 0),
+  starterMembersOnlyLeft: 0,
 })
 const answer = (body: unknown) => ({ json: () => Promise.resolve(body) })
 const payment = (state: "pending" | "confirmed") => ({

@@ -19,21 +19,28 @@ type ProfileEditorFooterProps = {
 }
 
 /** Disabling the submit button can drop the focus even before the saved message replaces it. */
-function useSaveFocus(isBusy: boolean, isSaved: boolean) {
+function useSaveFocus(isBusy: boolean, isSaved: boolean, errorMessage?: string) {
   const backRef = useRef<HTMLButtonElement>(null)
-  const hadFocus = useRef(false)
+  const saveRef = useRef<HTMLButtonElement>(null)
+  const origin = useRef<HTMLElement | null>(null)
   useLayoutEffect(() => {
     if (isBusy) return
+    const previous = origin.current
+    origin.current = null
     // Someone who moved on while waiting keeps their place.
-    if (isSaved && hadFocus.current && document.activeElement === document.body) {
-      backRef.current?.focus({ preventScroll: true })
+    if (!previous || document.activeElement !== document.body) return
+    if (errorMessage) saveRef.current?.focus({ preventScroll: true })
+    else if (isSaved) {
+      const target = previous.isConnected ? previous : backRef.current
+      target?.focus({ preventScroll: true })
     }
-    hadFocus.current = false
-  }, [isBusy, isSaved])
+  }, [isBusy, isSaved, errorMessage])
   const rememberFocus = (button: HTMLButtonElement) => {
-    hadFocus.current = document.activeElement === button
+    // Implicit submission with Enter clicks the button while focus is still in the field.
+    const active = document.activeElement
+    origin.current = active instanceof HTMLElement && button.form?.contains(active) ? active : null
   }
-  return { backRef, rememberFocus }
+  return { backRef, saveRef, rememberFocus }
 }
 
 /** Under both columns: how the save went and the buttons. */
@@ -46,7 +53,7 @@ export function ProfileEditorFooter({
   isPreparingPhoto,
   onboarding,
 }: ProfileEditorFooterProps) {
-  const { backRef, rememberFocus } = useSaveFocus(isBusy, isSaved)
+  const { backRef, saveRef, rememberFocus } = useSaveFocus(isBusy, isSaved, errorMessage)
   const isFloating = (isDirty || isSaved) && !onboarding
   return (
     <div
@@ -105,6 +112,7 @@ export function ProfileEditorFooter({
         ) : (
           <Button
             type="submit"
+            ref={saveRef}
             onClick={(event) => rememberFocus(event.currentTarget)}
             className={cn("min-h-11", isFloating && "flex-1 md:flex-none")}
             disabled={isBusy || isPreparingPhoto}

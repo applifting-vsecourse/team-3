@@ -12,27 +12,36 @@ import {
 } from "@/components/ui/dialog"
 import { apiErrorCode } from "@/lib/api-client"
 
+import type { Plan, ToppingBalance } from "@/features/premium/api/premiumSchemas"
 import { usePromoteEvent } from "@/features/premium/hooks/usePremiumMutations"
 import {
   formatToppingEnd,
   promotionQuestion,
   promotionUntilSentence,
 } from "@/features/premium/lib/premiumCopy"
+import { nextCreditSource } from "@/features/premium/lib/starterCopy"
+
+import { CreditNote } from "./CreditNote"
 
 export function PromoteEventConfirm({
   eventId,
-  total,
+  balance,
+  plan,
   endsAt,
   why,
   onPromoted,
   onDone,
+  onShowPlus,
 }: {
   eventId: string
-  total: number
+  balance: ToppingBalance
+  plan: Plan
   endsAt: Date
   why: string
   onPromoted?: () => void
   onDone: () => void
+  /** „Co obsahuje Plus“: the offer takes the dialog's place. */
+  onShowPlus: () => void
 }) {
   const promote = usePromoteEvent(eventId, onPromoted)
   // NO_PROMOTIONS refreshes the state behind (onSettled): the dialog then shows what is true
@@ -41,11 +50,18 @@ export function PromoteEventConfirm({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{promotionQuestion(total)}</DialogTitle>
+        <DialogTitle>{promotionQuestion(balance)}</DialogTitle>
         <DialogDescription>
           {why} {promotionUntilSentence(endsAt)}
         </DialogDescription>
       </DialogHeader>
+      <CreditNote
+        kind="promotion"
+        balance={balance}
+        plan={plan}
+        hasSourceChanged={Boolean(error && apiErrorCode(error) === "CREDIT_SOURCE_CHANGED")}
+        onShowPlus={onShowPlus}
+      />
       {error ? (
         <Alert
           variant="destructive"
@@ -68,7 +84,7 @@ export function PromoteEventConfirm({
           size="lg"
           disabled={promote.isPending}
           onClick={() =>
-            promote.mutate(undefined, {
+            promote.mutate(nextCreditSource(balance), {
               onSuccess: (promoted) => {
                 toast.success(
                   `Akce je promovaná do ${formatToppingEnd(promoted.recommendedUntil)}.`,
