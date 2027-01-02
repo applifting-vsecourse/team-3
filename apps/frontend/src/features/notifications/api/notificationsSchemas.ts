@@ -1,55 +1,36 @@
 import { z } from "zod"
 
-import { personSchema } from "@/lib/person"
-
-/** One upozornění (#86): its short line, where it leads and whether it is read. */
+/** One row of the centre (#86): one upozornění, or several that say the same (#794). */
 const notificationSchema = z.object({
   id: z.string(),
   type: z.string(),
-  /** The first line of the matching e-mail, as the API stored it. */
-  text: z.string(),
-  /** Where a click leads, a path in this app (`/akce/…#zadosti`, `/profil/pratele?tab=zadosti`). */
-  path: z.string(),
+  /** The sentence in pieces; the names of people, events and groups are `isStrong`. */
+  parts: z.array(z.object({ text: z.string(), isStrong: z.boolean() })),
+  /** Whom it is about, the photo only when they show it to the viewer; null for a thing. */
+  person: z.object({ name: z.string(), photoKey: z.string().nullable() }).nullable(),
+  /** Where a click leads, a path in this app (`/akce/…#zadosti`); null = nowhere. */
+  path: z.string().nullable(),
   createdAt: z.coerce.date(),
-  /** null = unread. */
-  readAt: z.coerce.date().nullable(),
+  /** All the unread in the row: opening it reads them. */
+  unreadIds: z.array(z.string()),
 })
 export type AppNotification = z.infer<typeof notificationSchema>
 
-/**
- * What the buttons of a „Čeká na tebe“ row decide (N13, #596): whose request (`person`, named as
- * the viewer may see them, #346), to what — the event, the group, or for a friendship the person
- * who asked. `recruitingPaused`: a group that doesn't take new members now (#606).
- */
-const waitingDecisionSchema = z.object({
-  kind: z.enum(["event", "group", "friend"]),
-  targetId: z.string(),
-  person: personSchema,
-  recruitingPaused: z.boolean().default(false),
-})
-export type WaitingDecision = z.infer<typeof waitingDecisionSchema>
-
-/** A „Čeká na tebe“ row; no decision = only a link (a freed place). */
-const waitingNotificationSchema = notificationSchema.extend({
-  decision: waitingDecisionSchema.nullable().default(null),
-})
-export type WaitingNotification = z.infer<typeof waitingNotificationSchema>
-
-/** GET /api/notifications: the newest 50 (or the 50 before `before`) and how many of all of them are unread. */
+/** GET /api/notifications: the newest 20 rows, or the 20 after the row `before`. */
 export const notificationListSchema = z.object({
+  /** Without those in `waiting`. */
   items: z.array(notificationSchema),
   unreadCount: z.number().int().nonnegative(),
   /** Older ones follow (#596): ask for the page after the last one's id. */
   hasMore: z.boolean().default(false),
   /**
    * „Čeká na tebe“ (N13, #596): every one still waiting for the user — a request to their event
-   * or group, for their friendship, a freed place they wait for — also older than `items`.
+   * or group, for their friendship, a freed place they wait for. On the first page only.
    */
-  waiting: z.array(waitingNotificationSchema).default([]),
+  waiting: z.array(notificationSchema).default([]),
   /** How many of `waiting` are unread: the bell's number. */
   waitingUnreadCount: z.number().int().nonnegative().default(0),
 })
-export type NotificationList = z.infer<typeof notificationListSchema>
 
 /**
  * GET /api/notifications/unread-count (#596): `count` is the bell's number, the unread that
