@@ -19,6 +19,8 @@ type ParticipationSectionProps = {
   management: EventManagementState
   myEventStars: ComponentProps<typeof ParticipationAction>["myEventStars"]
   isOutsideGroup: boolean
+  /** „Promovat akci“ is the prominent button then, the organizer's next step beside it isn't. */
+  hasPromotionOffer: boolean
   /** The event's group, once it loads. */
   group: ComponentProps<typeof MembersOnlyJoin>["group"] | undefined
 }
@@ -32,6 +34,7 @@ export function ParticipationSection({
   management,
   myEventStars,
   isOutsideGroup,
+  hasPromotionOffer,
   group,
 }: ParticipationSectionProps) {
   return (
@@ -50,6 +53,7 @@ export function ParticipationSection({
             event={event}
             viewerId={viewerId}
             state={management}
+            isQuiet={hasPromotionOffer}
           />
         ) : undefined
       }

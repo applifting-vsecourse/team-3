@@ -642,6 +642,7 @@ export class EventsService {
       isOnWaitlist,
       nextEvents,
       hasNotifiedPast,
+      placement,
     ] = await Promise.all([
       canSeeParticipants(viewer)
         ? this.eventRepository.findApprovedParticipants(event.id)
@@ -670,6 +671,10 @@ export class EventsService {
       isEventOver(event, now)
         ? this.eventRepository.hasNotifiedPast(event.id)
         : false,
+      // until when it is topped and promoted: only for who pays for it, not a fellow admin
+      viewer?.isOrganizer && event.status === 'published'
+        ? this.eventRepository.findPlacement(event.id, now)
+        : null,
     ]);
     // someone who withdrew is simply not in
     const mine = viewer?.participation ?? null;
@@ -689,6 +694,8 @@ export class EventsService {
       hiddenWithGroup: hiddenGroup?.status === 'hidden',
       saved,
       nextEvent: nextEvents?.get(event.id) ?? null,
+      promotedUntil: placement?.promotedUntil ?? null,
+      recommendedUntil: placement?.recommendedUntil ?? null,
     };
   }
 

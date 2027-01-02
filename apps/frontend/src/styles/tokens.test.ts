@@ -72,6 +72,9 @@ const TEXT_PAIRS: [string, string][] = [
   ["highlight-text", "background"], // section keyword
   ["highlight-text", "highlight-marker"], // …over its marker
   ["accent-foreground", "accent"], // hovered or active row in a list or menu
+  ["on-hero", "plus-from"], // a title on the paid surface, at the gradient's lightest end
+  ["on-hero-muted", "plus-from"], // its sentence
+  ["plus-accent-foreground", "plus-accent"], // the cream button on it
 ]
 
 // DESIGN.md › Colour: every non-text element and every surface edge at least 3:1 against
@@ -93,6 +96,9 @@ const EDGE_PAIRS: [string, string][] = [
   ["full", "card"], // full bar covers the whole track
   ["hero", "background"], // bottom edge of the band, „Jak to funguje“, „Nic pro tebe?“
   ["tile-on-hero", "hero"], // activity tile on the band
+  ["plus-accent", "plus-from"], // the cream button against the paid surface
+  ["plus-from", "background"], // the paid surface on the page
+  ["on-hero", "plus-from"], // focus ring on the paid surface
   ["hero", "card"], // the highlighted item of a menu (dropdown) is the dark band colour
   ["avatar-self", "card"],
   ["foreground", "card"], // outline of a full rating star: the lime fill alone is 1.1:1 (#597)
@@ -227,6 +233,7 @@ describe("light mode only", () => {
     "features/events/components/home/HowItWorks.tsx",
     "features/events/components/home/LandingView.tsx",
     "features/onboarding/components/OnboardingArtwork.tsx",
+    "routes/_ProtectedPages/-moje/PromotionTip.tsx", // the icon on the paid surface
   ])
 
   it.each(

@@ -52,6 +52,20 @@ describe("EventActions", () => {
     expect(buttonNames()).toEqual([])
   })
 
+  it("„Upravit akci“ is outlined beside „Promovat akci“, the one prominent button", async () => {
+    await renderWithRouter(
+      <EventEditButton
+        event={anEventDetail({ canManage: true, canEdit: true })}
+        now={now}
+      />,
+    )
+
+    expect(screen.getByRole("link", { name: "Upravit akci" })).toHaveAttribute(
+      "data-variant",
+      "outline",
+    )
+  })
+
   it("the organizer edits and cancels, and does not deactivate", async () => {
     await renderActions({ canManage: true, canEdit: true })
 

@@ -121,6 +121,9 @@ export const eventDetailSchema = publicEventSchema.extend({
   saved: z.boolean(),
   /** „Příště“ (#548): for who went to the event once it is over, else null. */
   nextEvent: nextEventSchema.nullish(),
+  /** Until when the topping and the promotion run: only for its organizer, who pays for them. */
+  promotedUntil: z.coerce.date().nullish(),
+  recommendedUntil: z.coerce.date().nullish(),
 })
 
 export type EventDetail = z.infer<typeof eventDetailSchema>
@@ -191,6 +194,9 @@ export const myEventSchema = publicEventSchema.extend({
   myRatingDeleted: z.boolean(),
   /** „Příště“ (#548): under `past`, for the events I went to; else null. */
   nextEvent: nextEventSchema.nullish(),
+  /** Until when the topping and the promotion run: only for its organizer, who pays for them. */
+  promotedUntil: z.coerce.date().nullish(),
+  recommendedUntil: z.coerce.date().nullish(),
 })
 
 export const myEventsSchema = z.array(myEventSchema)

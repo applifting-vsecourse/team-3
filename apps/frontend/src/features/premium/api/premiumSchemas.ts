@@ -52,6 +52,45 @@ const toppingBalanceSchema = z.object({
 })
 export type ToppingBalance = z.infer<typeof toppingBalanceSchema>
 
+/**
+ * GET /api/premium/me/placements — my topped and promoted events: those offering „Zviditelnit
+ * akci“ first, then the newest.
+ */
+export const placementsSchema = z.object({
+  /** Whether I organize any event: without one there is nothing to top or promote. */
+  hasOwnEvent: z.boolean(),
+  placements: z.array(
+    z.object({
+      id: z.string(),
+      kind: z.enum(["topping", "promotion"]),
+      // with what its picture is made of: its own image, or else the activity's photo
+      event: z.object({
+        id: z.string(),
+        title: z.string(),
+        imageKey: z.string().nullable(),
+        activity: z.object({ slug: z.string() }),
+      }),
+      startsAt: z.coerce.date(),
+      endsAt: z.coerce.date(),
+      isRunning: z.boolean(),
+      /** The event was cancelled and the topping or promotion went back to the balance. */
+      isRefunded: z.boolean(),
+      /**
+       * People approved from its start to its end, without the organizer; null once the event
+       * was handed over: its state is its organizer's to see.
+       */
+      newPeople: z.number().nullable(),
+      /** Requests waiting on an event still ahead. */
+      pendingCount: z.number(),
+      missingToMin: z.number(),
+      /** Over, the event ahead and short of people, nothing else running on it. */
+      canMakeVisible: z.boolean(),
+    }),
+  ),
+})
+export type Placements = z.infer<typeof placementsSchema>
+export type Placement = Placements["placements"][number]
+
 /** GET /api/premium/me — Můj profil. */
 export const premiumStatusSchema = z.object({
   plan: z.enum(PLANS),
