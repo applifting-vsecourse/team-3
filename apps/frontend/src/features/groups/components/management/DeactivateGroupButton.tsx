@@ -28,7 +28,7 @@ type DeactivateGroupButtonProps = {
 /**
  * „Deaktivovat skupinu“ with its confirmation (Figma D-07a): the group is
  * kept, not deleted, and it can't be undone, so the dialog says what happens.
- * The trigger is the quiet destructive one of its section at the page's bottom (N39).
+ * The trigger is a quiet destructive one, last in the settings.
  */
 export function DeactivateGroupButton({
   groupId,
@@ -48,7 +48,7 @@ export function DeactivateGroupButton({
       <DialogTrigger asChild>
         <Button
           variant="ghost"
-          className={cn(DESTRUCTIVE_TRIGGER_CLASS, className)}
+          className={cn(DESTRUCTIVE_TRIGGER_CLASS, "h-11 gap-3", className)}
         >
           <Ban className="size-5" />
           Deaktivovat skupinu
@@ -63,8 +63,8 @@ export function DeactivateGroupButton({
             čekající žádosti o členství se zruší. Členové i proběhlé akce zůstanou.{" "}
             {/* #466: keeping the group is handing it over; in the description, so a screen
                 reader reads it when the dialog opens (review #509) */}
-            Chceš skupinu jen opustit a zachovat? Předej správcovství některému členovi v seznamu
-            Členové a pak ze skupiny odejdi.
+            Chceš skupinu jen opustit a zachovat? Předej správcovství v Nastavení některému členovi
+            a pak ze skupiny odejdi.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

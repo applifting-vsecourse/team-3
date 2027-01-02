@@ -7,11 +7,12 @@ import type { GroupDetail } from "@/features/groups/api/groupSchemas"
 import { useSetRecruitingPaused } from "@/features/groups/hooks/useGroupMutations"
 
 /**
- * „Nenabíráme nové členy“ in the group's management (#606), for every admin. As the profile's
+ * „Nabíráme nové členy“ in the group's settings (#606), for every admin; the API keeps the
+ * opposite, that recruiting is paused. As the profile's
  * switch, it acts at once: while it saves it shows the new state and ignores further presses,
  * and a failure puts the saved state back and says so.
  */
-export function RecruitingPauseSwitch({ group }: { group: GroupDetail }) {
+export function RecruitingSwitch({ group }: { group: GroupDetail }) {
   const switchId = useId()
   const hintId = useId()
   const save = useSetRecruitingPaused(group.id)
@@ -24,24 +25,24 @@ export function RecruitingPauseSwitch({ group }: { group: GroupDetail }) {
             htmlFor={switchId}
             className="text-body leading-snug font-semibold"
           >
-            Nenabíráme nové členy
+            Nabíráme nové členy
           </Label>
           <p
             id={hintId}
             className="text-sm text-muted-foreground"
           >
             {/* the team's rule (5. 12.): the admins' invites still work, so say it (QA-A098) */}
-            Skupina zmizí z nabídky skupin a nikdo nový se nepřidá ani nepožádá. Pozvánky od správců
-            platí dál, čekající žádosti zůstanou.
+            Když to vypneš, skupina zmizí z nabídky a nikdo nový{" "}
+            {group.type === "closed" ? "nepožádá" : "se nepřidá"}. Pozvánky platí dál.
           </p>
         </div>
         <Switch
           id={switchId}
-          checked={isPaused}
+          checked={!isPaused}
           aria-describedby={hintId}
           aria-busy={save.isPending}
           onCheckedChange={(isOn) => {
-            if (!save.isPending) save.mutate(isOn)
+            if (!save.isPending) save.mutate(!isOn)
           }}
           className="mt-1"
         />
