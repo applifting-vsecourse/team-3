@@ -333,13 +333,13 @@ model User {
   // Pozvánka od kamaráda (#406): náhodný kód osobního odkazu /pozvanka/:code (128 bitů
   // z CSPRNG, bez osobních údajů), vzniká při prvním GET /api/invites/me, jde vyměnit.
   // invitedBy: kdo nového uživatele pozval (jen počet pro zvoucího a denní limit 20)
-  inviteCode        String?            @unique @db.VarChar(32)
-  invitedById       String?
-  invitedBy         User?              @relation("UserInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
-  invitedAt         DateTime?
-  invitedUsers      User[]             @relation("UserInvitedBy")
+  inviteCode   String?       @unique @db.VarChar(32)
+  invitedById  String?
+  invitedBy    User?         @relation("UserInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+  invitedAt    DateTime?
+  invitedUsers User[]        @relation("UserInvitedBy")
   /// #352, #742: pozvánky do skupin, které uživatel jako správce vytvořil nebo poslal e-mailem
-  groupInvites      GroupInvite[]
+  groupInvites GroupInvite[]
 
   // E-maily (PO-13): jeden vypínač na skupinu e-mailů v /profil/nastaveni, výchozí zapnuto.
   // Upozornění v centru zůstávají vždy; ověření e-mailu a heslo se nevypínají
@@ -893,11 +893,14 @@ model Payment {
   @@map("payment")
 }
 
-/// Tarif Plus (B-071, #354): potvrzená platba `subscription` prodlouží `validUntil` o kalendářní měsíc, `subscription_year` o 12 měsíců.
+/// Tarif Plus: potvrzená platba `subscription` prodlouží `validUntil` o kalendářní měsíc,
+/// `subscription_year` o 12 měsíců. `startedAt`: odkdy Plus běží bez přerušení; od toho dne se
+/// každý měsíc doplní topování a promování. Prodloužení ho nemění, nákup po skončení ano.
 model Subscription {
   id         String   @id @default(cuid())
   userId     String   @unique
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startedAt  DateTime @default(now())
   validUntil DateTime
   createdAt  DateTime @default(now())
   updatedAt  DateTime @default(now()) @updatedAt
@@ -915,9 +918,9 @@ enum ToppingSource {
   @@map("topping_source")
 }
 
-/// Jedno použité topování akce (#69). Z tarifu se počítá do kalendářního měsíce v Praze
-/// (`period` = „2026-11“), dokoupené proti potvrzeným platbám `promotion`. Zrušení akce
-/// běžící topování vrátí (`refundedAt`), takže se znovu nepočítá.
+/// Jedno použité topování akce (#69). Z tarifu se počítá do měsíce Plus, ve kterém začalo
+/// (`startsAt`), dokoupené proti potvrzeným platbám `promotion`. Zrušení akce běžící topování
+/// vrátí (`refundedAt`), takže se znovu nepočítá.
 model Topping {
   id         String        @id @default(cuid())
   userId     String
@@ -925,40 +928,38 @@ model Topping {
   eventId    String
   event      Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
   source     ToppingSource
-  /// „YYYY-MM“ pražského měsíce u topování z tarifu, jinak null
-  period     String?       @db.VarChar(7)
   startsAt   DateTime
   endsAt     DateTime
   refundedAt DateTime?
   createdAt  DateTime      @default(now())
 
-  @@index([userId, source, period])
+  @@index([userId, source, startsAt])
   @@index([eventId])
   @@map("topping")
 }
 
 /// Jedno promování akce (#104): akce se po `startsAt`–`endsAt` ukazuje se štítkem „Promováno“
 /// v sekcích úvodní stránky lidem se stejným zájmem do 25 km a ti při spuštění dostanou jedno
-/// upozornění. Jiná služba než topování (`Topping`). Z tarifu (1 měsíčně, `period`) nebo
+/// upozornění. Jiná služba než topování (`Topping`). Z tarifu (1 za měsíc Plus) nebo
 /// dokoupená proti potvrzeným platbám `event_promotion`. `notifiedAt`: kdy plánovač zapsal
-/// upozornění (jednou), `emailedAt`: kdy dokončil e-maily. Zrušení akce ji vrátí (`refundedAt`).
+/// upozornění (jednou), `notifiedCount`: kolika lidem, `emailedAt`: kdy dokončil e-maily.
+/// Zrušení akce ji vrátí (`refundedAt`), jen když je `notifiedCount` 0, jinak ji jen ukončí.
 model EventPromotion {
-  id         String        @id @default(cuid())
-  userId     String
-  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  eventId    String
-  event      Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  source     ToppingSource
-  /// „YYYY-MM“ pražského měsíce u promování z tarifu, jinak null
-  period     String?       @db.VarChar(7)
-  startsAt   DateTime
-  endsAt     DateTime
-  refundedAt DateTime?
-  notifiedAt DateTime?
-  emailedAt  DateTime?
-  createdAt  DateTime      @default(now())
+  id            String        @id @default(cuid())
+  userId        String
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventId       String
+  event         Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  source        ToppingSource
+  startsAt      DateTime
+  endsAt        DateTime
+  refundedAt    DateTime?
+  notifiedAt    DateTime?
+  notifiedCount Int           @default(0)
+  emailedAt     DateTime?
+  createdAt     DateTime      @default(now())
 
-  @@index([userId, source, period])
+  @@index([userId, source, startsAt])
   @@index([eventId])
   @@index([endsAt])
   @@map("event_promotion")

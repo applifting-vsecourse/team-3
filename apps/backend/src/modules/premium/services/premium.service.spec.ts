@@ -1,6 +1,7 @@
 import type { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { BackgroundWork } from '@/core/shutdown/background-work';
 import { PromotionNotificationService } from '@/modules/notification/services/promotion-notification.service';
+import type { PlusSubscription } from '@/modules/premium/domain/plan';
 import { PremiumRepository } from '@/modules/premium/repositories/premium.repository';
 import type { Config } from '@/shared/config/config.service';
 import { HttpException } from '@nestjs/common';
@@ -19,6 +20,14 @@ const now = new Date('2026-11-29T10:00:00.000Z');
 const inDays = (days: number): Date =>
   new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
 
+/** Plus bought on 9. 11., so its month runs until 9. 12. */
+const startedAt = new Date('2026-11-09T10:00:00.000Z');
+const refill = new Date('2026-12-09T10:00:00.000Z');
+const plusUntil = (validUntil: Date): PlusSubscription => ({
+  startedAt,
+  validUntil,
+});
+
 const setup = (
   isEnabled = true,
 ): {
@@ -32,7 +41,7 @@ const setup = (
   const notifier = mock<PromotionNotificationService>();
   const email = mock<EmailService>();
   const background = new BackgroundWork();
-  repository.plusValidUntil.mockResolvedValue(null);
+  repository.plusSubscription.mockResolvedValue(null);
   repository.toppingCounts.mockResolvedValue({
     usedFromPlanThisMonth: 0,
     creditedFromPlanThisMonth: 0,
@@ -99,9 +108,9 @@ const card = { cardNumber: '4242 4242 4242 4242', expiry: '12/34', cvc: '123' };
 const org = { id: 'org', email: 'org@example.cz' };
 
 describe('PremiumService.status (Můj profil, #354)', () => {
-  it('Plus: 3 this month minus the used, the bought ones, the refill on 1. 12.', async () => {
+  it('Plus: 3 this month minus the used, the bought ones, the refill a month after the purchase', async () => {
     const { repository, service } = setup();
-    repository.plusValidUntil.mockResolvedValue(inDays(20));
+    repository.plusSubscription.mockResolvedValue(plusUntil(inDays(20)));
     repository.toppingCounts.mockResolvedValue({
       usedFromPlanThisMonth: 1,
       creditedFromPlanThisMonth: 0,
@@ -118,7 +127,7 @@ describe('PremiumService.status (Můj profil, #354)', () => {
         starter: 3,
         purchased: 1,
         total: 6,
-        refillsAt: new Date('2026-11-30T23:00:00.000Z'),
+        refillsAt: refill,
       },
       // 1 promotion a month in Plus (#104), unused yet
       promotions: {
@@ -126,15 +135,31 @@ describe('PremiumService.status (Můj profil, #354)', () => {
         starter: 1,
         purchased: 0,
         total: 2,
-        refillsAt: new Date('2026-11-30T23:00:00.000Z'),
+        refillsAt: refill,
       },
+      refillsIfExtendedAt: null,
       starterMembersOnlyLeft: 3,
+    });
+    // both counted since the purchase, not since the 1st
+    expect(repository.toppingCounts).toHaveBeenCalledWith('org', startedAt);
+    expect(repository.promotionCounts).toHaveBeenCalledWith('org', startedAt);
+  });
+
+  it('Plus ending with its month: when it would refill if extended', async () => {
+    const { repository, service } = setup();
+    repository.plusSubscription.mockResolvedValue(plusUntil(refill));
+
+    await expect(service.status('org', now)).resolves.toMatchObject({
+      plan: 'plus',
+      toppings: { refillsAt: null },
+      promotions: { refillsAt: null },
+      refillsIfExtendedAt: refill,
     });
   });
 
   it('an ended Plus is Free and its date isn’t shown', async () => {
     const { repository, service } = setup();
-    repository.plusValidUntil.mockResolvedValue(inDays(-1));
+    repository.plusSubscription.mockResolvedValue(plusUntil(inDays(-1)));
 
     await expect(service.status('org', now)).resolves.toMatchObject({
       plan: 'free',
@@ -156,7 +181,7 @@ describe('PremiumService.status (Můj profil, #354)', () => {
       plan: 'free',
       ...left,
     });
-    repository.plusValidUntil.mockResolvedValue(inDays(20));
+    repository.plusSubscription.mockResolvedValue(plusUntil(inDays(20)));
     await expect(service.status('org', now)).resolves.toMatchObject({
       plan: 'plus',
       ...left,
@@ -175,7 +200,7 @@ describe('PremiumService.status (Můj profil, #354)', () => {
     const { repository, service } = setup(false);
 
     await expect(service.planOf('org', now)).resolves.toBe('free');
-    expect(repository.plusValidUntil).not.toHaveBeenCalled();
+    expect(repository.plusSubscription).not.toHaveBeenCalled();
   });
 });
 
@@ -185,7 +210,7 @@ describe('PremiumService payments (#354)', () => {
     repository.createPayment.mockResolvedValue({
       ...pending,
       type: 'subscription',
-      amount: 99,
+      amount: 149,
       eventId: null,
     });
 
@@ -193,7 +218,7 @@ describe('PremiumService payments (#354)', () => {
     expect(repository.createPayment).toHaveBeenCalledWith({
       userId: 'org',
       type: 'subscription',
-      amount: 99,
+      amount: 149,
       eventId: null,
     });
   });
@@ -249,22 +274,22 @@ describe('PremiumService payments (#354)', () => {
     expect(html).toContain('https://hobbyhub.example/profil');
   });
 
-  it('a year of Plus: the price is 990 Kč and the e-mail says until when Plus lasts', async () => {
+  it('a year of Plus: the price is 1 490 Kč and the e-mail says until when Plus lasts', async () => {
     const { repository, service, email, background } = setup();
     const yearly = {
       ...pending,
       type: 'subscription_year' as const,
-      amount: 990,
+      amount: 1490,
       eventId: null,
     };
     repository.createPayment.mockResolvedValue(yearly);
     await expect(
       service.createPayment('org', { product: 'plus_year' }),
-    ).resolves.toMatchObject({ product: 'plus_year', amount: 990 });
+    ).resolves.toMatchObject({ product: 'plus_year', amount: 1490 });
     expect(repository.createPayment).toHaveBeenCalledWith({
       userId: 'org',
       type: 'subscription_year',
-      amount: 990,
+      amount: 1490,
       eventId: null,
     });
 
@@ -274,8 +299,8 @@ describe('PremiumService payments (#354)', () => {
       confirmedAt: now,
     });
     repository.confirmPayment.mockResolvedValue('confirmed');
-    repository.plusValidUntil.mockResolvedValue(
-      new Date('2027-11-29T10:00:00.000Z'),
+    repository.plusSubscription.mockResolvedValue(
+      plusUntil(new Date('2027-11-29T10:00:00.000Z')),
     );
 
     await service.confirmPayment(org, 'p1', card, now);
@@ -403,7 +428,7 @@ describe('PremiumService payments (#354)', () => {
 describe('PremiumService topping (#69)', () => {
   it('the dialog: may top, until when, how many left', async () => {
     const { repository, service } = setup();
-    repository.plusValidUntil.mockResolvedValue(inDays(20));
+    repository.plusSubscription.mockResolvedValue(plusUntil(inDays(20)));
 
     await expect(service.toppingState('org', 'e1', now)).resolves.toEqual({
       refusal: null,
@@ -512,7 +537,7 @@ describe('PremiumService promotion (#104)', () => {
   it('the dialog: may be promoted, until when, the promotions left', async () => {
     const { repository, service } = setup();
     repository.findPromotionEvent.mockResolvedValue(promotionEvent);
-    repository.plusValidUntil.mockResolvedValue(inDays(20));
+    repository.plusSubscription.mockResolvedValue(plusUntil(inDays(20)));
 
     await expect(
       service.promotionState('org', 'e1', now),
@@ -648,6 +673,7 @@ describe('PremiumService.placements', () => {
       title: 'Deskovky',
       status: 'published',
       startsAt: inDays(5),
+      cancelledAt: null,
       visibility: 'public',
       organizerUserId: 'org',
       minParticipants: 1,
@@ -687,6 +713,7 @@ describe('PremiumService.placements', () => {
     };
     const state = {
       isRefunded: false,
+      isCutShort: false,
       pendingCount: 0,
       missingToMin: 0,
       canMakeVisible: false,
@@ -735,6 +762,7 @@ describe('PremiumService.placements', () => {
             title: 'Deskovky',
             status: 'published',
             startsAt: inDays(5),
+            cancelledAt: null,
             visibility: 'public',
             organizerUserId: 'org',
             minParticipants: 3,

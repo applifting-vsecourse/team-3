@@ -70,6 +70,32 @@ const pragueMidnight = (day: string, daysLater: number): Date => {
   return new Date(midnightUtc - pragueOffsetMinutes(firstGuess) * MINUTE_IN_MS);
 };
 
+/**
+ * The same Prague wall-clock time `months` calendar months later; a day the month lacks is its
+ * last one (31. 1. + 1 is the end of February). By Prague's calendar, not UTC's: 22. 10. at
+ * 0:30 is still 21. 10. in UTC, and a month later would fall on 21. 11.
+ */
+export const addPragueMonths = (instant: Date, months: number): Date => {
+  const time = instant.getTime();
+  // the offset is read to the minute, so the seconds would round it off
+  const wholeMinute = Math.floor(time / MINUTE_IN_MS) * MINUTE_IN_MS;
+  const wall = new Date(time + pragueOffsetMinutes(wholeMinute) * MINUTE_IN_MS);
+  const date = wall.getUTCDate();
+  wall.setUTCDate(1);
+  wall.setUTCMonth(wall.getUTCMonth() + months);
+  const lastDate = new Date(
+    Date.UTC(wall.getUTCFullYear(), wall.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  wall.setUTCDate(Math.min(date, lastDate));
+  const rest = wall.getTime() % MINUTE_IN_MS;
+  const wallMinute = wall.getTime() - rest;
+  const firstGuess =
+    wallMinute - pragueOffsetMinutes(wallMinute) * MINUTE_IN_MS;
+  return new Date(
+    wallMinute - pragueOffsetMinutes(firstGuess) * MINUTE_IN_MS + rest,
+  );
+};
+
 // sortable "YYYY-MM-DD" of an instant in Prague
 const pragueDayKey = new Intl.DateTimeFormat('en-CA', {
   timeZone: PRAGUE_TZ,

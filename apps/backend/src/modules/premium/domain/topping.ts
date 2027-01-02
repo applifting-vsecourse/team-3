@@ -19,7 +19,7 @@ export type ToppingSource = (typeof TOPPING_SOURCES)[number];
 
 /** How many toppings the user has left, and from where. */
 export type ToppingBalance = {
-  /** Left of this month's 3 in Plus (more with one given back from an earlier month); 0 on Free. */
+  /** Left of this month of Plus's 3 (more with one given back from an earlier month); 0 on Free. */
   fromPlan: number;
   /** Left of those every account gets once, for free; they don't expire. */
   starter: number;
@@ -29,13 +29,14 @@ export type ToppingBalance = {
 };
 
 /**
- * The balance from the counts: this month's toppings from the plan that weren't given back,
+ * The balance from the counts: the plan's toppings of the running month of Plus (from the day it
+ * was bought, `planPeriodStart`) that weren't given back,
  * the starter ones and the bought ones used and not given back, and the confirmed payments for
  * a topping.
  *
- * A plan topping given back in a later month than it was used in (used 30. 11., the event
- * cancelled 1. 12.) can't go back to its own month, that one is over: it is added to the
- * month it was given back in (`creditedFromPlanThisMonth`), so December has 4.
+ * A plan topping given back in a later month than it was used in (Plus refills on the 22nd, used
+ * 21. 11., the event cancelled 23. 11.) can't go back to its own month, that one is over: it is
+ * added to the month it was given back in (`creditedFromPlanThisMonth`), which then has 4.
  */
 export const toppingBalance = (counts: BalanceCounts): ToppingBalance =>
   creditBalance(

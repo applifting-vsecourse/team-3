@@ -228,7 +228,6 @@ export const exportPaymentSelect = {
  */
 export const exportPromotionSelect = {
   source: true,
-  period: true,
   startsAt: true,
   endsAt: true,
   refundedAt: true,
@@ -239,7 +238,6 @@ export const exportPromotionSelect = {
 /** Topping my events (#69): which, when, from the plan or bought, whether it was given back. */
 export const exportToppingSelect = {
   source: true,
-  period: true,
   startsAt: true,
   endsAt: true,
   refundedAt: true,

@@ -1,7 +1,7 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { mockDeep, type DeepMockProxy } from 'jest-mock-extended';
 import { PremiumRepository } from './premium.repository';
-import { refundEventPromotions, refundEventToppings } from './topping-refund';
+import { endEventPromotions, refundEventToppings } from './topping-refund';
 
 const now = new Date('2026-11-29T10:00:00.000Z');
 const inDays = (days: number): Date =>
@@ -24,11 +24,13 @@ type Used = { plan?: number; starter?: number; purchased?: number };
 
 /** How many of each source were used and not given back, whatever the order of the queries. */
 const usedBySource = (used: Used): never => {
-  type Args = { where: { source: keyof Used; period?: unknown } };
+  type Args = {
+    where: { source: keyof Used; startsAt?: { gte?: Date; lt?: Date } };
+  };
   const count = ({ where }: Args): Promise<number> => {
     const spent = used[where.source] ?? 0;
-    // the plan's ones given back this month (`period: { not }`) are another count: none
-    return Promise.resolve(typeof where.period === 'object' ? 0 : spent);
+    // the plan's ones of an earlier month given back in this one are another count: none
+    return Promise.resolve(where.startsAt?.lt ? 0 : spent);
   };
   return count as never;
 };
@@ -87,7 +89,6 @@ describe('PremiumRepository.topEvent (#69)', () => {
         userId: 'org',
         eventId: 'e1',
         source: 'purchased',
-        period: null,
         startsAt: now,
         endsAt: inDays(3),
       },
@@ -98,10 +99,11 @@ describe('PremiumRepository.topEvent (#69)', () => {
     });
   });
 
-  it('Plus: uses this month’s topping first, with its Prague month', async () => {
+  it('Plus: uses this month’s topping first, counted from the purchase', async () => {
     const { prisma, repository } = setup();
     withEvent(prisma, anEvent);
     prisma.subscription.findUnique.mockResolvedValue({
+      startedAt: inDays(-5),
       validUntil: inDays(20),
     } as never);
     prisma.topping.count.mockResolvedValueOnce(2).mockResolvedValueOnce(0);
@@ -111,13 +113,14 @@ describe('PremiumRepository.topEvent (#69)', () => {
       expect.objectContaining({ ok: true, source: 'plan' }),
     );
     expect(prisma.topping.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ source: 'plan', period: '2026-11' }),
+      data: expect.objectContaining({ source: 'plan' }),
     });
     expect(prisma.topping.count).toHaveBeenCalledWith({
       where: {
         userId: 'org',
         source: 'plan',
-        period: '2026-11',
+        // since the purchase, not since the 1st
+        startsAt: { gte: inDays(-5) },
         refundedAt: null,
       },
     });
@@ -214,7 +217,7 @@ describe('PremiumRepository.topEvent (#69)', () => {
       expect.objectContaining({ ok: true, source }),
     );
     expect(prisma.topping.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ source, period: null }),
+      data: expect.objectContaining({ source }),
     });
     // one given back (a cancelled event) is not counted, so it is there again
     expect(prisma.topping.count).toHaveBeenCalledWith({
@@ -227,6 +230,7 @@ describe('PremiumRepository.topEvent (#69)', () => {
     withEvent(prisma, anEvent);
     prisma.topping.count.mockImplementation(usedBySource(STARTER_SPENT));
     prisma.subscription.findUnique.mockResolvedValue({
+      startedAt: inDays(-5),
       validUntil: inDays(20),
     } as never);
 
@@ -276,8 +280,8 @@ describe('PremiumRepository.confirmPayment (#354)', () => {
     const validUntil = new Date('2026-12-29T10:00:00.000Z');
     expect(prisma.subscription.upsert).toHaveBeenCalledWith({
       where: { userId: 'u1' },
-      create: { userId: 'u1', validUntil },
-      update: { validUntil },
+      create: { userId: 'u1', startedAt: now, validUntil },
+      update: { startedAt: now, validUntil },
     });
   });
 
@@ -296,9 +300,31 @@ describe('PremiumRepository.confirmPayment (#354)', () => {
     const validUntil = new Date('2027-11-29T10:00:00.000Z');
     expect(prisma.subscription.upsert).toHaveBeenCalledWith({
       where: { userId: 'u1' },
-      create: { userId: 'u1', validUntil },
-      update: { validUntil },
+      create: { userId: 'u1', startedAt: now, validUntil },
+      update: { startedAt: now, validUntil },
     });
+  });
+
+  it('Plus extended while it runs keeps its start, so the refill keeps its day', async () => {
+    const { prisma, repository } = setup();
+    withEvent(prisma, undefined);
+    prisma.payment.updateMany.mockResolvedValue({ count: 1 });
+    prisma.payment.findFirst.mockResolvedValue({
+      type: 'subscription',
+      status: 'confirmed',
+    } as never);
+    const startedAt = new Date('2026-11-09T10:00:00.000Z');
+    prisma.subscription.findUnique.mockResolvedValue({
+      startedAt,
+      validUntil: new Date('2026-12-09T10:00:00.000Z'),
+    } as never);
+
+    await repository.confirmPayment('p1', 'u1', now);
+    expect(prisma.subscription.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: { startedAt, validUntil: new Date('2027-01-09T10:00:00.000Z') },
+      }),
+    );
   });
 
   it('a retry finds it confirmed: the same answer, no second month (idempotent)', async () => {
@@ -344,13 +370,14 @@ describe('PremiumRepository.confirmPayment (#354)', () => {
 });
 
 describe('PremiumRepository.toppingCounts – a topping given back next month', () => {
-  it('used 30. 11., the event cancelled 1. 12.: December gets it back', async () => {
+  it('used before the refill, the event cancelled after it: the new month gets it back', async () => {
     const { prisma, repository } = setup();
-    const cancelled = new Date('2026-12-01T09:00:00.000Z');
+    const refill = new Date('2026-11-22T11:00:00.000Z');
+    const cancelled = new Date('2026-11-23T09:00:00.000Z');
     prisma.topping.updateMany.mockResolvedValue({ count: 1 });
 
     await refundEventToppings(prisma, ['e1'], cancelled);
-    // topped 30. 11. 19:00 (period 2026-11, until 3. 12.): still running, so it is given back
+    // topped 21. 11. until 24. 11.: still running, so it is given back
     expect(prisma.topping.updateMany).toHaveBeenCalledWith({
       where: {
         eventId: { in: ['e1'] },
@@ -360,13 +387,13 @@ describe('PremiumRepository.toppingCounts – a topping given back next month', 
       data: { refundedAt: cancelled },
     });
 
-    // December: 3 used already, and the November one given back
+    // the new month: 3 used already, and the last month's one given back
     prisma.topping.count
       .mockResolvedValueOnce(3) // plan, this month
       .mockResolvedValueOnce(0) // bought, used
       .mockResolvedValueOnce(1); // plan of an earlier month, given back this month
     await expect(
-      repository.toppingCounts('org', cancelled),
+      repository.toppingCounts('org', refill),
     ).resolves.toMatchObject({
       usedFromPlanThisMonth: 3,
       creditedFromPlanThisMonth: 1,
@@ -375,9 +402,8 @@ describe('PremiumRepository.toppingCounts – a topping given back next month', 
       where: {
         userId: 'org',
         source: 'plan',
-        period: { not: '2026-12' },
-        // Prague midnight of 1. 12.
-        refundedAt: { gte: new Date('2026-11-30T23:00:00.000Z') },
+        startsAt: { lt: refill },
+        refundedAt: { gte: refill },
       },
     });
   });
@@ -434,7 +460,6 @@ describe('PremiumRepository.promoteEvent (#104)', () => {
         userId: 'org',
         eventId: 'e1',
         source: 'purchased',
-        period: null,
         startsAt: now,
         endsAt: inDays(3),
       },
@@ -446,10 +471,11 @@ describe('PremiumRepository.promoteEvent (#104)', () => {
     expect(prisma.event.update).not.toHaveBeenCalled();
   });
 
-  it('Plus: the month’s one first, with its Prague month', async () => {
+  it('Plus: the month’s one first', async () => {
     const { prisma, repository } = promoting();
     withEvent(prisma, anEvent);
     prisma.subscription.findUnique.mockResolvedValue({
+      startedAt: inDays(-5),
       validUntil: inDays(20),
     } as never);
 
@@ -458,7 +484,7 @@ describe('PremiumRepository.promoteEvent (#104)', () => {
     ).resolves.toMatchObject({ ok: true, source: 'plan' });
     expect(prisma.eventPromotion.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ source: 'plan', period: '2026-11' }),
+        data: expect.objectContaining({ source: 'plan' }),
       }),
     );
   });
@@ -474,7 +500,7 @@ describe('PremiumRepository.promoteEvent (#104)', () => {
     ).resolves.toMatchObject({ ok: true, source: 'starter' });
     expect(prisma.eventPromotion.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ source: 'starter', period: null }),
+        data: expect.objectContaining({ source: 'starter' }),
       }),
     );
   });
@@ -523,6 +549,7 @@ describe('PremiumRepository.promoteEvent (#104)', () => {
     const { prisma, repository } = promoting();
     withEvent(prisma, anEvent);
     prisma.subscription.findUnique.mockResolvedValue({
+      startedAt: inDays(-5),
       validUntil: inDays(20),
     } as never);
 
@@ -532,14 +559,21 @@ describe('PremiumRepository.promoteEvent (#104)', () => {
   });
 });
 
-describe('refundEventPromotions (#104)', () => {
-  it('gives back only the running promotion of the event, like a topping', async () => {
+describe('endEventPromotions', () => {
+  it('gives back one nobody heard of, and only ends one that reached people', async () => {
     const { prisma } = setup();
-    await refundEventPromotions(prisma, ['e1'], now);
-    expect(prisma.eventPromotion.updateMany).toHaveBeenCalledWith({
-      where: { eventId: { in: ['e1'] }, refundedAt: null, endsAt: { gt: now } },
-      data: { refundedAt: now },
-    });
+    const running = {
+      eventId: { in: ['e1'] },
+      refundedAt: null,
+      endsAt: { gt: now },
+    };
+
+    await endEventPromotions(prisma, ['e1'], now);
+    expect(prisma.eventPromotion.updateMany.mock.calls).toEqual([
+      [{ where: { ...running, notifiedCount: 0 }, data: { refundedAt: now } }],
+      // the given back ones are out by now, so these had reached people
+      [{ where: running, data: { endsAt: now } }],
+    ]);
   });
 });
 

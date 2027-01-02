@@ -134,7 +134,7 @@ class ToppingBalanceDto {
     nullable: true,
     type: Date,
     description:
-      "Prague midnight when the plan's toppings refill; null on Free or when Plus ends first",
+      "When the plan's ones refill, a month of Plus after the last time; null on Free or when Plus ends first (see refillsIfExtendedAt)",
   })
   refillsAt!: Date | null;
 }
@@ -156,6 +156,14 @@ export class PremiumStatusResponseDto {
       'Promotions (#104): 1 a month in Plus, starter and bought ones never expire',
   })
   promotions!: ToppingBalanceDto;
+
+  @ApiProperty({
+    nullable: true,
+    type: Date,
+    description:
+      'Plus ends before the next refill: when its toppings and promotions would refill if it was extended; null otherwise',
+  })
+  refillsIfExtendedAt!: Date | null;
 
   @ApiProperty({
     description:

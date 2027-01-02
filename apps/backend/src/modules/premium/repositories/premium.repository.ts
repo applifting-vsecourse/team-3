@@ -3,11 +3,11 @@ import type { Prisma } from '@/generated/prisma/client';
 import type { PlacementRow } from '@/modules/premium/domain/placement';
 import {
   planOf,
+  planPeriodStart,
+  plusAfterPayment,
   plusMonthsOf,
-  plusValidUntilAfterPayment,
-  pragueMonthOf,
-  startOfPragueMonth,
   type PaymentType,
+  type PlusSubscription,
 } from '@/modules/premium/domain/plan';
 import {
   isPromotionRunning,
@@ -31,6 +31,7 @@ import { Injectable } from '@nestjs/common';
 type Db = Prisma.TransactionClient;
 
 export type ToppingCounts = {
+  /** In the running month of Plus (`planPeriodStart`). */
   usedFromPlanThisMonth: number;
   /** Plan toppings of an earlier month given back this month (`toppingBalance`). */
   creditedFromPlanThisMonth: number;
@@ -76,6 +77,7 @@ const placementSelect = {
       title: true,
       status: true,
       startsAt: true,
+      cancelledAt: true,
       visibility: true,
       organizerUserId: true,
       minParticipants: true,
@@ -128,25 +130,26 @@ export type TopResult =
 export class PremiumRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Until when the user's Plus is paid; null when it never was. */
-  async plusValidUntil(
+  /** Since when the user's Plus runs and until when it is paid; null when it never was. */
+  plusSubscription(
     userId: string,
     db: Db = this.prisma,
-  ): Promise<Date | null> {
-    const subscription = await db.subscription.findUnique({
+  ): Promise<PlusSubscription | null> {
+    return db.subscription.findUnique({
       where: { userId },
-      select: { validUntil: true },
+      select: { startedAt: true, validUntil: true },
     });
-    return subscription?.validUntil ?? null;
   }
 
-  /** The counts behind the balance (domain `toppingBalance`). */
+  /**
+   * The counts behind the balance (domain `toppingBalance`); the plan's since `periodStart`, the
+   * start of the running month of Plus.
+   */
   async toppingCounts(
     userId: string,
-    now: Date,
+    periodStart: Date,
     db: Db = this.prisma,
   ): Promise<ToppingCounts> {
-    const month = pragueMonthOf(now);
     const [
       usedFromPlanThisMonth,
       purchasedPaid,
@@ -158,7 +161,7 @@ export class PremiumRepository {
         where: {
           userId,
           source: 'plan',
-          period: month,
+          startsAt: { gte: periodStart },
           refundedAt: null,
         },
       }),
@@ -172,8 +175,8 @@ export class PremiumRepository {
         where: {
           userId,
           source: 'plan',
-          period: { not: month },
-          refundedAt: { gte: startOfPragueMonth(now) },
+          startsAt: { lt: periodStart },
+          refundedAt: { gte: periodStart },
         },
       }),
       db.topping.count({
@@ -215,10 +218,9 @@ export class PremiumRepository {
   /** The counts behind the promotions' balance (#104), as `toppingCounts` for the toppings. */
   async promotionCounts(
     userId: string,
-    now: Date,
+    periodStart: Date,
     db: Db = this.prisma,
   ): Promise<ToppingCounts> {
-    const month = pragueMonthOf(now);
     const [
       usedFromPlanThisMonth,
       purchasedPaid,
@@ -227,7 +229,12 @@ export class PremiumRepository {
       starterUsed,
     ] = await Promise.all([
       db.eventPromotion.count({
-        where: { userId, source: 'plan', period: month, refundedAt: null },
+        where: {
+          userId,
+          source: 'plan',
+          startsAt: { gte: periodStart },
+          refundedAt: null,
+        },
       }),
       db.payment.count({
         where: { userId, type: 'event_promotion', status: 'confirmed' },
@@ -239,8 +246,8 @@ export class PremiumRepository {
         where: {
           userId,
           source: 'plan',
-          period: { not: month },
-          refundedAt: { gte: startOfPragueMonth(now) },
+          startsAt: { lt: periodStart },
+          refundedAt: { gte: periodStart },
         },
       }),
       db.eventPromotion.count({
@@ -340,15 +347,15 @@ export class PremiumRepository {
       }
       const months = plusMonthsOf(payment.type);
       if (months > 0) {
-        const validUntil = plusValidUntilAfterPayment(
-          await this.plusValidUntil(userId, db),
+        const subscription = plusAfterPayment(
+          await this.plusSubscription(userId, db),
           now,
           months,
         );
         await db.subscription.upsert({
           where: { userId },
-          create: { userId, validUntil },
-          update: { validUntil },
+          create: { userId, ...subscription },
+          update: subscription,
         });
       }
       return 'confirmed';
@@ -375,15 +382,17 @@ export class PremiumRepository {
       if (!event) return { ok: false, refusal: 'NOT_FOUND' };
       const refusal = toppingRefusal(event, userId, now);
       if (refusal) return { ok: false, refusal };
+      const subscription = await this.plusSubscription(userId, db);
       const plan = planOf(
-        await this.plusValidUntil(userId, db),
+        subscription?.validUntil ?? null,
         now,
         isPremiumEnabled,
       );
+      const periodStart = planPeriodStart(subscription, now);
       const source = pickToppingSource(
         toppingBalance({
           plan,
-          ...(await this.toppingCounts(userId, now, db)),
+          ...(await this.toppingCounts(userId, periodStart, db)),
         }),
       );
       if (!source) return { ok: false, refusal: 'NO_TOPPINGS' };
@@ -396,7 +405,6 @@ export class PremiumRepository {
           userId,
           eventId,
           source,
-          period: source === 'plan' ? pragueMonthOf(now) : null,
           startsAt: now,
           endsAt,
         },
@@ -444,15 +452,17 @@ export class PremiumRepository {
         now,
       );
       if (refusal) return { ok: false, refusal };
+      const subscription = await this.plusSubscription(userId, db);
       const plan = planOf(
-        await this.plusValidUntil(userId, db),
+        subscription?.validUntil ?? null,
         now,
         isPremiumEnabled,
       );
+      const periodStart = planPeriodStart(subscription, now);
       const source = pickToppingSource(
         promotionBalance({
           plan,
-          ...(await this.promotionCounts(userId, now, db)),
+          ...(await this.promotionCounts(userId, periodStart, db)),
         }),
       );
       if (!source) return { ok: false, refusal: 'NO_PROMOTIONS' };
@@ -465,7 +475,6 @@ export class PremiumRepository {
           userId,
           eventId,
           source,
-          period: source === 'plan' ? pragueMonthOf(now) : null,
           startsAt: now,
           endsAt,
         },

@@ -1,4 +1,5 @@
 import {
+  addPragueMonths,
   pragueDayOf,
   pragueWeekendOf,
   startOfNextPragueDay,
@@ -136,5 +137,38 @@ describe('startOfPragueDay with days later (#66)', () => {
     expect(startOfPragueDay('2026-10-20', 0)).toEqual(
       startOfPragueDay('2026-10-20'),
     );
+  });
+});
+
+describe('addPragueMonths', () => {
+  it.each([
+    [
+      'the same time of day across the change of time',
+      '2026-10-22T10:15:45.123Z',
+      1,
+      '2026-11-22T11:15:45.123Z',
+    ],
+    // 22. 10. 0:30 in Prague is still 21. 10. in UTC
+    [
+      'the Prague day just after midnight',
+      '2026-10-21T22:30:00.000Z',
+      1,
+      '2026-11-21T23:30:00.000Z',
+    ],
+    [
+      'the last day of a shorter month',
+      '2027-01-31T10:00:00.000Z',
+      1,
+      '2027-02-28T10:00:00.000Z',
+    ],
+    [
+      'over the new year',
+      '2026-12-22T10:00:00.000Z',
+      2,
+      '2027-02-22T10:00:00.000Z',
+    ],
+    ['no month', '2026-10-22T10:00:31.000Z', 0, '2026-10-22T10:00:31.000Z'],
+  ])('%s', (_, from, months, to) => {
+    expect(addPragueMonths(new Date(from), months).toISOString()).toBe(to);
   });
 });
