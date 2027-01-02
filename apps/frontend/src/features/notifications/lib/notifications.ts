@@ -27,6 +27,21 @@ export function notificationTime(createdAt: Date, now: Date): string {
   return `${get("weekday")} ${get("day")}. ${get("month")}.`
 }
 
+export type AgeGroup<T> = { heading: string; items: T[] }
+
+/** „Dnes“, „Posledních 7 dní“ and „Starší“ by the Prague day (#794); an empty one is left out. */
+export function groupByAge<T extends { createdAt: Date }>(items: T[], now: Date): AgeGroup<T>[] {
+  const daysAgo = ({ createdAt }: T) => Math.round((pragueDay(now) - pragueDay(createdAt)) / DAY_MS)
+  return [
+    { heading: "Dnes", items: items.filter((item) => daysAgo(item) <= 0) },
+    {
+      heading: "Posledních 7 dní",
+      items: items.filter((item) => daysAgo(item) > 0 && daysAgo(item) <= 7),
+    },
+    { heading: "Starší", items: items.filter((item) => daysAgo(item) > 7) },
+  ].filter((group) => group.items.length > 0)
+}
+
 /** The bell's badge (Figma Zvonek): the number, over 9 „9+“; nothing without unread. */
 export const unreadBadge = (count: number): string | null =>
   count <= 0 ? null : count > 9 ? "9+" : String(count)

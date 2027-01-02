@@ -282,6 +282,14 @@ export class CreateEventDto extends EventPracticalInfoDto {
 
   @ApiPropertyOptional({
     description:
+      'For a members-only event preselected with Plus: refuse with 409 if it would spend a free event instead',
+  })
+  @IsOptional()
+  @IsBoolean()
+  requirePlusForMembersOnly?: boolean;
+
+  @ApiPropertyOptional({
+    description:
       '„Dát vědět lidem z minula“ (QA-A062): a past event the user runs, whose participants hear of this one (upozornění and e-mail). Only from „Zopakovat akci“',
   })
   @IsOptional()

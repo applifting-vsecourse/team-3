@@ -27,12 +27,23 @@ export const plansSchema = z.object({
   promotionRadiusKm: z.number(),
   promotionAudienceCap: z.number(),
   friendRequestsPerDay: z.object({ free: z.number(), plus: z.number() }),
+  /** Free for every account at the start, once: they don't expire and don't refill. */
+  starterToppings: z.number(),
+  starterPromotions: z.number(),
+  /** A group's members-only events an account founds without Plus, in total. */
+  starterMembersOnlyEvents: z.number(),
 })
 export type Plans = z.infer<typeof plansSchema>
+
+/** Where a used topping or promotion came from, in the order they go. */
+const creditSourceSchema = z.enum(["plan", "starter", "purchased"])
+export type CreditSource = z.infer<typeof creditSourceSchema>
 
 const toppingBalanceSchema = z.object({
   /** Left of this month's toppings in Plus. */
   fromPlan: z.number(),
+  /** Left of the free ones from the start; they go after the plan's, before the bought ones. */
+  starter: z.number(),
   /** Bought one at a time; they don't expire. */
   purchased: z.number(),
   total: z.number(),
@@ -48,6 +59,8 @@ export const premiumStatusSchema = z.object({
   toppings: toppingBalanceSchema,
   /** Promotions (#104), the same shape as the toppings. */
   promotions: toppingBalanceSchema,
+  /** Members-only events left without Plus; the same number while Plus runs and after it. */
+  starterMembersOnlyLeft: z.number(),
 })
 export type PremiumStatus = z.infer<typeof premiumStatusSchema>
 
@@ -90,7 +103,7 @@ export type ToppingState = z.infer<typeof toppingStateSchema>
 /** POST /api/events/:id/topping */
 export const toppedSchema = z.object({
   promotedUntil: z.coerce.date(),
-  source: z.enum(["plan", "purchased"]),
+  source: creditSourceSchema,
   toppings: toppingBalanceSchema,
 })
 export type Topped = z.infer<typeof toppedSchema>
@@ -118,7 +131,7 @@ export type PromotionState = z.infer<typeof promotionStateSchema>
 /** POST /api/events/:id/promotion */
 export const promotedSchema = z.object({
   recommendedUntil: z.coerce.date(),
-  source: z.enum(["plan", "purchased"]),
+  source: creditSourceSchema,
   promotions: toppingBalanceSchema,
 })
 export type Promoted = z.infer<typeof promotedSchema>

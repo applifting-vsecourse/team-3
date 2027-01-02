@@ -42,10 +42,12 @@ export function EmailInviteDialog({
   groupId,
   isOpen,
   onClose,
+  onCloseAutoFocus,
 }: {
   groupId: string
   isOpen: boolean
   onClose: () => void
+  onCloseAutoFocus: (event: Event) => void
 }) {
   const send = useSendGroupInviteEmail(groupId)
   const form = useForm<FormValues>({
@@ -67,7 +69,10 @@ export function EmailInviteDialog({
         if (!isNowOpen) close()
       }}
     >
-      <DialogContent shape="panel">
+      <DialogContent
+        shape="panel"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <DialogTitle>Pozvánka e-mailem</DialogTitle>
         <DialogDescription>
           Pošleme odkaz s pozvánkou. Kdo ho otevře, je rovnou členem bez schvalování, i když ještě

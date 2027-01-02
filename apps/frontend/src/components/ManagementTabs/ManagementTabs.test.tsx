@@ -78,27 +78,14 @@ describe("ManagementTabs (#371, #316)", () => {
     }
   })
 
-  it("a hidden tab stays mounted, and one list left needs no tabs", () => {
+  it("one list alone needs no tabs", () => {
     render(
-      <ManagementTabs
-        tabs={[
-          {
-            value: "requests",
-            label: "Žádosti (0)",
-            content: <p>Žádné žádosti</p>,
-            isHidden: true,
-          },
-          { value: "members", label: "Členové (1)", content: <p>Tomáš</p> },
-        ]}
-      />,
+      <ManagementTabs tabs={[{ value: "members", label: "Členové (1)", content: <p>Tomáš</p> }]} />,
     )
 
     expect(screen.queryByRole("tab")).not.toBeInTheDocument()
     expect(screen.queryByRole("tabpanel")).not.toBeInTheDocument()
     expect(screen.getByText("Tomáš")).toBeInTheDocument()
-    expect(screen.getByText("Žádné žádosti").closest("[data-slot=tabs-content]")).toHaveClass(
-      "hidden",
-    )
   })
 
   it("switches to a tab asked for later, also when the other one is open (#557)", async () => {

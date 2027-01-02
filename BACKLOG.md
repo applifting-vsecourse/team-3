@@ -798,7 +798,7 @@ Doménová logika (čistá funkce + testy): `approvedCount`, `missingToMin = max
 - U akce je jako organizátor uvedena skupina s proklikem.
 - Oprávnění správy akce (úprava, zrušení, účastníci, zprávy, docházka, topování) rozšiř na **všechny správce skupiny** – jedna sdílená funkce `canManageEvent(user, event)` použitá všude. Výjimka je hodnocení účastníků (B-060): hodnotí jen zakladatel akce (`organizerUserId`), i u akce skupiny – byl tam a akci vedl (review #215).
 - Členové dostanou e-mail o nové akci a hlásí se sami.
-- Když skupina nenabírá nové členy (#606), formulář nové akce předvybere „jen pro členy“; správce to může změnit.
+- Když skupina nenabírá nové členy (#606), formulář nové akce předvybere „jen pro členy“; správce to může změnit. Bez Plus předvybere „veřejná“, aby se akce jen pro členy zdarma nevyčerpala bez ptaní (#797).
 - „Pořádám“ v Mých akcích obsahuje akce mých skupin.
 - Při deaktivaci skupiny (B-051) se nadcházející akce skupiny zruší s důvodem „Skupina už není aktivní“ a standardními e-maily; proběhlé zůstanou beze změny.
 
@@ -921,6 +921,7 @@ Doménová logika (čistá funkce + testy): `approvedCount`, `missingToMin = max
 - Za paywall navrhujeme (planning sprintu 5): zakládání privátních akcí ve skupinách (= „jen pro členy“, #70), hledání parťáka (B-092), propagaci akce (B-074) a topování akce (B-073).
 - Zamčená funkce ukáže, který tarif ji odemkne, s odkazem na tarify.
 - Paywall platí jen pro nově založené: akce jen pro členy, které skupiny založily dřív, zůstanou.
+- Zdarma na začátek (#797, potvrzeno 31. 12. 2026): každý účet včetně dříve založených má jednou 3 topování, 1 promování a 3 akce skupiny jen pro členy. Nepropadají a nedoplňují se. Akce jen pro členy se počítá tomu, kdo ji založil bez Plus, i když ji zruší nebo skupinu předá; kopie je nová akce.
 - Tarif Plus obsahuje 3 topování měsíčně, nevyužitá se nepřevádějí; další topování jde dokoupit i bez Plus, stejnou simulovanou platbou (PO 29. 11.).
 - Kdo přijde na platbu z topování akce (B-073), vrátí se po „zaplacení“ na detail té akce s otevřeným dialogem a topování dokončí (PO 29. 11.).
 
@@ -936,7 +937,7 @@ Ve sprintu 5 se nedělá a zatím ani není placená funkce (#68, #82).
 
 `US-15` · FS · M · závisí na: B-071, B-025 · #69
 
-- Topování (vyšší pozice v seznamu) je za paywallem (B-071): z 3 topování měsíčně v Plus, nebo dokoupené (PO 29. 11.).
+- Topování (vyšší pozice v seznamu) je za paywallem (B-071): z 3 topování měsíčně v Plus, ze 3 zdarma na začátek (#797), nebo dokoupené (PO 29. 11.). V tomto pořadí se i berou.
 - „Topovat akci“ je v detailu akce, jen pro organizátora. Otevře dialog nad detailem: s topováním k dispozici „Použít 1 ze 3 topování? Akce bude nahoře do …“ Potvrdit / Zrušit; bez něj nabídne Plus nebo dokoupení jednoho topování a po „zaplacení“ se na dialog vrátí (PO 29. 11.).
 - Topování platí 3 dny, nejdéle do začátku akce (PO 29. 11. „omezený čas“, 3 dny návrh týmu v #69). Topovat jde jen veřejnou akci.
 - Topovaná akce: nahoře ve výpisu (v rámci filtrů), odlišená na mapě, štítek „Topováno“ v tlumeném stylu (ne jako reklama, ne `primary`). Topovaná akce je vždy označená, placené zvýhodnění neskrýváme (#354).
@@ -955,7 +956,7 @@ Ve sprintu 5 se nedělá a zatím ani není placená funkce (#68, #82).
 `US-15` · FS · závisí na: B-071 · #104
 
 - Propagace akce = zobrazení relevantním uživatelům (PO 16. 11.), za paywallem (B-071). Jiná služba než topování ve výpisu (F-78). Hlavně pro akci, které chybí lidé (US-15).
-- Návrh kritérií v #104 (potvrdí PO na Sprint Review): v detailu akce ve stejném dialogu jako topování (záložka „Propagovat“, u akce pod minimem otevřená jako první); 1 propagace měsíčně v Plus, jinak 99 Kč stejnou simulovanou platbou.
+- Návrh kritérií v #104 (potvrdí PO na Sprint Review): v detailu akce ve stejném dialogu jako topování (záložka „Propagovat“, u akce pod minimem otevřená jako první); 1 propagace měsíčně v Plus, 1 zdarma na začátek (#797), jinak 99 Kč stejnou simulovanou platbou.
 - 3 dny (nejdéle do začátku) se akce ukazuje se štítkem „Propagováno“ v „Podle tvých zájmů“ a „Kousek od tebe“ lidem, kteří mají její aktivitu v zájmech a domov do 25 km; ne organizátorovi, ne těm, kdo už na akci jsou. Ti při spuštění dostanou jedno upozornění (nejvýš 200 nejbližších) a e-mail jen s vypínačem „Propagované akce v okolí“ (výchozí vypnutý, zapíná si ho každý sám), nejvýš jeden za 7 dní. Posílá plánovač, ne požadavek.
 - Zrušení akce propagaci ukončí a vrátí. S vypnutým `PREMIUM_ENABLED` není nic vidět. Export a smazání účtu propagace zahrnují.
 

@@ -8,6 +8,7 @@ import { isPremiumEnabled as isPremiumOn } from "@/config/env"
 import {
   DAILY_LIMIT_REACHED,
   freeLimitReached,
+  isPlusOffered,
   PLUS_LIMIT_HINT,
 } from "@/features/partners/lib/partnerDeck"
 
@@ -36,7 +37,7 @@ export function DailyLimitReached({
   /** In place of the link: the HobbyHub Plus dialog, opened by a link-looking button. */
   upsell?: ReactNode
 }) {
-  const shouldUpsell = isPremiumEnabled && plan === "free"
+  const shouldUpsell = isPlusOffered(plan, isPremiumEnabled)
   return (
     <div className="flex flex-col items-start">
       <p

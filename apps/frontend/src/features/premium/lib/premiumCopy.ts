@@ -1,4 +1,5 @@
 import { PRAGUE_TZ } from "@/lib/time"
+import { zOrZe } from "@/lib/zOrZe"
 
 import type {
   Plans,
@@ -37,40 +38,28 @@ export const formatToppingEnd = (date: Date): string => {
 export const formatPrice = (crowns: number): string => `${crowns.toLocaleString("cs-CZ")}\u00a0Kč`
 
 /**
- * Czech „z“ or „ze“ before a number, by how it is read: „ze 2“ (dvou), „ze 3“ (tří), „ze 4“,
- * „ze 6“ (šesti), „ze 7“, „ze 16“, „ze 30“, „ze 60“…, but „z 5“, „z 8“, „z 12“, „z 20“.
- */
-export const zOrZe = (count: number): string => {
-  if (count >= 100) return "ze"
-  // from 20 up the tens are read first: „ze třiceti“, „ze šedesáti“, but „z dvaceti“
-  const isZe =
-    count >= 20
-      ? [3, 4, 6, 7].includes(Math.floor(count / 10))
-      : [2, 3, 4, 6, 7, 13, 14, 16, 17].includes(count)
-  return isZe ? "ze" : "z"
-}
-
-/**
- * The dialog's question (PO 29. 11.): „Použít 1 ze 3 topování?“; the last one by its name.
+ * The dialog's question (PO 29. 11.): „Použít 1 ze 3 topování?“; the last one by its name or as free.
  * „Topování“ is the same word in every number.
  */
-export const toppingQuestion = (total: number): string =>
-  total === 1 ? "Použít tvoje poslední topování?" : `Použít 1 ${zOrZe(total)} ${total} topování?`
+export const toppingQuestion = ({ total, starter }: ToppingBalance): string => {
+  if (total > 1) return `Použít 1 ${zOrZe(total)} ${total} topování?`
+  return starter === 1 ? "Použít topování zdarma?" : "Použít tvoje poslední topování?"
+}
 
-/** How long a topping lasts, after „Akce bude … první“: „1 den“, „3 dny“, „5 dní“. */
+/** How long a topping lasts, after „Akce bude … mezi prvními“: „1 den“, „3 dny“, „5 dní“. */
 export const toppingDaysLabel = (days: number): string =>
   `${days} ${days === 1 ? "den" : days >= 2 && days <= 4 ? "dny" : "dní"}`
 
 /**
- * Where a topped event goes first (since 9f9d6c97): only a list narrowed to a place — the
+ * Where topped events appear first (since 9f9d6c97): only a list narrowed to a place — the
  * locality, its surroundings or a map area — and the home page with a locality. The same words
  * on /tarify, /platba and in the dialog.
  */
-export const TOPPING_WHERE = "v seznamu akcí ve své lokalitě a na úvodní stránce"
+export const TOPPING_WHERE = "mezi prvními v seznamu akcí ve své lokalitě a na úvodní stránce"
 
-/** „Akce bude 3 dny první v seznamu akcí ve své lokalitě a na úvodní stránce“ */
+/** „Akce bude 3 dny mezi prvními v seznamu akcí ve své lokalitě a na úvodní stránce“ */
 export const toppingFirstSentence = (days: number): string =>
-  `Akce bude ${toppingDaysLabel(days)} první ${TOPPING_WHERE}`
+  `Akce bude ${toppingDaysLabel(days)} ${TOPPING_WHERE}`
 
 /** Plus bought for a month or for a year (#354). */
 export type PlusProduct = Extract<Product, "plus" | "plus_year">
@@ -125,12 +114,13 @@ const purchasedLabel = (count: number): string =>
   `${count} ${count === 1 ? "dokoupené" : count <= 4 ? "dokoupená" : "dokoupených"}`
 
 /**
- * Where the toppings come from, after the count: „2 z tarifu Plus, 1 dokoupené“. Empty for
- * none.
+ * Where the toppings (or promotions) come from, after the count, in the order they go:
+ * „2 z tarifu Plus, 3 zdarma, 1 dokoupené“. Empty for none.
  */
 export const toppingsDetail = (balance: ToppingBalance): string => {
   const parts = [
     balance.fromPlan > 0 ? `${balance.fromPlan} z tarifu Plus` : null,
+    balance.starter > 0 ? `${balance.starter} zdarma` : null,
     balance.purchased > 0 ? purchasedLabel(balance.purchased) : null,
   ].filter(Boolean)
   return parts.join(", ")
@@ -139,6 +129,21 @@ export const toppingsDetail = (balance: ToppingBalance): string => {
 /** „Doplní se 1. 12. 2026 na 3.“ */
 export const refillSentence = (refillsAt: Date, perMonth: number): string =>
   `Doplní se ${formatPlanDay(refillsAt)} na ${perMonth}.`
+
+/**
+ * The refill after what is left: „Topování z tarifu Plus se 1. 1. 2027 doplní na 3, ostatní ti
+ * zůstanou.“ Beside free or bought ones „Doplní se na 3“ after „Zbývají 4“ reads as losing one.
+ */
+export const balanceRefillSentence = (
+  word: "topování" | "promování",
+  { starter, purchased, refillsAt }: ToppingBalance,
+  perMonth: number,
+): string => {
+  if (!refillsAt) return ""
+  if (starter + purchased === 0) return refillSentence(refillsAt, perMonth)
+  const subject = word === "topování" ? "Topování" : "Promování"
+  return `${subject} z tarifu Plus se ${formatPlanDay(refillsAt)} doplní na ${perMonth}, ostatní ti zůstanou.`
+}
 
 export const PRODUCT_NAMES: Record<Product, string> = {
   plus: "Tarif Plus na měsíc",
@@ -169,9 +174,11 @@ export const promotionWhoSentence = (radiusKm: number): string =>
 export const promotionUntilSentence = (endsAt: Date): string =>
   `Akce bude promovaná do ${formatToppingEnd(endsAt)}.`
 
-/** The dialog's question: „Použít promování z Plus?“ or the bought ones. */
-export const promotionQuestion = (total: number): string =>
-  total === 1 ? "Použít tvoje poslední promování?" : `Použít 1 ${zOrZe(total)} ${total} promování?`
+/** The dialog's question: „Použít 1 ze 2 promování?“, the last one by its name or as free. */
+export const promotionQuestion = ({ total, starter }: ToppingBalance): string => {
+  if (total > 1) return `Použít 1 ${zOrZe(total)} ${total} promování?`
+  return starter === 1 ? "Použít promování zdarma?" : "Použít tvoje poslední promování?"
+}
 
 /** „Zbývá 1 promování“, „Zbývají 2 promování“, „Zbývá 5 promování“, „Žádné promování ti nezbývá“. */
 export const promotionsLeftLabel = (total: number): string => {
@@ -208,7 +215,7 @@ export const plusIntroSentence = (context: PlusDialogContext, plans: Plans): str
     case "promotion":
       return `S Plus máš ${promotionsCount(plans.plusPromotionsPerMonth)} každý měsíc v ceně.`
     case "membersOnly":
-      return "S Plus můžeš pořádat akce jen pro členy skupiny."
+      return "S Plus můžeš pořádat akce jen pro členy skupiny bez omezení."
     case "partners":
       return `S Plus přidáš až ${plans.friendRequestsPerDay.plus} lidí denně místo ${plans.friendRequestsPerDay.free}.`
   }
@@ -227,7 +234,7 @@ export const plusDialogPoints = (plans: Plans): PlusPoint[] => [
     id: "promotions",
     text: `${promotionsCount(plans.plusPromotionsPerMonth)} každý měsíc v ceně`,
   },
-  { id: "membersOnly", text: "Akce skupiny jen pro členy" },
+  { id: "membersOnly", text: "Akce skupiny jen pro členy bez omezení" },
   {
     id: "partners",
     text: `Až ${plans.friendRequestsPerDay.plus} nových lidí denně v Najdi parťáka`,

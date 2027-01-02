@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import type { ReactElement, ReactNode, Ref } from "react"
 import { useQuery } from "@tanstack/react-query"
 
 import { activityTreeQueryOptions, localitiesQueryOptions } from "@/lib/catalog/catalogQueryOptions"
@@ -6,6 +6,7 @@ import { forgetLocality } from "@/lib/catalog/rememberedLocality"
 
 import type { ProfileInput, SelfProfile } from "@/features/profile/api/profileSchemas"
 import { useSaveProfile } from "@/features/profile/hooks/useProfileMutations"
+import type { SaveProfile } from "@/features/profile/hooks/useSaveOnceReady"
 
 import type { InterestChoice } from "./InterestsField"
 import { ProfileEditor } from "./ProfileEditor"
@@ -35,11 +36,15 @@ export function ProfileForm({
   onSaved,
   interestChoice,
   onDirtyChange,
+  saveRef,
+  backToProfile,
 }: {
   profile: SelfProfile
+  backToProfile?: ReactElement
   onSaved?: () => Promise<void>
   /** Something not saved yet, for the page's useConfirmLeave (QA-A038). */
   onDirtyChange?: (isDirty: boolean) => void
+  saveRef?: Ref<SaveProfile>
   /** The onboarding's picker by category (the route puts it in): PO 26. 11. */
   interestChoice: (choice: InterestChoice) => ReactNode
 }) {
@@ -67,6 +72,8 @@ export function ProfileForm({
       knownInterests={profile.interests}
       interestChoice={interestChoice}
       onDirtyChange={onDirtyChange}
+      saveRef={saveRef}
+      backToProfile={backToProfile}
       hasColumns
       onSave={async (settings, photo) => {
         const next = await save.mutateAsync(photo ? { settings, photo } : settings)

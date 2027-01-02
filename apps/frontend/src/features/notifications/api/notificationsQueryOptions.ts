@@ -14,7 +14,6 @@ import {
 export const notificationKeys = {
   all: () => NOTIFICATIONS_ROOT,
   list: (viewerId: string) => [...notificationKeys.all(), "list", viewerId] as const,
-  history: (viewerId: string) => [...notificationKeys.all(), "history", viewerId] as const,
   unreadCount: (viewerId: string) => [...notificationKeys.all(), "unread", viewerId] as const,
   emailPreferences: (viewerId: string) =>
     [...notificationKeys.all(), "email-preferences", viewerId] as const,
@@ -23,24 +22,19 @@ export const notificationKeys = {
 /** How often the bell asks while the tab is open; a return to the tab asks at once too. */
 export const UNREAD_REFRESH_MS = 60_000
 
-/** The centre (#86, Figma C-07, C-07d): the newest 50, newest first. */
-export const notificationListQueryOptions = (viewerId: string) =>
-  queryOptions({
-    queryKey: notificationKeys.list(viewerId),
-    queryFn: async () => notificationListSchema.parse(await api.get("notifications").json()),
-  })
-
 /**
- * The history (#596): the pages of 50 after the centre's newest 50, starting from the last one
- * shown there (`firstBefore`). Under `notificationKeys.all()`, so marking read refreshes it too.
+ * The centre (#86): the newest rows, and the older ones page by page (#596), each after the last
+ * row of the one before. The bell's panel and the page share it, so what one loaded the other has.
  */
-export const notificationHistoryQueryOptions = (viewerId: string, firstBefore: string) =>
+export const notificationListQueryOptions = (viewerId: string) =>
   infiniteQueryOptions({
-    queryKey: [...notificationKeys.history(viewerId), firstBefore],
-    initialPageParam: firstBefore,
+    queryKey: notificationKeys.list(viewerId),
+    initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) =>
       notificationListSchema.parse(
-        await api.get("notifications", { searchParams: { before: pageParam } }).json(),
+        await api
+          .get("notifications", pageParam ? { searchParams: { before: pageParam } } : undefined)
+          .json(),
       ),
     getNextPageParam: (last) => (last.hasMore ? last.items.at(-1)?.id : undefined),
   })

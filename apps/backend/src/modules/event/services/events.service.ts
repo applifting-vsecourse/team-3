@@ -87,7 +87,6 @@ import { EventRepository } from '@/modules/event/repositories/event.repository';
 import { EventPreviewCardService } from '@/modules/event/services/event-preview-card.service';
 import { summarizeChange } from '@/modules/notification/domain/event-change';
 import { NotificationService } from '@/modules/notification/services/notification.service';
-import { PremiumService } from '@/modules/premium/services/premium.service';
 import { distanceKm, LatLng } from '@/shared/geo/distance';
 import { NewImage, prepareImage } from '@/shared/image/uploaded-image';
 import {
@@ -98,7 +97,6 @@ import {
   HttpStatus,
   Injectable,
   NotFoundException,
-  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 
@@ -128,6 +126,16 @@ const groupInactive = (): ConflictException =>
     code: 'GROUP_INACTIVE',
     message: 'Skupina už není aktivní.',
   });
+
+const plusRequired = (): HttpException =>
+  new HttpException(
+    {
+      code: 'PLUS_REQUIRED',
+      message:
+        'Všechny akce jen pro členy zdarma už máš založené. Další jde založit s tarifem Plus, veřejnou založíš i bez něj.',
+    },
+    HttpStatus.PAYMENT_REQUIRED,
+  );
 
 // MEMBERS_ONLY is the 403 of the detail, here found under the lock (#266)
 const refused = (refusal: ParticipationRefusal): HttpException =>
@@ -257,8 +265,6 @@ export class EventsService {
     private readonly eventRepository: EventRepository,
     private readonly notifications: NotificationService,
     private readonly previewCards: EventPreviewCardService,
-    // the paywall of members-only events (#354); absent in unit tests that don't need it
-    @Optional() private readonly premium?: PremiumService,
   ) {}
 
   /**
@@ -813,6 +819,7 @@ export class EventsService {
     organizerId: string,
     now: Date = new Date(),
     notifyPastOf?: string,
+    requirePlusForMembersOnly = false,
   ): Promise<EventDetailView> {
     // a date in the past can't be saved (the DTO can't know „now“ in tests)
     if (event.startsAt <= now) {
@@ -850,9 +857,26 @@ export class EventsService {
       await this.assertCanNotifyPastOf(notifyPastOf, organizerId, now);
     }
 
-    const id = await this.eventRepository.createEvent(event, organizerId);
-    // deactivated between the check and the write (e.g. in another tab)
-    if (id === null) throw groupInactive();
+    const created = await this.eventRepository.createEvent(
+      event,
+      organizerId,
+      now,
+      requirePlusForMembersOnly,
+    );
+    if (!created.ok) {
+      if (created.refusal === 'CREDIT_SOURCE_CHANGED') {
+        throw new ConflictException({
+          code: created.refusal,
+          message:
+            'Tarif Plus už není aktivní. Akce se nezveřejnila. Zkontroluj, kdo ji uvidí, a zkus to znovu.',
+        });
+      }
+      // GROUP_INACTIVE: deactivated between the check and the write (e.g. in another tab)
+      throw created.refusal === 'PLUS_REQUIRED'
+        ? plusRequired()
+        : groupInactive();
+    }
+    const { id } = created;
     if (
       notifyPastOf !== undefined &&
       // once per past event, also with two new events at once (review #735)
@@ -1274,21 +1298,6 @@ export class EventsService {
         code: 'GROUP_ACTIVITY_MISMATCH',
         message: 'Akce skupiny má aktivitu skupiny.',
       });
-    }
-    // a new members-only event is a Plus feature (#354, sprint 5); those created before stay
-    if (
-      event.visibility === 'members' &&
-      this.premium?.isEnabled === true &&
-      (await this.premium.planOf(userId)) !== 'plus'
-    ) {
-      throw new HttpException(
-        {
-          code: 'PLUS_REQUIRED',
-          message:
-            'Akce jen pro členy jde založit s tarifem Plus. Veřejnou akci založíš i bez něj.',
-        },
-        HttpStatus.PAYMENT_REQUIRED,
-      );
     }
   }
 

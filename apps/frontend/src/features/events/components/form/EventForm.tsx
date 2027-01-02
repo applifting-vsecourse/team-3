@@ -56,8 +56,10 @@ type EventFormProps = {
   hasRequestEmailsOff?: boolean
   /** What the page adds just above „Zveřejnit akci“, e.g. „Dát vědět lidem z minula“. */
   beforeSubmit?: ReactNode
-  /** A new members-only event needs Plus: the option says so and leads to the plans. */
+  /** The free members-only events are used up, a new one needs Plus: the option says so. */
   isMembersOnlyLocked?: boolean
+  /** Without Plus: how many free members-only events are left, shown whichever option is picked. */
+  membersOnlyNote?: string
   /**
    * Under the option: the HobbyHub Plus dialog from the route, so the form stays filled in; it
    * hides its own trigger once unlocked. Without it, locked, the link to /tarify.
@@ -135,6 +137,7 @@ export function EventForm(props: EventFormProps) {
             canSetEmailOnJoin={canSetEmailOnJoin}
             hasRequestEmailsOff={hasRequestEmailsOff}
             isMembersOnlyLocked={isMembersOnlyLocked}
+            membersOnlyNote={props.membersOnlyNote}
             membersOnlyPlus={props.membersOnlyPlus}
             onPreparingImageChange={setIsPreparingImage}
           />
