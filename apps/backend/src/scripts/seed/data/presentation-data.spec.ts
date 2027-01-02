@@ -229,6 +229,9 @@ describe('data for the final presentation', () => {
       .sort((a, b) => a.hoursAgo - b.hoursAgo);
 
     expect(mine.length).toBeGreaterThan(50);
+    expect(
+      mine.some((n) => 'personKey' in n && n.personKey === PLUS_ACCOUNT),
+    ).toBe(false);
     expect(mine.every((n) => n.hoursAgo > 0)).toBe(true);
     expect(mine.some((n) => n.read)).toBe(true);
     expect(mine.some((n) => !n.read)).toBe(true);

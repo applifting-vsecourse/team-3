@@ -534,6 +534,8 @@ const buildPetrasNotifications = (): PresentationNotification[] => {
       event.participations
         .filter(
           (p) =>
+            // who organizes the event and plays too isn't told about themselves
+            p.userKey !== event.organizerKey &&
             !told.has(`${event.key} ${p.userKey}`) &&
             // na akci se schvalováním přijde žádost, ne přihláška
             p.status ===
