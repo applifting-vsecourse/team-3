@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button"
 import type { EventDetail } from "@/features/events/api/eventSchemas"
 import { editRefusal } from "@/features/events/lib/editRefusal"
 
-import { CancelEventDialog } from "./CancelEventDialog"
+import { CANCEL_EVENT_NOTICE, CancelEventDialog } from "./CancelEventDialog"
 import { HideEventDialog } from "./HideEventDialog"
 import { RepeatEventButton } from "./RepeatEventButton"
 
@@ -114,7 +114,7 @@ export function EventCancelSection({
   return (
     <DestructiveSection
       title="Zrušit akci"
-      description="Akce zmizí ze seznamu a z mapy. Přes odkaz zůstane vidět se štítkem „Zrušeno“ a s tvým důvodem."
+      description={CANCEL_EVENT_NOTICE}
     >
       <CancelEventDialog
         isPending={isCancelling}
