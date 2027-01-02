@@ -1883,9 +1883,9 @@ const handWrittenEventPlans: CommunityEventPlan[] = [
   },
   {
     key: 'k-sbor-metropol',
-    title: 'Zkouška adventního sboru',
+    title: 'Otevřená zkouška pěveckého sboru',
     description:
-      'Připravujeme Rybovu mši a koledy na adventní koncert. Pro zpěváky všech hlasů, noty číst nemusíte. Zdarma, noty dostanete na místě.',
+      'Zpíváme lidové písně i známé sborové skladby. Pro zpěváky všech hlasů, noty číst nemusíte. Zdarma, noty dostanete na místě.',
     activitySlug: 'sborovy-zpev',
     localitySlug: 'ceske-budejovice',
     address: 'Dům kultury Metropol, Senovážné náměstí 2, České Budějovice',
