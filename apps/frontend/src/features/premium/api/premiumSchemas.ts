@@ -40,14 +40,14 @@ const creditSourceSchema = z.enum(["plan", "starter", "purchased"])
 export type CreditSource = z.infer<typeof creditSourceSchema>
 
 const toppingBalanceSchema = z.object({
-  /** Left of this month's toppings in Plus. */
+  /** Left of the running month of Plus, counted from the day it was bought. */
   fromPlan: z.number(),
   /** Left of the free ones from the start; they go after the plan's, before the bought ones. */
   starter: z.number(),
   /** Bought one at a time; they don't expire. */
   purchased: z.number(),
   total: z.number(),
-  /** When the plan's toppings refill (1st of the next Prague month); null on Free or when Plus ends first. */
+  /** When the plan's ones refill; null on Free or when Plus ends first (`refillsIfExtendedAt`). */
   refillsAt: z.coerce.date().nullable(),
 })
 export type ToppingBalance = z.infer<typeof toppingBalanceSchema>
@@ -75,6 +75,8 @@ export const placementsSchema = z.object({
       isRunning: z.boolean(),
       /** The event was cancelled and the topping or promotion went back to the balance. */
       isRefunded: z.boolean(),
+      /** The event was cancelled and the promotion didn't go back: people had been told of it. */
+      isCutShort: z.boolean().nullish(),
       /**
        * People approved from its start to its end, without the organizer; null once the event
        * was handed over: its state is its organizer's to see.
@@ -98,6 +100,8 @@ export const premiumStatusSchema = z.object({
   toppings: toppingBalanceSchema,
   /** Promotions (#104), the same shape as the toppings. */
   promotions: toppingBalanceSchema,
+  /** Plus ends before the next refill: when it would come if Plus was extended. */
+  refillsIfExtendedAt: z.coerce.date().nullish(),
   /** Members-only events left without Plus; the same number while Plus runs and after it. */
   starterMembersOnlyLeft: z.number(),
 })

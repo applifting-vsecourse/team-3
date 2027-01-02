@@ -16,6 +16,7 @@ import {
   formatPlanDay,
   PRODUCT_SEARCH,
   promotionsLeftLabel,
+  refillIfExtendedSentence,
   toppingsDetail,
   toppingsLeftLabel,
 } from "@/features/premium/lib/premiumCopy"
@@ -84,7 +85,6 @@ export function PlanSummary({ status }: { status: PremiumStatus }) {
         {toppingsLeftLabel(toppings.total)}
         {detail ? ` (${detail})` : ""}.
         {toppings.refillsAt ? ` ${balanceRefillSentence("topování", toppings, perMonth)}` : ""}
-        {isPlus && !toppings.refillsAt ? " Plus skončí dřív, než se topování doplní." : ""}
       </p>
       <p className="text-body">
         {promotionsLeftLabel(promotions.total)}
@@ -92,8 +92,15 @@ export function PlanSummary({ status }: { status: PremiumStatus }) {
         {promotions.refillsAt
           ? ` ${balanceRefillSentence("promování", promotions, promotionsPerMonth)}`
           : ""}
-        {isPlus && !promotions.refillsAt ? " Plus skončí dřív, než se promování doplní." : ""}
       </p>
+      {status.refillsIfExtendedAt ? (
+        <p className="text-body">
+          {refillIfExtendedSentence(status.refillsIfExtendedAt, {
+            plusToppingsPerMonth: perMonth,
+            plusPromotionsPerMonth: promotionsPerMonth,
+          })}
+        </p>
+      ) : null}
       {/* with Plus they have no limit, so there is nothing to count */}
       {isPlus ? null : (
         <>

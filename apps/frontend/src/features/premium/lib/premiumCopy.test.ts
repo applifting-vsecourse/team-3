@@ -114,12 +114,12 @@ describe("premium copy (#354, #69)", () => {
   })
 
   it("what a year saves, from the API's prices", () => {
-    const prices = { plus: 99, plus_year: 990, topping: 49, promotion: 99 }
+    const prices = { plus: 149, plus_year: 1490, topping: 49, promotion: 99 }
     expect(plusYearSavingLabel(prices)).toBe("2 měsíce zdarma")
-    expect(plusYearSavingLabel({ ...prices, plus_year: 99 * 11 })).toBe("1 měsíc zdarma")
-    expect(plusYearSavingLabel({ ...prices, plus_year: 99 * 7 })).toBe("5 měsíců zdarma")
-    expect(plusYearSavingLabel({ ...prices, plus_year: 99 * 12 })).toBeNull()
-    expect(plusPriceLabel("plus_year", prices)).toBe("990\u00a0Kč ročně")
+    expect(plusYearSavingLabel({ ...prices, plus_year: 149 * 11 })).toBe("1 měsíc zdarma")
+    expect(plusYearSavingLabel({ ...prices, plus_year: 149 * 7 })).toBe("5 měsíců zdarma")
+    expect(plusYearSavingLabel({ ...prices, plus_year: 149 * 12 })).toBeNull()
+    expect(plusPriceLabel("plus_year", prices)).toBe("1\u00a0490\u00a0Kč ročně")
   })
 })
 

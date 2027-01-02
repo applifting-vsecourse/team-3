@@ -11,7 +11,7 @@ const { api } = vi.hoisted(() => ({ api: { get: vi.fn() } }))
 vi.mock("@/lib/api-client", () => ({ api }))
 
 const plans = {
-  prices: { plus: 99, plus_year: 990, topping: 49, promotion: 99 },
+  prices: { plus: 149, plus_year: 1490, topping: 49, promotion: 99 },
   plusToppingsPerMonth: 3,
   plusPromotionsPerMonth: 1,
   promotionDays: 3,
@@ -82,10 +82,9 @@ describe("PlansPage (#354)", () => {
   it("both products go to the payment; a visitor's status is never asked for", async () => {
     await renderPage()
 
-    expect(await screen.findByRole("link", { name: "Pořídit Plus za 99\u00a0Kč" })).toHaveAttribute(
-      "href",
-      "/platba?produkt=plus",
-    )
+    expect(
+      await screen.findByRole("link", { name: "Pořídit Plus za 149\u00a0Kč" }),
+    ).toHaveAttribute("href", "/platba?produkt=plus")
     expect(screen.getByText(/Testovací platba, peníze se nestrhnou\./)).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Koupit 1 topování za 49\u00a0Kč" })).toHaveAttribute(
       "href",
@@ -112,7 +111,16 @@ describe("PlansPage (#354)", () => {
     ).toBeVisible()
     expect(within(questions).getByText(/^Akce bude 3 dny mezi prvními/)).toBeVisible()
     expect(
-      within(questions).getByText(/^Prvního dne každého měsíce.*topování na 3, promování na 1\./),
+      within(questions).getByText(
+        /^Vždycky po měsíci ode dne, kdy ti Plus začalo.*na 3, promování na 1\. Nevyužitá/,
+      ),
+    ).toBeVisible()
+    expect(
+      within(questions).getByText(/^Topování, které ještě běží, se ti vrátí\. Promování.*jen když/),
+    ).toBeVisible()
+    expect(within(questions).getByText("Co se stane, až Plus skončí?")).toBeVisible()
+    expect(
+      within(questions).getByText(/Dokoupená a zdarma na začátek ti zůstanou, nevyužitá z Plus/),
     ).toBeVisible()
     expect(
       within(questions).getByText(/nové období se přidá až za konec toho, které ti běží/),
@@ -123,13 +131,13 @@ describe("PlansPage (#354)", () => {
     await renderPage()
 
     const price = await screen.findByRole("row", { name: /Cena/ })
-    expect(within(price).getByText("99 Kč měsíčně nebo 990 Kč ročně")).toBeVisible()
+    expect(within(price).getByText("149 Kč měsíčně nebo 1 490 Kč ročně")).toBeVisible()
     expect(screen.getByRole("radio", { name: "Měsíčně" })).toHaveAttribute("aria-checked", "true")
     expect(screen.getByText("Ročně máš 2 měsíce zdarma.")).toBeVisible()
 
-    await userEvent.click(screen.getByRole("radio", { name: "Ročně · 990\u00a0Kč" }))
+    await userEvent.click(screen.getByRole("radio", { name: "Ročně · 1\u00a0490\u00a0Kč" }))
     expect(
-      screen.getByRole("link", { name: "Pořídit Plus na rok za 990\u00a0Kč" }),
+      screen.getByRole("link", { name: "Pořídit Plus na rok za 1\u00a0490\u00a0Kč" }),
     ).toHaveAttribute("href", "/platba?produkt=plus-rocne")
   })
 
@@ -142,6 +150,17 @@ describe("PlansPage (#354)", () => {
       "href",
       "/platba?produkt=plus",
     )
+  })
+
+  it("with Plus the question about refills has the viewer's own date", async () => {
+    const plus = { ...freeStatus, plan: "plus", plusValidUntil: "2027-10-22T10:00:00.000Z" }
+    status = {
+      ...plus,
+      toppings: { ...freeStatus.toppings, refillsAt: "2026-11-22T11:00:00.000Z" },
+    }
+    await renderPage("org")
+
+    expect(await screen.findByText(/Tobě se doplní 22\. 11\. 2026\./)).toBeVisible()
   })
 
   it("the plans failing to load: the error and a way to try again", async () => {
