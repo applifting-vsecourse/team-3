@@ -25,3 +25,15 @@ export function eventCrumbs(event: Pick<EventDetail, "group">): Crumb[] {
       ]
     : [{ label: "Akce", to: ROUTES.events }]
 }
+
+/** Above a page of the event itself (its edit form): where it sits and the event; until it loads, the list. */
+export function eventPageCrumbs(
+  event: Pick<EventDetail, "id" | "title" | "group"> | undefined,
+): Crumb[] {
+  return event
+    ? [
+        ...eventCrumbs(event),
+        { label: event.title, to: ROUTES.eventDetail, params: { eventId: event.id } },
+      ]
+    : [{ label: "Akce", to: ROUTES.events }]
+}

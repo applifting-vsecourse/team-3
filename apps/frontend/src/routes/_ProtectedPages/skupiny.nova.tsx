@@ -15,6 +15,7 @@ import { CatalogState } from "@/features/groups/components/form/CatalogState"
 import { GroupForm } from "@/features/groups/components/form/GroupForm"
 import { useCreateGroup } from "@/features/groups/hooks/useGroupMutations"
 import { useOpenSavedGroup } from "@/features/groups/hooks/useOpenSavedGroup"
+import { GROUPS_CRUMBS } from "@/features/groups/lib/groupCrumbs"
 import { newGroupPrefill, newGroupSearchSchema } from "@/features/groups/lib/newGroupSearch"
 
 export const Route = createFileRoute("/_ProtectedPages/skupiny/nova")({
@@ -46,6 +47,7 @@ function NewGroupPage() {
         title="Nová skupina"
         description={"Parta, která se schází pravidelně. Stačí název, aktivita a lokalita."}
         back={{ to: ROUTES.groups, fallbackLabel: "Skupiny", label: "Skupiny" }}
+        breadcrumbs={GROUPS_CRUMBS}
         isCompactOnMobile
       />
       <div className={cn(PAGE, "gap-4")}>

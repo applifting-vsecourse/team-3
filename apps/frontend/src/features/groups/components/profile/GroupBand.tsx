@@ -1,11 +1,11 @@
 import type { ReactNode } from "react"
 
-import { ROUTES } from "@/app/routes"
 import { BandActivity } from "@/components/PageBand/BandActivity"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { DESKTOP_QUERY, useMediaQuery } from "@/hooks/useMediaQuery"
 
 import type { GroupDetail } from "@/features/groups/api/groupSchemas"
+import { GROUPS_CRUMBS } from "@/features/groups/lib/groupCrumbs"
 
 import { GroupTypeIcon } from "./GroupTypeIcon"
 
@@ -40,7 +40,7 @@ export function GroupBand({
   return (
     <PageBand
       variant="detail"
-      breadcrumbs={[{ label: "Skupiny", to: ROUTES.groups }]}
+      breadcrumbs={GROUPS_CRUMBS}
       title={group.name}
       titleAside={
         isDesktop ? (

@@ -38,6 +38,12 @@ beforeEach(() => {
   })
 })
 
+/** The path above the page; jsdom shows the phone's arrow bar beside it. */
+const profileCrumb = () =>
+  within(screen.getByRole("navigation", { name: "Drobečková navigace" })).getByRole("link", {
+    name: "Můj profil",
+  })
+
 describe("/profil/nastaveni (Verča 5. 12.)", () => {
   it("puts Účet and „E-maily a data“ side by side, and leads back to the profile", async () => {
     await renderWithRouter(
@@ -56,7 +62,7 @@ describe("/profil/nastaveni (Verča 5. 12.)", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Nastavení" }).closest(".on-hero"),
     ).not.toBeNull()
-    expect(screen.getByRole("link", { name: "Můj profil" })).toHaveAttribute("href", "/profil")
+    expect(profileCrumb()).toHaveAttribute("href", "/profil")
 
     const account = screen.getByRole("region", { name: "Účet" })
     expect(await within(account).findByText("Účet pro jana@example.com")).toBeInTheDocument()

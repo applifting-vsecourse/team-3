@@ -23,6 +23,7 @@ import { useLeaveEditForm } from "@/features/events/hooks/useLeaveEditForm"
 import { useUpdateEvent } from "@/features/events/hooks/useUpdateEvent"
 import { editFormValues } from "@/features/events/lib/editFormValues"
 import { editRefusal } from "@/features/events/lib/editRefusal"
+import { eventPageCrumbs } from "@/features/events/lib/eventDetailNav"
 import { CatalogState } from "@/features/groups/components/form/CatalogState"
 import { useHasRequestEmailsOff } from "@/features/notifications/hooks/useHasRequestEmailsOff"
 
@@ -72,6 +73,7 @@ function EditEventPage() {
           fallbackLabel: "Detail akce",
           label: "Detail akce",
         }}
+        breadcrumbs={eventPageCrumbs(event)}
         isCompactOnMobile
       />
       <div className={cn(PAGE, "gap-4")}>

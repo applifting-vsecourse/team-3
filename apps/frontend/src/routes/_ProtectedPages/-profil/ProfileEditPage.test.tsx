@@ -61,6 +61,12 @@ const open = () =>
     { url: "/profil/upravit" },
   )
 
+/** The path above the page; jsdom shows the phone's arrow bar beside it. */
+const profileCrumb = () =>
+  within(screen.getByRole("navigation", { name: "Drobečková navigace" })).getByRole("link", {
+    name: "Můj profil",
+  })
+
 describe("/profil/upravit (#178, Figma B-06)", () => {
   it("shows Údaje, without the account (Nastavení), and leads back to the profile", async () => {
     await open()
@@ -69,7 +75,7 @@ describe("/profil/upravit (#178, Figma B-06)", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Upravit profil" }).closest(".on-hero"),
     ).not.toBeNull()
-    expect(screen.getByRole("link", { name: "Můj profil" })).toHaveAttribute("href", "/profil")
+    expect(profileCrumb()).toHaveAttribute("href", "/profil")
     // older e-mails' „Nastavení e-mailů“ lands here: the way on to them (QA-A134)
     expect(screen.getByRole("link", { name: "Nastavení" })).toHaveAttribute(
       "href",
@@ -99,7 +105,7 @@ describe("/profil/upravit: unsaved changes (#761)", () => {
     const field = await screen.findByLabelText("Přezdívka")
     await userEvent.clear(field)
     if (nickname) await userEvent.type(field, nickname)
-    await userEvent.click(screen.getByRole("link", { name: "Můj profil" }))
+    await userEvent.click(profileCrumb())
     const dialog = await screen.findByRole("dialog", { name: "Máš neuložené změny" })
     return { router, dialog }
   }
@@ -175,7 +181,7 @@ describe("/profil/upravit: unsaved changes (#761)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Uložit změny" }))
     await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1))
 
-    await userEvent.click(screen.getByRole("link", { name: "Můj profil" }))
+    await userEvent.click(profileCrumb())
     await waitFor(() => expect(router.state.location.pathname).toBe("/profil"))
     expect(screen.queryByRole("dialog")).toBeNull()
 
@@ -194,7 +200,7 @@ describe("/profil/upravit: unsaved changes (#761)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Uložit změny" }))
     expect(await screen.findByRole("alert")).toHaveTextContent("Server neodpovídá.")
 
-    await userEvent.click(screen.getByRole("link", { name: "Můj profil" }))
+    await userEvent.click(profileCrumb())
     expect(await screen.findByRole("dialog", { name: "Máš neuložené změny" })).toBeVisible()
     expect(router.state.location.pathname).toBe("/profil/upravit")
     expect(api.patch).toHaveBeenCalledTimes(1)
@@ -258,7 +264,7 @@ describe("/profil/upravit: unsaved changes (#761)", () => {
     scrollIntoView.mockRestore()
 
     // only after a refused save: the cross sends nobody to the field
-    await userEvent.click(screen.getByRole("link", { name: "Můj profil" }))
+    await userEvent.click(profileCrumb())
     await click(await screen.findByRole("dialog"), "Zavřít")
     await isClosed()
     expect(field).not.toHaveFocus()
@@ -277,7 +283,7 @@ describe("/profil/upravit: unsaved changes (#761)", () => {
     await isClosed()
     expect(screen.getByLabelText("Přezdívka")).toHaveValue("Ja")
 
-    await userEvent.click(screen.getByRole("link", { name: "Můj profil" }))
+    await userEvent.click(profileCrumb())
     await click(await screen.findByRole("dialog"), "Odejít bez uložení")
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/profil"))
@@ -310,7 +316,7 @@ describe("/profil/upravit: unsaved changes (#761)", () => {
         await userEvent.type(field, nickname)
       }
       await userEvent.upload(await screen.findByLabelText("Soubor profilové fotky"), photo)
-      await userEvent.click(screen.getByRole("link", { name: "Můj profil" }))
+      await userEvent.click(profileCrumb())
       const dialog = await screen.findByRole("dialog", { name: "Máš neuložené změny" })
       return { router, dialog }
     }
@@ -366,7 +372,7 @@ describe("/profil/upravit: unsaved changes (#761)", () => {
           await userEvent.click(screen.getByRole("button", { name: "Uložit změny" }))
           expect(await screen.findByText("Změny jsou uložené")).toBeInTheDocument()
         } else {
-          await userEvent.click(screen.getByRole("link", { name: "Můj profil" }))
+          await userEvent.click(profileCrumb())
           await click(await screen.findByRole("dialog"), "Uložit a odejít")
           await waitFor(() => expect(router.state.location.pathname).toBe("/profil"))
         }
