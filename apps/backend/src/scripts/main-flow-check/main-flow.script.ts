@@ -543,6 +543,85 @@ const main = async (): Promise<void> => {
       },
     );
 
+    await step(
+      'two people leave a full event at once: the two who waited get the places',
+      async () => {
+        const waiters = [user('waiter-1'), user('waiter-2'), user('waiter-3')];
+        await Promise.all([
+          signUpAndVerify(waiters[0], 'Nina Náhradní', config.frontendUrl),
+          signUpAndVerify(waiters[1], 'Oto Náhradní', config.frontendUrl),
+          signUpAndVerify(waiters[2], 'Pavla Náhradní', config.frontendUrl),
+        ]);
+        // from a user with no events yet: the organizer is at the hourly limit
+        const host = user('host');
+        await signUpAndVerify(host, 'Hana Hostitelka', config.frontendUrl);
+        for (let round = 1; round <= RACE_ROUNDS; round++) {
+          const created = await host.request('POST', '/api/events', {
+            title: `Souběh odhlášení ${round}`,
+            activityId: activity.id,
+            localityId: locality.id,
+            lat: locality.lat,
+            lng: locality.lng,
+            address: 'Testovací 1',
+            startsAt: new Date(Date.now() + 3 * DAY_MS).toISOString(),
+            minParticipants: 1,
+            maxParticipants: 2,
+            approvalMode: 'open',
+          });
+          expectStatus('create event', created, 201);
+          const raceId = String(field(created.json, 'id') ?? '');
+          for (const client of [participant, latecomer]) {
+            expectStatus(
+              'join',
+              await client.request(
+                'POST',
+                `/api/events/${raceId}/participation`,
+                {},
+              ),
+              200,
+            );
+          }
+          // one after another: the order they came in decides
+          for (const client of waiters) {
+            expectStatus(
+              'wait for a place',
+              await client.request('POST', `/api/events/${raceId}/waitlist`),
+              200,
+            );
+          }
+          const left = await Promise.all(
+            [participant, latecomer].map((client) =>
+              client.request('DELETE', `/api/events/${raceId}/participation`),
+            ),
+          );
+          const [approved, waiting] = await Promise.all([
+            prisma.participation.findMany({
+              where: { eventId: raceId, status: 'approved' },
+              select: { user: { select: { email: true } } },
+            }),
+            prisma.eventWaitlist.findMany({
+              where: { eventId: raceId },
+              select: { user: { select: { email: true } } },
+            }),
+          ]);
+          const emailsOf = (rows: { user: { email: string } }[]): string =>
+            rows
+              .map((row) => row.user.email)
+              .sort()
+              .join(',');
+          if (
+            emailsOf(approved) !==
+              [waiters[0].email, waiters[1].email].sort().join(',') ||
+            emailsOf(waiting) !== waiters[2].email
+          ) {
+            throw new StepFailed(
+              `round ${round} (leaving answered ${statusesOf(left)}): expected the first two waiters in and the third waiting, got in: ${emailsOf(approved)}, waiting: ${emailsOf(waiting)}`,
+            );
+          }
+        }
+      },
+    );
+
     let guardedGroupId = '';
     await step(
       'two admins leaving at once: the group keeps one (B-054, #594 BE-1)',

@@ -15,8 +15,10 @@ import {
   AccountRepository,
   GroupsRunAloneError,
 } from '@/modules/account/repositories/account.repository';
+import type { FreedPlace } from '@/modules/event/repositories/assign-freed-places';
 import { EventsService } from '@/modules/event/services/events.service';
 import { GroupsService } from '@/modules/group/services/groups.service';
+import { freedPlaceNews } from '@/modules/notification/domain/place-freed';
 import { NotificationService } from '@/modules/notification/services/notification.service';
 import { PersonNameService } from '@/modules/person/services/person-name.service';
 import {
@@ -219,13 +221,16 @@ export class AccountService {
         code: 'UNAUTHENTICATED',
         message: 'Přihlas se.',
       });
-    for (const eventId of freed) {
+    for (const place of freed) {
+      const { eventId } = place;
       this.scheduleSafely(
         { type: 'participant-left', eventId, participantId: userId },
         eventId,
       );
-      // the waitlist hears of the place, as after leaving the event (PO-08)
-      this.scheduleSafely({ type: 'place-freed', eventId }, eventId);
+      // the waitlist gets the place or hears of it, as after leaving the event (PO-08, #79)
+      for (const news of freedPlaceNews(place)) {
+        this.scheduleSafely(news, eventId);
+      }
     }
   }
 
@@ -252,7 +257,7 @@ export class AccountService {
   private async deleteWhileGroupsAreCovered(
     userId: string,
     now: Date,
-  ): Promise<string[] | null> {
+  ): Promise<FreedPlace[] | null> {
     for (let attempt = 0; ; attempt++) {
       try {
         return await this.repository.deleteAccount(userId, now);

@@ -544,7 +544,9 @@ describe('GroupsService', () => {
 
       it('one event: its organizer gets participant-left, as when leaving the event', async () => {
         const { repository, notifications, service } = asMember();
-        repository.leaveGroup.mockResolvedValue(['e1']);
+        repository.leaveGroup.mockResolvedValue([
+          { eventId: 'e1', assigned: [] },
+        ]);
 
         await service.leave('g1', 'u-jakub');
 
@@ -560,7 +562,11 @@ describe('GroupsService', () => {
 
       it('more events: one participant-left for each', async () => {
         const { repository, notifications, service } = asMember();
-        repository.leaveGroup.mockResolvedValue(['e1', 'e2', 'e3']);
+        repository.leaveGroup.mockResolvedValue([
+          { eventId: 'e1', assigned: [] },
+          { eventId: 'e2', assigned: [] },
+          { eventId: 'e3', assigned: [] },
+        ]);
 
         await service.leave('g1', 'u-jakub');
 
@@ -593,7 +599,10 @@ describe('GroupsService', () => {
 
       it("a notification that fails doesn't undo the leave, and the others still go", async () => {
         const { repository, notifications, service } = asMember();
-        repository.leaveGroup.mockResolvedValue(['e1', 'e2']);
+        repository.leaveGroup.mockResolvedValue([
+          { eventId: 'e1', assigned: [] },
+          { eventId: 'e2', assigned: [] },
+        ]);
         notifications.notify.mockImplementationOnce(() => {
           throw new Error('queue down');
         });
@@ -604,7 +613,9 @@ describe('GroupsService', () => {
 
       it('participant-left failing still tells the waitlist of the same event (review #550)', async () => {
         const { repository, notifications, service } = asMember();
-        repository.leaveGroup.mockResolvedValue(['e1']);
+        repository.leaveGroup.mockResolvedValue([
+          { eventId: 'e1', assigned: [] },
+        ]);
         notifications.notify.mockImplementationOnce(() => {
           throw new Error('queue down');
         });
@@ -617,9 +628,34 @@ describe('GroupsService', () => {
         ]);
       });
 
+      it('who got the place from the waitlist hears of it, and the organizer of them (#79)', async () => {
+        const { repository, notifications, service } = asMember();
+        repository.leaveGroup.mockResolvedValue([
+          { eventId: 'e1', assigned: ['u-eva'] },
+        ]);
+
+        await service.leave('g1', 'u-jakub');
+
+        expect(notifications.notify.mock.calls).toEqual([
+          [left('e1')],
+          [{ type: 'place-assigned', eventId: 'e1', participantId: 'u-eva' }],
+          [
+            {
+              type: 'participant-joined',
+              eventId: 'e1',
+              participantId: 'u-eva',
+            },
+          ],
+          [freed('e1')],
+        ]);
+      });
+
       it('place-freed failing still tells the organizer of the next event', async () => {
         const { repository, notifications, service } = asMember();
-        repository.leaveGroup.mockResolvedValue(['e1', 'e2']);
+        repository.leaveGroup.mockResolvedValue([
+          { eventId: 'e1', assigned: [] },
+          { eventId: 'e2', assigned: [] },
+        ]);
         notifications.notify
           .mockImplementationOnce(() => undefined)
           .mockImplementationOnce(() => {
@@ -821,7 +857,9 @@ describe('GroupsService', () => {
         role: 'member',
         status: 'active',
       });
-      repository.removeMember.mockResolvedValue(['e1']);
+      repository.removeMember.mockResolvedValue([
+        { eventId: 'e1', assigned: [] },
+      ]);
 
       await service.removeMember('g1', 'u-petra', 'u-jakub', now);
 

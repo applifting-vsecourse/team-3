@@ -125,7 +125,7 @@ describe('AccountService.delete (B-080, #64)', () => {
       const { repository, groups, service } = setup();
       repository.deleteAccount
         .mockRejectedValueOnce(new GroupsRunAloneError(['g1', 'g2']))
-        .mockResolvedValueOnce(['e1']);
+        .mockResolvedValueOnce([{ eventId: 'e1', assigned: [] }]);
 
       await service.delete('u1', { password: 'Tajne123' }, request(), now);
 
@@ -263,7 +263,9 @@ describe('AccountService.delete (B-080, #64)', () => {
 
   it('tells the organizers of the events where a place was given up', async () => {
     const { repository, notifications, service } = setup();
-    repository.deleteAccount.mockResolvedValue(['e7']);
+    repository.deleteAccount.mockResolvedValue([
+      { eventId: 'e7', assigned: ['u8'] },
+    ]);
 
     await service.delete('u1', { password: 'Tajne123' }, request(), now);
 
@@ -272,7 +274,12 @@ describe('AccountService.delete (B-080, #64)', () => {
       eventId: 'e7',
       participantId: 'u1',
     });
-    // and their waitlists, as after leaving the event
+    // who got the place from the waitlist, and the rest of it, as after leaving the event
+    expect(notifications.notify).toHaveBeenCalledWith({
+      type: 'place-assigned',
+      eventId: 'e7',
+      participantId: 'u8',
+    });
     expect(notifications.notify).toHaveBeenCalledWith({
       type: 'place-freed',
       eventId: 'e7',

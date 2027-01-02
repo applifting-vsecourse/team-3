@@ -75,6 +75,11 @@ const anEvent = (id: string, approvedCount: number): PublicEvent => ({
   imageKey: null,
 });
 
+/** As the repository answers: nobody was waiting for the place. */
+const withAssigned = <D extends { ok: boolean }>(
+  decision: D,
+): D & { assigned: string[] } => ({ ...decision, assigned: [] });
+
 describe('EventsService', () => {
   it('passes the filters to the repository with the limit', async () => {
     const repository = mock<EventRepository>();
@@ -1523,7 +1528,7 @@ describe('EventsService participation', () => {
 
   it('leaving frees the place: the detail comes back without the participation', async () => {
     const { repository, service } = setup();
-    repository.leave.mockResolvedValue({ ok: true });
+    repository.leave.mockResolvedValue({ ok: true, assigned: [] });
     repository.findParticipationStatus.mockResolvedValue('withdrawn');
 
     await expect(service.leave('e1', 'u9', now)).resolves.toMatchObject({
@@ -1550,15 +1555,17 @@ describe('EventsService.updateEvent', () => {
     });
     // what the lock reads: by default the same event as the pre-read
     repository.updateEvent.mockImplementation(async (_id, decide) =>
-      decide({
-        status: detail.status,
-        startsAt: detail.startsAt,
-        endsAt: detail.endsAt,
-        approvedCount: 2,
-        offAppCount: 0,
-        minParticipants: 3,
-        maxParticipants: 6,
-      }),
+      withAssigned(
+        decide({
+          status: detail.status,
+          startsAt: detail.startsAt,
+          endsAt: detail.endsAt,
+          approvedCount: 2,
+          offAppCount: 0,
+          minParticipants: 3,
+          maxParticipants: 6,
+        }),
+      ),
     );
     const notifications = mock<NotificationService>();
     return {
@@ -1581,6 +1588,7 @@ describe('EventsService.updateEvent', () => {
     expect(repository.updateEvent).toHaveBeenCalledWith(
       'e1',
       expect.any(Function),
+      expect.any(Date),
     );
     const decide = repository.updateEvent.mock.calls[0]![1];
     expect(
@@ -1689,15 +1697,17 @@ describe('EventsService.updateEvent', () => {
     const { repository, service } = setup();
     // the pre-read still saw it published; the cancel won the lock
     repository.updateEvent.mockImplementation(async (_id, decide) =>
-      decide({
-        status: 'cancelled',
-        startsAt: aDetail().startsAt,
-        endsAt: null,
-        approvedCount: 2,
-        offAppCount: 0,
-        minParticipants: 3,
-        maxParticipants: 6,
-      }),
+      withAssigned(
+        decide({
+          status: 'cancelled',
+          startsAt: aDetail().startsAt,
+          endsAt: null,
+          approvedCount: 2,
+          offAppCount: 0,
+          minParticipants: 3,
+          maxParticipants: 6,
+        }),
+      ),
     );
 
     await expect(
@@ -2519,7 +2529,10 @@ describe('EventsService.decideRequests (#53)', () => {
 
   it('removing a participant frees the place and tells them and the waitlist (#60)', async () => {
     const { repository, notifications, service } = setup();
-    repository.removeParticipant.mockResolvedValue({ ok: true });
+    repository.removeParticipant.mockResolvedValue({
+      ok: true,
+      assigned: ['u7'],
+    });
 
     await service.removeParticipant('e1', 'u1', 'u2', now);
 
@@ -2527,9 +2540,13 @@ describe('EventsService.decideRequests (#53)', () => {
       'e1',
       'u2',
       expect.any(Function),
+      now,
     );
     expect(notifications.notify.mock.calls).toEqual([
       [{ type: 'participant-removed', eventId: 'e1', participantId: 'u2' }],
+      // who waited longest has the place, the organizer hears of them as of anyone who joins
+      [{ type: 'place-assigned', eventId: 'e1', participantId: 'u7' }],
+      [{ type: 'participant-joined', eventId: 'e1', participantId: 'u7' }],
       [{ type: 'place-freed', eventId: 'e1' }],
     ]);
   });
@@ -2633,20 +2650,22 @@ describe('EventsService notifications (#177)', () => {
       locality: true,
     });
     repository.cancelEvent.mockResolvedValue(true);
-    repository.leave.mockResolvedValue({ ok: true });
+    repository.leave.mockResolvedValue({ ok: true, assigned: [] });
     repository.join.mockImplementation(async (_e, _u, _m, decide) =>
       decide(joinState('approval')),
     );
     repository.updateEvent.mockImplementation(async (_id, decide) =>
-      decide({
-        status: detail.status,
-        startsAt: detail.startsAt,
-        endsAt: detail.endsAt,
-        approvedCount: 2,
-        offAppCount: 0,
-        minParticipants: 3,
-        maxParticipants: 6,
-      }),
+      withAssigned(
+        decide({
+          status: detail.status,
+          startsAt: detail.startsAt,
+          endsAt: detail.endsAt,
+          approvedCount: 2,
+          offAppCount: 0,
+          minParticipants: 3,
+          maxParticipants: 6,
+        }),
+      ),
     );
     repository.decideRequests.mockImplementation(
       async (_id, userIds, _outcome, decide) =>
@@ -3028,10 +3047,12 @@ describe('EventsService notifications (#177)', () => {
     ): void => {
       repository.leave.mockImplementation((_eventId, _userId, decide) =>
         Promise.resolve(
-          decide({
-            startsAt: new Date(now.getTime() + 86_400_000),
-            existingStatus,
-          }),
+          withAssigned(
+            decide({
+              startsAt: new Date(now.getTime() + 86_400_000),
+              existingStatus,
+            }),
+          ),
         ),
       );
     };
@@ -3637,15 +3658,17 @@ describe('EventsService and the superadmin (#308)', () => {
       locality: true,
     });
     repository.updateEvent.mockImplementation(async (_id, decide) =>
-      decide({
-        status: detail.status,
-        startsAt: detail.startsAt,
-        endsAt: detail.endsAt,
-        approvedCount: 2,
-        offAppCount: 0,
-        minParticipants: 3,
-        maxParticipants: 6,
-      }),
+      withAssigned(
+        decide({
+          status: detail.status,
+          startsAt: detail.startsAt,
+          endsAt: detail.endsAt,
+          approvedCount: 2,
+          offAppCount: 0,
+          minParticipants: 3,
+          maxParticipants: 6,
+        }),
+      ),
     );
     repository.replaceImage.mockImplementation(async (_id, _image, refuse) => {
       const refusal = refuse({
@@ -3790,6 +3813,7 @@ describe('EventsService and the superadmin (#308)', () => {
       expect(repository.updateEvent).toHaveBeenCalledWith(
         'e1',
         expect.any(Function),
+        expect.any(Date),
       );
     });
 

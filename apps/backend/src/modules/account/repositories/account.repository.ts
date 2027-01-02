@@ -27,6 +27,11 @@ import {
   exportWaitlistSelect,
   type AccountExportRows,
 } from '@/modules/account/domain/account-export';
+import {
+  assignFreedPlaces,
+  FreedPlace,
+} from '@/modules/event/repositories/assign-freed-places';
+import { lockEvents } from '@/modules/event/repositories/lock-events';
 import { deleteImage } from '@/shared/image/image-records';
 import { compareCzech } from '@/shared/text/czech-order';
 import { Injectable } from '@nestjs/common';
@@ -324,13 +329,13 @@ export class AccountRepository {
    * or Google), the person's pending verification links, and anonymizes the
    * row. Past participations, ratings, messages and payments stay, under
    * „Smazaný uživatel“. Returns the events where an approved place was given
-   * up, for their organizers to hear of it; null when the account was deleted
+   * up, with who got it from the waitlist, for them and the organizers to hear of it; null when the account was deleted
    * meanwhile (a second click), and then nothing is written.
    *
    * Why anonymize and not delete the row, and the rule that every new table
    * pointing at a user belongs here and in the export: docs/adr/0004-smazani-uctu.md.
    */
-  async deleteAccount(userId: string, now: Date): Promise<string[] | null> {
+  async deleteAccount(userId: string, now: Date): Promise<FreedPlace[] | null> {
     return this.prisma.$transaction(async (tx) => {
       // first, under the row's lock: of two deletions at once one writes, and
       // a photo uploaded meanwhile (#64) waits, so the one read here is the last.
@@ -379,9 +384,29 @@ export class AccountRepository {
       // the profile photo (#64): the row let go of it above, the image goes too
       const photoKey = row?.photoImageKey ?? null;
       if (photoKey) await deleteImage(tx, photoKey);
-      const freed = await tx.participation.findMany({
+      // before the events' locks: a join holds its membership and then waits for the event
+      // (docs/adr/0001-zamek-akce.md)
+      await tx.groupMember.deleteMany({ where: { userId } });
+      // the events where the person only waits too (#79): a place freed there at this moment
+      // may just be given to them, and then it is given up below
+      const held = await tx.event.findMany({
+        where: {
+          startsAt: { gt: now },
+          OR: [
+            { participations: { some: upcomingPlaces(userId, now) } },
+            { waitlist: { some: { userId } } },
+          ],
+        },
+        select: { id: true },
+      });
+      await lockEvents(
+        tx,
+        held.map(({ id }) => id),
+      );
+      const places = await tx.participation.findMany({
         where: { ...upcomingPlaces(userId, now), status: 'approved' },
         select: { eventId: true },
+        orderBy: { eventId: 'asc' },
       });
       await tx.participation.updateMany({
         where: upcomingPlaces(userId, now),
@@ -389,7 +414,13 @@ export class AccountRepository {
       });
       // čekací listina (#550): the row is only anonymized, so the cascade never fires
       await tx.eventWaitlist.deleteMany({ where: { userId } });
-      await tx.groupMember.deleteMany({ where: { userId } });
+      const freed: FreedPlace[] = [];
+      for (const { eventId } of places) {
+        freed.push({
+          eventId,
+          assigned: await assignFreedPlaces(tx, eventId, now),
+        });
+      }
       await tx.friendship.deleteMany({
         where: { OR: [{ requesterId: userId }, { addresseeId: userId }] },
       });
@@ -433,7 +464,7 @@ export class AccountRepository {
       // change is a signed token with no row. An exact match, so nobody
       // else's link goes with it
       await tx.verification.deleteMany({ where: { value: userId } });
-      return freed.map(({ eventId }) => eventId);
+      return freed;
     });
   }
 }

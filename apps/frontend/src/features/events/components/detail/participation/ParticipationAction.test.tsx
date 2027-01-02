@@ -1020,6 +1020,28 @@ describe("ParticipationAction: waiting for a place", () => {
     expect(waitlist.onJoin).toHaveBeenCalledTimes(1)
   })
 
+  describe("until a day before the start", () => {
+    const ahead = { ...full, startsAt: new Date(before.getTime() + 24 * 60 * 60 * 1000) }
+
+    it("the offer says the place comes by itself to who is next", async () => {
+      await renderWaitlist(ahead)
+
+      expect(
+        screen.getByText(
+          "Akce je plná. Až se uvolní místo a budeš na řadě, dostaneš ho automaticky.",
+        ),
+      ).toBeInTheDocument()
+    })
+
+    it("so does the line for someone already waiting", async () => {
+      await renderWaitlist({ ...ahead, isOnWaitlist: true })
+
+      expect(
+        screen.getByText("Až budeš na řadě, dostaneš místo automaticky a dáme ti vědět."),
+      ).toBeInTheDocument()
+    })
+  })
+
   it("with approval too: waiting comes before the request", async () => {
     await renderWaitlist({ ...full, approvalMode: "approval" })
 

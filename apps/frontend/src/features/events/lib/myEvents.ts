@@ -13,6 +13,7 @@ import { DAY_MS } from "@/lib/time"
 
 import type { MyEvent } from "@/features/events/api/eventSchemas"
 import { capacityStatus, isEventInProgress, isEventOver } from "@/features/events/lib/formatEvent"
+import { freedPlaceRule, type FreedPlaceRule } from "@/features/events/lib/waitlistText"
 
 /**
  * Přihlášen (C-01): requests waiting for approval on top, apart from the
@@ -41,21 +42,27 @@ export function attendingSections(events: MyEvent[]): {
 /**
  * The line under „Čekám na místo“ (PO-08, review #550): it claims the events are full only
  * while they are – once a place is free, it says so, so nobody skips the detail thinking it is
- * still full. First come, first served, but not where the organizer approves (#53, review of the
- * waiting list's texts): with such an event among them no place is promised to the first one.
+ * still full. How the place is given it says only when it is the same at all of them; else each
+ * event's detail does.
  */
-export function waitlistNote(events: Pick<MyEvent, "isFull" | "approvalMode">[]): string {
-  const hasApproval = events.some((event) => event.approvalMode === "approval")
+export function waitlistNote(
+  events: Pick<MyEvent, "isFull" | "approvalMode" | "startsAt">[],
+  now: Date = new Date(),
+): string {
+  const rules = new Set(events.map((event) => freedPlaceRule(event, now)))
+  const isOnly = (rule: FreedPlaceRule) => rules.size === 1 && rules.has(rule)
   const free = events.filter((event) => !event.isFull).length
   if (free === 0) {
     const full = events.length === 1 ? "Akce je plná" : "Akce jsou plné"
-    return hasApproval
-      ? `${full}. Až se místo uvolní, dáme ti vědět.`
-      : `${full}. Až se místo uvolní, dáme ti vědět – dostane ho, kdo se přihlásí první.`
+    if (isOnly("assigned")) return `${full}. Až budeš na řadě, dostaneš místo automaticky.`
+    return isOnly("first")
+      ? `${full}. Až se místo uvolní, dáme ti vědět – dostane ho, kdo se přihlásí první.`
+      : `${full}. Až se místo uvolní, dáme ti vědět.`
   }
   const where =
     events.length === 1 ? "Na akci" : free === events.length ? "Na akcích" : "Na některé z akcí"
-  return hasApproval
+  // a place that stays free is for who joins first: who could have got it by themselves has it
+  return rules.has("request")
     ? `${where} se uvolnilo místo.`
     : `${where} se uvolnilo místo. Dostane ho, kdo se přihlásí první.`
 }

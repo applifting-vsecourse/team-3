@@ -41,7 +41,7 @@ import {
   RatingNotification,
   Recipient,
 } from '@/modules/notification/domain/notification';
-import { hasFreePlace } from '@/modules/notification/domain/place-freed';
+import { isPlaceToAnnounce } from '@/modules/notification/domain/place-freed';
 import {
   BROKEN_BY,
   DECISIONS_ON,
@@ -798,6 +798,13 @@ export class NotificationService {
           ]),
           person: null,
         };
+      case 'place-assigned':
+        return {
+          recipients: await this.repository.findRecipients([
+            notification.participantId,
+          ]),
+          person: null,
+        };
       case 'event-hidden':
         return {
           recipients: await this.repository.findRecipients([event.organizerId]),
@@ -809,7 +816,9 @@ export class NotificationService {
       // shortcut; `claimWaitlist` recounts under a lock and claims only a real place.
       case 'place-freed': {
         const now = new Date();
-        if (!hasFreePlace(event, now)) return { recipients: [], person: null };
+        if (!isPlaceToAnnounce(event, now)) {
+          return { recipients: [], person: null };
+        }
         return {
           recipients: await this.repository.claimWaitlist(event.id, now),
           person: null,

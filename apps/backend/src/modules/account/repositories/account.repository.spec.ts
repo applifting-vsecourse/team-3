@@ -20,6 +20,7 @@ describe('AccountRepository.deleteAccount (B-080, #64)', () => {
     ] as never);
     prisma.rating.findMany.mockResolvedValue([]);
     prisma.participantRating.findMany.mockResolvedValue([]);
+    prisma.event.findMany.mockResolvedValue([{ id: 'e1' }] as never);
     // an admin of no group: nothing to lock (#594)
     prisma.groupMember.findMany.mockResolvedValue([]);
   });
@@ -56,8 +57,8 @@ describe('AccountRepository.deleteAccount (B-080, #64)', () => {
         select: { groupId: true },
         orderBy: { groupId: 'asc' },
       });
-      // the user's lock, then one per group
-      expect(prisma.$executeRaw).toHaveBeenCalledTimes(3);
+      // the user's lock, one per group, then the event's
+      expect(prisma.$executeRaw).toHaveBeenCalledTimes(4);
       expect(prisma.groupMember.groupBy).toHaveBeenCalledWith(
         expect.objectContaining({
           by: ['groupId'],
@@ -86,7 +87,8 @@ describe('AccountRepository.deleteAccount (B-080, #64)', () => {
     it('no group, no extra locks or counts', async () => {
       await repository.deleteAccount('u1', now);
 
-      expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
+      // the user's lock and the event's
+      expect(prisma.$executeRaw).toHaveBeenCalledTimes(2);
       expect(prisma.groupMember.groupBy).not.toHaveBeenCalled();
     });
   });
@@ -119,7 +121,9 @@ describe('AccountRepository.deleteAccount (B-080, #64)', () => {
   });
 
   it('gives up places and requests on events not started yet, past ones stay', async () => {
-    await expect(repository.deleteAccount('u1', now)).resolves.toEqual(['e1']);
+    await expect(repository.deleteAccount('u1', now)).resolves.toEqual([
+      { eventId: 'e1', assigned: [] },
+    ]);
     expect(prisma.participation.updateMany).toHaveBeenCalledWith({
       where: {
         userId: 'u1',
@@ -132,6 +136,37 @@ describe('AccountRepository.deleteAccount (B-080, #64)', () => {
     expect(prisma.rating.deleteMany).not.toHaveBeenCalled();
     expect(prisma.rating.updateMany).not.toHaveBeenCalled();
     expect(prisma.participation.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('locks the events before the places are read, and after the memberships are gone (#79)', async () => {
+    await repository.deleteAccount('u1', now);
+
+    expect(prisma.event.findMany).toHaveBeenCalledWith({
+      where: {
+        startsAt: { gt: now },
+        OR: [
+          {
+            participations: {
+              some: {
+                userId: 'u1',
+                status: { in: ['approved', 'pending'] },
+                event: { startsAt: { gt: now } },
+              },
+            },
+          },
+          { waitlist: { some: { userId: 'u1' } } },
+        ],
+      },
+      select: { id: true },
+    });
+    // the first lock is the user's
+    const eventLock = prisma.$executeRaw.mock.invocationCallOrder[1]!;
+    expect(
+      prisma.groupMember.deleteMany.mock.invocationCallOrder[0]!,
+    ).toBeLessThan(eventLock);
+    expect(eventLock).toBeLessThan(
+      prisma.participation.findMany.mock.invocationCallOrder[0]!,
+    );
   });
 
   // the user row is only anonymized, so event_waitlist's onDelete: Cascade never fires (#547)

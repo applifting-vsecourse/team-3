@@ -1,5 +1,6 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
+import type { FreedPlace } from '@/modules/event/repositories/assign-freed-places';
 import {
   cancelHiddenEvents,
   cancelPublishedEvents,
@@ -533,7 +534,7 @@ export class GroupRepository {
     groupId: string,
     userId: string,
     at: Date,
-  ): Promise<string[] | null> {
+  ): Promise<FreedPlace[] | null> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT 1 FROM "group" WHERE "id" = ${groupId} FOR UPDATE`;
       const own = await tx.groupMember.findUnique({
@@ -582,7 +583,7 @@ export class GroupRepository {
     groupId: string,
     userId: string,
     at: Date,
-  ): Promise<string[] | null> {
+  ): Promise<FreedPlace[] | null> {
     return this.prisma.$transaction(async (tx) => {
       const { count } = await tx.groupMember.deleteMany({
         where: { groupId, userId, status: 'active', role: 'member' },
@@ -605,7 +606,7 @@ export class GroupRepository {
     groupId: string,
     userId: string,
     at: Date,
-  ): Promise<string[] | null> {
+  ): Promise<FreedPlace[] | null> {
     return this.prisma.$transaction(async (tx) => {
       const { count } = await tx.groupMember.updateMany({
         where: {

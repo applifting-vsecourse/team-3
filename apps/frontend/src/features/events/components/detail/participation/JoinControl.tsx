@@ -183,6 +183,7 @@ export function JoinControl({
             event={event}
             {...waitlist}
             isPending={isPending || waitlist.isPending}
+            now={now}
           />
         ) : (
           <FullEventButton />

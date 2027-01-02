@@ -43,6 +43,25 @@ export type JoinState = {
 };
 
 /**
+ * Whether the group keeps the user from the event (#266, #63): a members-only event needs an
+ * active membership, any group's event refuses who the group blocked. The organizer is never
+ * outside their own event.
+ */
+export const isOutsideGroup = (
+  event: {
+    visibility: string;
+    groupId: string | null;
+    organizerUserId: string;
+  },
+  userId: string,
+  membershipStatus: string | null,
+): boolean =>
+  event.groupId !== null &&
+  event.organizerUserId !== userId &&
+  (membershipStatus === 'blocked' ||
+    (event.visibility === 'members' && membershipStatus !== 'active'));
+
+/**
  * A participation in any of these keeps the user from asking to join again
  * (`decideJoin`): they already have a place or a request, or the organizer
  * rejected or removed them. Only a withdrawn one doesn't. Lists that offer

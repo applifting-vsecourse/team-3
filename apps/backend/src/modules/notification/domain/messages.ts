@@ -241,7 +241,6 @@ export const composeMessage = (
           action: { label: 'Zobrazit akci', url: page },
         },
       };
-    // PO-08 (#547): first come, first served – the e-mail says so, the place isn't held
     case 'event-repeated':
       return {
         subject: `Další termín: ${event.title}`,
@@ -256,6 +255,7 @@ export const composeMessage = (
           action: { label: 'Zobrazit akci', url: page },
         },
       };
+    // PO-08 (#547): the e-mail says how the place is given, it isn't held for anybody
     case 'place-freed':
       return {
         subject: `Uvolnilo se místo: ${event.title}`,
@@ -267,7 +267,8 @@ export const composeMessage = (
             // with approval the organizer decides, nobody gets it for being first (review #628)
             event.approvalMode === 'approval'
               ? 'Pošli žádost o účast, rozhodne organizátor.'
-              : 'Místo dostane ten, kdo se přihlásí první – nikomu ho nedržíme.',
+              : // given by itself only until a day before the start (#79)
+                'Do začátku zbývá méně než 24 hodin, takže místo nikomu nepřidělujeme. Dostane ho, kdo se přihlásí první.',
           ],
           details: [],
           quote: null,
@@ -278,6 +279,21 @@ export const composeMessage = (
                 : 'Přihlásit se na akci',
             url: page,
           },
+        },
+      };
+    case 'place-assigned':
+      return {
+        subject: `Máš místo na akci: ${event.title}`,
+        email: {
+          preview: `Na akci ${title} se uvolnilo místo a je tvoje.`,
+          heading: 'Máš místo',
+          paragraphs: [
+            `Na akci ${title} se uvolnilo místo. Z lidí, kteří na něj čekají, jsi na řadě ty, takže je tvoje.`,
+            'Když nemůžeš přijít, odhlas se, ať místo dostane další v pořadí.',
+          ],
+          details: [termin, { label: 'Místo', value: event.address }],
+          quote: null,
+          action: { label: 'Zobrazit akci', url: page },
         },
       };
     case 'event-hidden':

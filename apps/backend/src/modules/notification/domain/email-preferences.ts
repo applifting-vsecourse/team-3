@@ -69,9 +69,10 @@ const GROUP_OF: Record<string, EmailGroup> = {
 
 /**
  * Which switch decides this e-mail; null when none does. Unknown and new
- * types (a kind added later, e.g. the waitlist's `place-freed`) get null and
- * so are sent: a switch the user never saw must not silence them. So does
- * `event-hidden`: the superadmin's word to the organizer, with the reason.
+ * types (a kind added later, e.g. the waitlist's `place-freed` and
+ * `place-assigned`) get null and so are sent: a switch the user never saw
+ * must not silence them. So does `event-hidden`: the superadmin's word to
+ * the organizer, with the reason.
  */
 export const emailGroupOf = (type: string): EmailGroup | null =>
   Object.prototype.hasOwnProperty.call(GROUP_OF, type) ? GROUP_OF[type] : null;

@@ -10,6 +10,7 @@ import { formatOnEventDay, isEventOver } from "@/features/events/lib/formatEvent
 import { canRateEvent, canRateParticipants, ratingOpensPhrase } from "@/features/events/lib/rating"
 import { similarEventsSearch } from "@/features/events/lib/similarEvents"
 import { withWaitIntent } from "@/features/events/lib/waitIntent"
+import { freedPlaceRule, FULL_EVENT_NOTE } from "@/features/events/lib/waitlistText"
 
 import { FullEventButton } from "./FullEventButton"
 import { JoinControl } from "./JoinControl"
@@ -141,7 +142,7 @@ export function ParticipationAction({
                 Čekat na místo
               </Link>
             </Button>
-            <ParticipationNote>Akce je plná. Až se místo uvolní, dáme ti vědět.</ParticipationNote>
+            <ParticipationNote>{FULL_EVENT_NOTE[freedPlaceRule(event, now)]}</ParticipationNote>
           </>
         ) : (
           <FullEventButton />

@@ -825,11 +825,47 @@ describe('NotificationService.deliver: the centre (#86)', () => {
 
   describe('a freed place (PO-08, #547)', () => {
     // the place must still be there when the upozornění goes out, so the event is ahead
+    // (with approval nobody gets it by themselves, #79)
     const ahead: NotifiedEvent = {
       ...event,
+      approvalMode: 'approval',
       startsAt: new Date('2099-11-11T17:00:00.000Z'),
       approvedCount: 5,
     };
+
+    it('who got the place hears of it, in the centre and by e-mail', async () => {
+      const { repository, email, service } = setup();
+      repository.findEvent.mockResolvedValue(ahead);
+      repository.findRecipients.mockResolvedValue([jana]);
+
+      await service.deliver({
+        type: 'place-assigned',
+        eventId: 'e1',
+        participantId: 'u2',
+      });
+
+      expect(repository.findRecipients).toHaveBeenCalledWith(['u2']);
+      expect(repository.createInApp).toHaveBeenCalledWith(['u2'], {
+        type: 'place_assigned',
+        targetType: 'event',
+        targetId: 'e1',
+        text: 'Máš místo na akci „Deskovky ve středu“, uvolnilo se pro tebe.',
+      });
+      expect(sentTo(email)).toEqual([jana.email]);
+    });
+
+    it('where the places are given by themselves the waitlist is told nothing', async () => {
+      const { repository, email, service } = setup();
+      repository.findEvent.mockResolvedValue({
+        ...ahead,
+        approvalMode: 'open',
+      });
+
+      await service.deliver({ type: 'place-freed', eventId: 'e1' });
+
+      expect(repository.claimWaitlist).not.toHaveBeenCalled();
+      expect(email.sendEmail).not.toHaveBeenCalled();
+    });
 
     it('everyone on the waitlist hears of it, in the centre and by e-mail', async () => {
       const { repository, email, service } = setup();
@@ -903,6 +939,7 @@ describe('NotificationService.deliver: the centre (#86)', () => {
   describe('a freed place is never missed, nor told twice (review #550)', () => {
     const ahead: NotifiedEvent = {
       ...event,
+      approvalMode: 'approval',
       startsAt: new Date('2099-11-11T17:00:00.000Z'),
       maxParticipants: 6,
     };

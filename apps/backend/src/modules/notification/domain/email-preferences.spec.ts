@@ -61,20 +61,24 @@ describe('which switch decides an e-mail (PO-13)', () => {
     expect(ungrouped).toEqual(['event-hidden']);
   });
 
-  it.each(['place-freed', 'rating-received', 'something-new', '', 'toString'])(
-    'an unknown or new type „%s“ has no switch and is sent',
-    (type) => {
-      expect(emailGroupOf(type)).toBeNull();
-      expect(
-        emailAllowed(type, {
-          emailReminders: false,
-          emailEventUpdates: false,
-          emailRequests: false,
-          emailMessages: false,
-        }),
-      ).toBe(true);
-    },
-  );
+  it.each([
+    'place-freed',
+    'place-assigned',
+    'rating-received',
+    'something-new',
+    '',
+    'toString',
+  ])('an unknown or new type „%s“ has no switch and is sent', (type) => {
+    expect(emailGroupOf(type)).toBeNull();
+    expect(
+      emailAllowed(type, {
+        emailReminders: false,
+        emailEventUpdates: false,
+        emailRequests: false,
+        emailMessages: false,
+      }),
+    ).toBe(true);
+  });
 
   it('an in-app type is not an e-mail type: the centre is never switched off', () => {
     for (const type of [

@@ -53,6 +53,7 @@ export type InAppType =
   | 'organizer_reminder'
   | 'friend_invite_joined_request'
   | 'place_freed'
+  | 'place_assigned'
   | 'event_promoted'
   | 'event_repeated';
 
@@ -156,6 +157,11 @@ export const composeEventInApp = (
       return about('event_hidden', `Akce ${title} už není dostupná.`);
     case 'place-freed':
       return about('place_freed', `Na akci ${title} se uvolnilo místo.`);
+    case 'place-assigned':
+      return about(
+        'place_assigned',
+        `Máš místo na akci ${title}, uvolnilo se pro tebe.`,
+      );
     case 'event-repeated':
       return about(
         'event_repeated',
@@ -399,6 +405,7 @@ export const notificationPath = (
     case 'participant_reminder':
     case 'organizer_reminder':
     case 'place_freed':
+    case 'place_assigned':
     case 'event_promoted':
     case 'event_repeated':
       return `/akce/${id}`;

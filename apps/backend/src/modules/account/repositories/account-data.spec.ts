@@ -86,6 +86,7 @@ describe('what deleting an account does with every table that has a user (#594)'
     // admin of no group: what happens to their groups is BE-1, tested in account.repository.spec
     prisma.groupMember.findMany.mockResolvedValue([]);
     prisma.participation.findMany.mockResolvedValue([]);
+    prisma.event.findMany.mockResolvedValue([]);
     prisma.rating.findMany.mockResolvedValue([]);
     prisma.participantRating.findMany.mockResolvedValue([]);
 

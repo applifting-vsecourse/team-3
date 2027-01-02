@@ -355,12 +355,26 @@ describe('composeMessage', () => {
     );
     expect(message.email.paragraphs).toEqual([
       'Na akci „Deskovky ve středu“, která bude st 11. 11. 2026 v 18:00, se uvolnilo místo. Čekáš na něj, tak ti dáváme vědět.',
-      'Místo dostane ten, kdo se přihlásí první – nikomu ho nedržíme.',
+      'Do začátku zbývá méně než 24 hodin, takže místo nikomu nepřidělujeme. Dostane ho, kdo se přihlásí první.',
     ]);
     expect(message.email.action).toEqual({
       label: 'Přihlásit se na akci',
       url: 'https://hobbyhub.example/akce/e1',
     });
+  });
+
+  it('who got the place from the waitlist hears it is theirs and how to give it up (#79)', () => {
+    const message = composeMessage(
+      { type: 'place-assigned', eventId: 'e1', participantId: 'u2' },
+      context({ person: null }),
+    );
+
+    expect(message.subject).toBe('Máš místo na akci: Deskovky ve středu');
+    expect(message.email.paragraphs).toEqual([
+      'Na akci „Deskovky ve středu“ se uvolnilo místo. Z lidí, kteří na něj čekají, jsi na řadě ty, takže je tvoje.',
+      'Když nemůžeš přijít, odhlas se, ať místo dostane další v pořadí.',
+    ]);
+    expect(message.email.action.url).toBe('https://hobbyhub.example/akce/e1');
   });
 
   it('a freed place on an event with approval asks for a request, the organizer decides (#455)', () => {

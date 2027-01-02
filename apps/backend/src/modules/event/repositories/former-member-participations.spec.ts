@@ -2,6 +2,7 @@ import { PrismaService } from '@/core/prisma/prisma.service';
 import { mockDeep } from 'jest-mock-extended';
 import {
   formerMemberEventsWhere,
+  formerMemberWaitlistEventsWhere,
   withdrawFromMembersOnlyEvents,
 } from './former-member-participations';
 
@@ -111,6 +112,17 @@ describe("formerMemberEventsWhere with scope 'all' (#63)", () => {
   });
 });
 
+/** The events the user has a place or a request at, or only waits for a place on. */
+const heldOrWaitedFor = (scope: 'members-only' | 'all' = 'members-only') => ({
+  OR: [
+    formerMemberEventsWhere('g1', 'u-jakub', now, scope),
+    {
+      ...formerMemberWaitlistEventsWhere('g1', 'u-jakub', now, scope),
+      waitlist: { some: { userId: 'u-jakub' } },
+    },
+  ],
+});
+
 describe('withdrawFromMembersOnlyEvents (#266)', () => {
   it('locks the events as joining does, then withdraws the places and requests', async () => {
     const tx = mockDeep<PrismaService>();
@@ -123,7 +135,7 @@ describe('withdrawFromMembersOnlyEvents (#266)', () => {
     await withdrawFromMembersOnlyEvents(tx, 'g1', 'u-jakub', now);
 
     expect(tx.event.findMany).toHaveBeenCalledWith({
-      where: formerMemberEventsWhere('g1', 'u-jakub', now),
+      where: heldOrWaitedFor(),
       select: { id: true, status: true },
       orderBy: { id: 'asc' },
     });
@@ -160,7 +172,10 @@ describe('withdrawFromMembersOnlyEvents (#266)', () => {
       withdrawFromMembersOnlyEvents(tx, 'g1', 'u-jakub', now),
     ).resolves.toEqual(
       // a cancelled one can be left too; a hidden one has no page to leave from
-      ['e1', 'e3'],
+      [
+        { eventId: 'e1', assigned: [] },
+        { eventId: 'e3', assigned: [] },
+      ],
     );
     expect(tx.participation.findMany).toHaveBeenCalledWith({
       where: {
@@ -191,23 +206,21 @@ describe('withdrawFromMembersOnlyEvents (#266)', () => {
     expect(tx.participation.updateMany).toHaveBeenCalled();
   });
 
-  it('a former member stops waiting for a place on those events, even without a participation (PO-08, #547)', async () => {
+  it('a former member stops waiting for a place too, under the lock: it may just be given to them (PO-08, #79)', async () => {
     const tx = mockDeep<PrismaService>();
-    tx.event.findMany.mockResolvedValue([]);
+    tx.event.findMany.mockResolvedValue([
+      { id: 'e1', status: 'published' },
+    ] as never);
+    tx.participation.findMany.mockResolvedValue([]);
 
     await withdrawFromMembersOnlyEvents(tx, 'g1', 'u-jakub', now);
 
     expect(tx.eventWaitlist.deleteMany).toHaveBeenCalledWith({
-      where: {
-        userId: 'u-jakub',
-        event: {
-          groupId: 'g1',
-          visibility: 'members',
-          startsAt: { gt: now },
-          organizerUserId: { not: 'u-jakub' },
-        },
-      },
+      where: { userId: 'u-jakub', eventId: { in: ['e1'] } },
     });
+    expect(tx.$executeRaw.mock.invocationCallOrder[0]!).toBeLessThan(
+      tx.eventWaitlist.deleteMany.mock.invocationCallOrder[0]!,
+    );
   });
 
   it('with nothing held it locks and writes nothing', async () => {
@@ -228,19 +241,9 @@ describe('withdrawFromMembersOnlyEvents (#266)', () => {
 
     await withdrawFromMembersOnlyEvents(tx, 'g1', 'u-jakub', now, 'all');
 
-    expect(tx.eventWaitlist.deleteMany).toHaveBeenCalledWith({
-      where: {
-        userId: 'u-jakub',
-        event: {
-          groupId: 'g1',
-          startsAt: { gt: now },
-          organizerUserId: { not: 'u-jakub' },
-        },
-      },
-    });
     expect(tx.event.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: formerMemberEventsWhere('g1', 'u-jakub', now, 'all'),
+        where: heldOrWaitedFor('all'),
       }),
     );
   });

@@ -34,6 +34,7 @@ import {
   NextEventSource,
 } from '@/modules/event/domain/next-event';
 import {
+  isOutsideGroup,
   JoinDecision,
   JoinState,
   ParticipationRefusal,
@@ -48,7 +49,7 @@ import {
 } from '@/modules/event/domain/promoted';
 import { summarize } from '@/modules/event/domain/summary';
 import {
-  isFull,
+  freesPlace,
   WaitlistDecision,
   waitlistToldBefore,
 } from '@/modules/event/domain/waitlist';
@@ -65,54 +66,19 @@ import { createImage, deleteImage } from '@/shared/image/image-records';
 import { NewImage } from '@/shared/image/uploaded-image';
 import { requestMessageFor } from '@/shared/request-message/request-message';
 import { Injectable } from '@nestjs/common';
+import { assignFreedPlaces } from './assign-freed-places';
 import { notBlockedInGroupWhere } from './blocked-group-where';
 import { cancelHiddenEvents, cancelPublishedEvents } from './cancel-events';
 import { buildGroupEventsWhere } from './group-events-where';
 import { buildMyEventsWhere } from './my-events-where';
 import { buildNextEventsWhere } from './next-events-where';
 import { buildPublicEventsWhere } from './public-events-where';
+import { rearmWaitlistWhenFull } from './rearm-waitlist';
 
-/**
- * Clears the waitlist's `notifiedAt` once the event is full again (PO-08,
- * review #550), in the transaction that took the last place or lowered the
- * maximum: the place they were told of is gone, so the next freed one is
- * news to all of them again. While the announced place stays free nothing
- * changes, so places freed one by one tell each of them once. Only when the place
- * went back to someone who left it in the last 12 hours (`isTakenBack`, QA-A023) do
- * those told in those hours stay marked: leaving and joining back over and over
- * doesn't send the waitlist the same news again. A place taken by anyone else
- * rearms everyone, so the next freed one is news again (review #696, QA-A205).
- */
-async function rearmWaitlistWhenFull(
-  tx: Prisma.TransactionClient,
-  eventId: string,
-  now: Date = new Date(),
-  isTakenBack = false,
-): Promise<void> {
-  const event = await tx.event.findUnique({
-    where: { id: eventId },
-    select: { maxParticipants: true, offAppCount: true },
-  });
-  if (!event) return;
-  const approvedCount = await tx.participation.count({
-    where: { eventId, status: 'approved' },
-  });
-  // the people off the app (#556) take places like the approved
-  if (
-    !isFull(
-      { approvedCount, offAppCount: event.offAppCount },
-      event.maxParticipants,
-    )
-  ) {
-    return;
-  }
-  await tx.eventWaitlist.updateMany({
-    where: isTakenBack
-      ? { eventId, notifiedAt: { lt: waitlistToldBefore(now) } }
-      : { eventId, notifiedAt: { not: null } },
-    data: { notifiedAt: null },
-  });
-}
+/** A decision that was written, with who got the places it freed from the waitlist (#79). */
+type WithAssigned<Decision extends { ok: boolean }> =
+  | (Extract<Decision, { ok: true }> & { assigned: string[] })
+  | Extract<Decision, { ok: false }>;
 
 /**
  * Whether the user is an active member of the group, with their membership
@@ -885,7 +851,10 @@ export class EventRepository {
     return entry !== null;
   }
 
-  /** Leaves an event or withdraws a request; the place is free again. */
+  /**
+   * Leaves an event or withdraws a request. The place goes to who waits longest, or stays free
+   * (`assignFreedPlaces`); `assigned` says who got it.
+   */
   async leave(
     eventId: string,
     userId: string,
@@ -893,8 +862,11 @@ export class EventRepository {
       startsAt: Date;
       existingStatus: ParticipationStatus | null;
     }) => { ok: true } | { ok: false; refusal: ParticipationRefusal },
+    now: Date,
   ): Promise<
-    { ok: true } | { ok: false; refusal: ParticipationRefusal } | null
+    | { ok: true; assigned: string[] }
+    | { ok: false; refusal: ParticipationRefusal }
+    | null
   > {
     return this.prisma.$transaction(async (tx) => {
       // the same lock as joining and deciding requests: a withdrawal and the
@@ -932,13 +904,18 @@ export class EventRepository {
           data: { readAt: new Date() },
         });
       }
-      return decision;
+      const assigned =
+        existing?.status === 'approved'
+          ? await assignFreedPlaces(tx, eventId, now)
+          : [];
+      return { ...decision, assigned };
     });
   }
 
   /**
    * Removes a participant (#60) under the same row lock as joining and leaving,
-   * so the freed place is counted once. Null when the event doesn't exist.
+   * so the freed place is counted once; who waits longest gets it (`assigned`). Null when the
+   * event doesn't exist.
    */
   async removeParticipant(
     eventId: string,
@@ -948,7 +925,8 @@ export class EventRepository {
       startsAt: Date;
       existingStatus: ParticipationStatus | null;
     }) => RemovalDecision,
-  ): Promise<RemovalDecision | null> {
+    now: Date,
+  ): Promise<WithAssigned<RemovalDecision> | null> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT 1 FROM "event" WHERE "id" = ${eventId} FOR UPDATE`;
       const event = await tx.event.findUnique({
@@ -970,7 +948,10 @@ export class EventRepository {
         where: { eventId_userId: { eventId, userId } },
         data: { status: 'removed', approvedAt: null },
       });
-      return decision;
+      return {
+        ...decision,
+        assigned: await assignFreedPlaces(tx, eventId, now),
+      };
     });
   }
 
@@ -1042,12 +1023,14 @@ export class EventRepository {
    * Changes the event under the same row lock as joining (#41): the state
    * `decide` sees can't change before the write, so the maximum is never
    * lowered below the people who have a place, and a cancel that came first
-   * is seen. Writes what `decide` says; null when the event doesn't exist.
+   * is seen. Writes what `decide` says; the places it frees go to the waitlist (`assigned`).
+   * Null when the event doesn't exist.
    */
   async updateEvent(
     id: string,
     decide: (state: UpdateState) => UpdateDecision,
-  ): Promise<UpdateDecision | null> {
+    now: Date,
+  ): Promise<WithAssigned<UpdateDecision> | null> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT 1 FROM "event" WHERE "id" = ${id} FOR UPDATE`;
       const event = await tx.event.findUnique({
@@ -1077,7 +1060,10 @@ export class EventRepository {
       ) {
         await rearmWaitlistWhenFull(tx, id);
       }
-      return decision;
+      const assigned = freesPlace(event, decision.data)
+        ? await assignFreedPlaces(tx, id, now)
+        : [];
+      return { ...decision, assigned };
     });
   }
 
@@ -1255,12 +1241,6 @@ async function readJoinStateLocked(
       : null;
   const membership = member?.status ?? null;
   const isGroupAdmin = membership === 'active' && member?.role === 'admin';
-  const isOutsideGroup =
-    membership === 'blocked' ||
-    (target.visibility === 'members' &&
-      target.groupId !== null &&
-      target.organizerUserId !== userId &&
-      membership !== 'active');
   await tx.$executeRaw`SELECT 1 FROM "event" WHERE "id" = ${eventId} FOR UPDATE`;
   const event = await tx.event.findUnique({
     where: { id: eventId },
@@ -1288,7 +1268,7 @@ async function readJoinStateLocked(
     maxParticipants: event.maxParticipants,
     isOrganizer: event.organizerUserId === userId,
     isGroupAdmin,
-    isOutsideGroup,
+    isOutsideGroup: isOutsideGroup(target, userId, membership),
     existingStatus: existing?.status ?? null,
     approvedCount,
     // the people off the app take places too (#556): full is full for the waitlist as well
