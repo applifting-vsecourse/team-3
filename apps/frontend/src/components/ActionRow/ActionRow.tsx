@@ -9,7 +9,7 @@ import { ChevronRight, type LucideIcon } from "lucide-react"
 export const ACTION_ROW_CLASS =
   "h-12 w-full justify-start gap-3 rounded-lg px-2 text-base font-normal"
 
-/** The row's icon, its label and the arrow (or what `trailing` puts there, a chevron down). */
+/** The row's icon, its label and the arrow (or what `trailing` puts there, null for none). */
 export function ActionRowContent({
   icon: Icon,
   children,
@@ -26,7 +26,9 @@ export function ActionRowContent({
         className="size-5"
       />
       <span className="flex-1 text-left">{children}</span>
-      {trailing ?? (
+      {trailing !== undefined ? (
+        trailing
+      ) : (
         <ChevronRight
           aria-hidden
           className="size-4"

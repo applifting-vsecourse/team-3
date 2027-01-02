@@ -1,89 +1,80 @@
-import { type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { RefreshCw } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
 
+import type { GroupDetail } from "@/features/groups/api/groupSchemas"
 import { groupMembersQueryOptions } from "@/features/groups/api/groupsQueryOptions"
+import { useAdminTransfer } from "@/features/groups/hooks/useAdminTransfer"
 
 import { GroupLists } from "./GroupLists"
-
-type GroupManagementProps = {
-  groupId: string
-  /**
-   * While the admin is alone and nobody asks (Figma D-07d – jen ty, #371): what comes next,
-   * under the members instead of an empty column.
-   */
-  aloneNextStep?: ReactNode
-  /** The group paused recruiting (#606): a rejected applicant can't ask again for now. */
-  isRecruitingPaused?: boolean
-}
+import { GroupQuickActions } from "./GroupQuickActions"
+import { GroupSettings } from "./GroupSettings"
+import { ListsSkeleton } from "./ListsSkeleton"
 
 /**
- * Requests and members of a group, for its admins (Figma D-07, D-07d).
- * Any admin approves or rejects a request, with the same steps, texts and
- * confirmation as an event's requests (D-03, #304). A member can be removed
- * or blocked, an applicant blocked, each confirmed first; the blocked are
- * listed under the members and can be unblocked (#63). Tabs on a phone, both
- * lists on desktop — one tree, so an open dialog survives crossing 768 px
- * (#316).
+ * Everything an admin does with the group, under its band: the everyday actions, who waits, who is
+ * in, and the settings. One tree for a phone and desktop, only CSS rearranges it, so an open
+ * window survives crossing 768 px (#316).
  */
 export function GroupManagement({
-  groupId,
-  aloneNextStep,
-  isRecruitingPaused,
-}: GroupManagementProps) {
-  const membersQuery = useQuery(groupMembersQueryOptions(groupId))
-
-  if (membersQuery.error) {
-    return (
-      <Alert variant="destructive">
-        <AlertTitle>Členy a žádosti se nepodařilo načíst</AlertTitle>
-        <AlertDescription className="flex items-center justify-between gap-3">
-          <span>Zkontroluj připojení a zkus to znovu.</span>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void membersQuery.refetch()}
-          >
-            <RefreshCw className="size-4" />
-            Zkusit znovu
-          </Button>
-        </AlertDescription>
-      </Alert>
-    )
-  }
-
-  if (!membersQuery.data) {
-    return (
-      <div
-        className="flex flex-col gap-3"
-        aria-busy
-        aria-label="Načítám členy a žádosti"
-      >
-        {[0, 1, 2].map((i) => (
-          <div
-            key={i}
-            className="flex items-center gap-3 py-3"
-          >
-            <Skeleton className="size-10 rounded-full" />
-            <Skeleton className="h-4 w-1/3" />
-          </div>
-        ))}
-      </div>
-    )
-  }
+  group,
+  viewerId,
+  onDeactivated,
+}: {
+  group: GroupDetail
+  viewerId: string
+  onDeactivated: () => void
+}) {
+  const membersQuery = useQuery(groupMembersQueryOptions(group.id))
+  const members = membersQuery.data?.members
+  const transfer = useAdminTransfer(group.id, members ?? [])
 
   return (
-    <GroupLists
-      groupId={groupId}
-      requests={membersQuery.data.requests}
-      members={membersQuery.data.members}
-      blocked={membersQuery.data.blocked}
-      aloneNextStep={aloneNextStep}
-      isRecruitingPaused={isRecruitingPaused}
-    />
+    <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] md:grid-rows-[auto_1fr] md:gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:gap-x-12">
+      <GroupQuickActions
+        group={group}
+        viewerId={viewerId}
+        memberCount={members?.length ?? group.memberCount}
+        className="md:col-start-2 md:row-start-1"
+      />
+      <div className="md:col-start-1 md:row-span-2 md:row-start-1">
+        {membersQuery.error ? (
+          <Alert variant="destructive">
+            <AlertTitle>Členy a žádosti se nepodařilo načíst</AlertTitle>
+            <AlertDescription className="flex items-center justify-between gap-3">
+              <span>Zkontroluj připojení a zkus to znovu.</span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void membersQuery.refetch()}
+              >
+                <RefreshCw className="size-4" />
+                Zkusit znovu
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : membersQuery.data ? (
+          <GroupLists
+            group={group}
+            viewerId={viewerId}
+            requests={membersQuery.data.requests}
+            members={membersQuery.data.members}
+            blocked={membersQuery.data.blocked}
+            onTransfer={transfer.ask}
+          />
+        ) : (
+          <ListsSkeleton />
+        )}
+      </div>
+      <GroupSettings
+        group={group}
+        onTransfer={transfer.isPossible ? () => transfer.ask() : undefined}
+        onDeactivated={onDeactivated}
+        className="md:col-start-2 md:row-start-2"
+      />
+      {transfer.dialog}
+    </div>
   )
 }

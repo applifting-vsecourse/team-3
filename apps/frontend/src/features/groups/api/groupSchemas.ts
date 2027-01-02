@@ -37,7 +37,7 @@ export const groupSchema = z.object({
   imageKey: z.string().nullish(),
   // the signed-in viewer's own membership (QA-05): the card says „Jsi členem“, not „přidáš se“
   viewerMembership: membershipSchema.nullish(),
-  // „Nenabíráme nové členy“ (#606); an API from before it sends none
+  // „Nabíráme nové členy“ is off; an API from before it sends none
   recruitingPaused: z.boolean().optional(),
 })
 
@@ -61,6 +61,8 @@ const memberEntrySchema = z.object({
   // #346: an admin gets the full name of every member and applicant
   nickname: z.string(),
   fullName: z.string().nullable(),
+  /** The profile photo, null when they don't show it to the viewer. */
+  photoKey: z.string().nullish(),
   role: z.enum(["admin", "member"]),
   since: z.coerce.date(),
   /** The applicant's message to the admins (#175); null for a member. */

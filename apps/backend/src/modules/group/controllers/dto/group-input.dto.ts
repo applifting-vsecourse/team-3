@@ -117,7 +117,7 @@ export class UpdateGroupDto {
 
   @ApiPropertyOptional({
     description:
-      '„Nenabíráme nové členy“ (#606): the group leaves the list and takes nobody new; waiting requests stay',
+      '„Nabíráme nové členy“ is off (#606): the group leaves the list and takes nobody new; waiting requests stay',
   })
   @ValidateIf(isPresent)
   @IsBoolean()
