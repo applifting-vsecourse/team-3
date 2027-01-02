@@ -24,8 +24,8 @@ type PublicTab = "o-mne" | "akce" | "hodnoceni"
  * /uzivatele/:userId (#179, N46): who someone is in the band — the name, between friends the
  * friendship's icon beside it (`bandAction`) — and three tabs on its edge: O mně (what they
  * wrote, their interests), Akce (Kam jde; the visited and the organised events, two columns on
- * desktop) and Hodnocení (as a participant and as an organizer). Any other friendship state
- * (#307, Figma B-07 · Stavy) is a block on top of every tab.
+ * desktop) and Hodnocení (as a participant and as an organizer). A friendship request that waits
+ * for the viewer is a card on top of every tab.
  */
 export function PublicProfileView({
   profile,
@@ -36,6 +36,7 @@ export function PublicProfileView({
   renderOrganizedEvent,
   blockAction,
   bandAction,
+  friendRequest,
   renderUpcomingEvent,
   inviteWall,
   report,
@@ -52,6 +53,8 @@ export function PublicProfileView({
   blockAction?: ReactNode
   /** Beside the name in the band: the friendship's icon with its menu (N46), from the friends feature. */
   bandAction?: ReactNode
+  /** Their request that waits for the viewer, on top of every tab; the route decides. */
+  friendRequest?: ReactNode
   /** An event of Kam jde as its card, from the events feature. */
   renderUpcomingEvent: (event: PublicUpcomingEvent) => ReactNode
   /**
@@ -86,9 +89,13 @@ export function PublicProfileView({
     return <PublicProfileError onRetry={onRetry} />
   }
 
-  // the invite's wall or the superadmin's block, on top of whichever tab is open
-  const notice =
-    inviteWall ?? (blockAction ? <div className="lg:max-w-105">{blockAction}</div> : null)
+  // what stands on top of whichever tab is open
+  const notice = (
+    <>
+      {friendRequest}
+      {inviteWall ?? (blockAction ? <div className="lg:max-w-105">{blockAction}</div> : null)}
+    </>
+  )
   const tabPanel = cn(PAGE_WITH_NAV, "gap-12")
 
   return (

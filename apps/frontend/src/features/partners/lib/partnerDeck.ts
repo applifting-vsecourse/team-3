@@ -1,4 +1,5 @@
 import { mutualFriendsLabel, sharedEventsLabel } from "@/lib/commonGround"
+import { plural } from "@/lib/plural"
 
 import type { Partner } from "@/features/partners/api/partnersSchemas"
 
@@ -96,9 +97,6 @@ export function distanceLabel(bandKm: number): string {
   if (bandKm >= 50) return "do 50 km"
   return `asi ${bandKm} km`
 }
-
-const plural = (count: number, one: string, few: string, many: string) =>
-  count === 1 ? one : count >= 2 && count <= 4 ? few : many
 
 /** „2 společné zájmy“ */
 export function sharedInterestsLabel(count: number): string {

@@ -19,13 +19,16 @@ import { CardSave } from "@/features/events/components/card/CardSave"
 import { EventCard } from "@/features/events/components/card/EventCard"
 import { PastEventCard } from "@/features/events/components/card/PastEventCard"
 import { FriendshipAction } from "@/features/friends/components/FriendshipAction"
+import { useRequestDecision } from "@/features/friends/hooks/useRequestDecision"
 import { inviterQueryOptions } from "@/features/invites/api/invitesQueryOptions"
 import { InviteProfileWall } from "@/features/invites/components/InviteProfileWall"
 import { isInviteCode } from "@/features/invites/lib/invite"
 import { notificationKeys } from "@/features/notifications/api/notificationsQueryOptions"
+import { profileQueryOptions } from "@/features/profile/api/profileQueryOptions"
 import { ReportDialog } from "@/features/reports/components/ReportDialog"
 import { canReportRating, canReportUser } from "@/features/reports/lib/canReport"
 import { publicProfileQueryOptions, publicUserKeys } from "@/features/users/api/publicProfile"
+import { FriendRequestCard } from "@/features/users/components/FriendRequestCard"
 import { PublicProfileView } from "@/features/users/components/PublicProfileView"
 
 const publicUserSearchSchema = z.object({
@@ -36,6 +39,8 @@ const publicUserSearchSchema = z.object({
 export const Route = createFileRoute("/uzivatele/$userId")({
   component: PublicUserPage,
   validateSearch: publicUserSearchSchema,
+  // another person is another page: no open tab, no decision on its way comes along
+  remountDeps: ({ params }) => params,
 })
 
 function PublicUserPage() {
@@ -74,13 +79,10 @@ function PublicUserPage() {
   const navigate = Route.useNavigate()
   const canBlock = isSuperadmin(session.user) && viewerId !== userId
   // N46, #596 › Přátelé: the friendship is an icon beside the name; „Nahlásit uživatele“ goes in
-  // its menu whenever it has one (a request either way, friends), else stays at the bottom
+  // its menu whenever it has one (my request waits, friends), else stays at the bottom
   const canReport = canReportUser(userId, session.user)
   const isReportInMenu =
-    canReport &&
-    (profile?.friendship === "friends" ||
-      profile?.friendship === "outgoing" ||
-      profile?.friendship === "incoming")
+    canReport && (profile?.friendship === "friends" || profile?.friendship === "outgoing")
   const [isReportOpen, setIsReportOpen] = useState(false)
   const friendshipIcon = useRef<HTMLButtonElement>(null)
   const refreshFriendship = () =>
@@ -90,6 +92,20 @@ function PublicUserPage() {
       // a decided request takes its upozornění along (#430)
       queryClient.invalidateQueries({ queryKey: notificationKeys.all() }),
     ])
+  const isRequestWaiting = profile?.friendship === "incoming"
+  // what we share needs the viewer's own interests; waited for, so the buttons never jump. Loaded
+  // before a request waits: one that comes meanwhile must not put the page back to loading
+  const own = useQuery({
+    ...profileQueryOptions(viewerId ?? ""),
+    enabled: viewerId !== null && viewerId !== userId,
+  })
+  const decision = useRequestDecision({
+    userId,
+    name: profile?.nickname ?? "",
+    state: profile?.friendship,
+    onChanged: refreshFriendship,
+    nextFocusRef: friendshipIcon,
+  })
   return (
     <>
       <Seo title={profile?.nickname ?? "Profil uživatele"} />
@@ -98,7 +114,7 @@ function PublicUserPage() {
       <main className="flex flex-1 flex-col">
         <PublicProfileView
           profile={profile}
-          isLoading={session.isPending || query.isPending}
+          isLoading={session.isPending || query.isPending || (isRequestWaiting && own.isPending)}
           isNotFound={isNotFound}
           error={query.error ?? undefined}
           onRetry={() => void query.refetch()}
@@ -138,6 +154,15 @@ function PublicUserPage() {
                   />
                 ) : null}
               </>
+            ) : null
+          }
+          friendRequest={
+            profile && isRequestWaiting ? (
+              <FriendRequestCard
+                profile={profile}
+                viewer={own.data}
+                decision={decision}
+              />
             ) : null
           }
           blockAction={

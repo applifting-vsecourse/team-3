@@ -20,7 +20,11 @@ export function PublicProfileBand({
 }) {
   const fullName =
     profile.fullName && profile.fullName !== profile.nickname ? profile.fullName : null
-  const commonGround = commonGroundLine(profile.mutualFriendsCount, profile.sharedEventsCount)
+  // while their request waits, the card under the band says it, in big numbers
+  const commonGround =
+    profile.friendship === "incoming"
+      ? null
+      : commonGroundLine(profile.mutualFriendsCount, profile.sharedEventsCount)
   return (
     <PageBand
       title={<span className="break-words">{profile.nickname}</span>}

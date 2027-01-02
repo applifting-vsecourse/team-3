@@ -437,9 +437,19 @@ export const composeEventMessage = (
 });
 
 /**
- * Friends (#307, #86): a request leads to the requests waiting for the
- * user, an acceptance to the new friend's profile. The first line is the
- * upozornění in the centre, word for word.
+ * The profile with the card of a waiting request, by way of the sign-in: the profile is public, so
+ * a signed-out recipient would see it without the request. Who is signed in goes straight on.
+ */
+const friendRequestUrl = (personId: string, frontendUrl: string): string => {
+  const url = new URL('/login', frontendUrl);
+  url.searchParams.set('from', `/uzivatele/${encodeURIComponent(personId)}`);
+  return url.toString();
+};
+
+/**
+ * Friends (#307, #86): both lead to the person's profile, where a waiting
+ * request has its card with the decision. The first line is the upozornění in
+ * the centre, word for word.
  */
 export const composeFriendMessage = (
   notification: FriendNotification,
@@ -462,10 +472,7 @@ export const composeFriendMessage = (
             quote: null,
             action: {
               label: 'Zobrazit žádost',
-              url: new URL(
-                '/profil/pratele?tab=zadosti',
-                frontendUrl,
-              ).toString(),
+              url: friendRequestUrl(person.id, frontendUrl),
             },
           },
         }
@@ -506,7 +513,7 @@ export const inviteJoinedText = (
 
 /**
  * Somebody signed up through the inviter's link (#406): it leads to their profile, where a
- * waiting request has „Přijmout žádost“ and „Odmítnout“ (#554) — the inviter sees who it is
+ * waiting request has „Přijmout“ and „Odmítnout“ (#554) — the inviter sees who it is
  * before deciding. Without a request it offers no „add“: they decided (brief §4).
  */
 const composeInviteJoinedMessage = (
@@ -539,13 +546,19 @@ const composeInviteJoinedMessage = (
     ],
     details: [],
     quote: null,
-    action: {
-      label: friendship === 'requested' ? 'Zobrazit žádost' : 'Zobrazit profil',
-      url: new URL(
-        `/uzivatele/${encodeURIComponent(person.id)}`,
-        frontendUrl,
-      ).toString(),
-    },
+    action:
+      friendship === 'requested'
+        ? {
+            label: 'Zobrazit žádost',
+            url: friendRequestUrl(person.id, frontendUrl),
+          }
+        : {
+            label: 'Zobrazit profil',
+            url: new URL(
+              `/uzivatele/${encodeURIComponent(person.id)}`,
+              frontendUrl,
+            ).toString(),
+          },
   },
 });
 
