@@ -34,6 +34,12 @@ import {
   type PromotionRefusal,
 } from '@/modules/premium/domain/promotion';
 import {
+  STARTER_MEMBERS_ONLY_EVENTS,
+  STARTER_PROMOTIONS,
+  STARTER_TOPPINGS,
+  starterMembersOnlyLeft,
+} from '@/modules/premium/domain/starter';
+import {
   TOPPING_DAYS,
   toppingBalance,
   toppingEndsAt,
@@ -62,8 +68,10 @@ export type PremiumStatus = {
   plan: Plan;
   plusValidUntil: Date | null;
   toppings: ToppingBalance & { refillsAt: Date | null };
-  /** Promotions (#104): 1 a month in Plus, bought ones never expire. */
+  /** Promotions (#104): 1 a month in Plus, starter and bought ones never expire. */
   promotions: ToppingBalance & { refillsAt: Date | null };
+  /** Members-only events left without Plus; the same number while Plus runs and after it. */
+  starterMembersOnlyLeft: number;
 };
 
 export type PaymentView = {
@@ -117,6 +125,13 @@ const paymentNotFound = (): HttpException =>
   new NotFoundException({
     code: 'PAYMENT_NOT_FOUND',
     message: 'Platba neexistuje.',
+  });
+
+const creditSourceChanged = (): ConflictException =>
+  new ConflictException({
+    code: 'CREDIT_SOURCE_CHANGED',
+    message:
+      'Zůstatek se změnil. Nic se neodečetlo. Zkontroluj, co se použije, a potvrď znovu.',
   });
 
 /** Refusals of the topping, in Czech for the dialog (DESIGN.md › Copy: tykání). */
@@ -212,8 +227,7 @@ const CARD_MESSAGES: Record<CardRefusal, string> = {
   INVALID_EXPIRY: 'Platnost zadej jako MM/RR.',
   CARD_EXPIRED: 'Karta už neplatí.',
   INVALID_CVC: 'CVC má 3 nebo 4 číslice.',
-  TEST_CARD_ONLY:
-    'Platba je jen simulovaná: projde testovací karta 4242 4242 4242 4242.',
+  TEST_CARD_ONLY: 'Testovací platba: projde jen karta 4242 4242 4242 4242.',
   CARD_DECLINED: 'Banka platbu zamítla. Zkus jinou kartu.',
 };
 
@@ -267,6 +281,9 @@ export class PremiumService {
     promotionDays: number;
     promotionRadiusKm: number;
     promotionAudienceCap: number;
+    starterToppings: number;
+    starterPromotions: number;
+    starterMembersOnlyEvents: number;
     friendRequestsPerDay: Record<Plan, number>;
   } {
     return {
@@ -277,6 +294,9 @@ export class PremiumService {
       promotionDays: PROMOTION_DAYS,
       promotionRadiusKm: PROMOTION_RADIUS_KM,
       promotionAudienceCap: PROMOTION_AUDIENCE_CAP,
+      starterToppings: STARTER_TOPPINGS,
+      starterPromotions: STARTER_PROMOTIONS,
+      starterMembersOnlyEvents: STARTER_MEMBERS_ONLY_EVENTS,
       friendRequestsPerDay: {
         // /api/plans exists only with the paid plans on: Free's deck quota, Plus's spam limit
         free: deckRequestQuota('free', true) ?? dailyRequestLimit('free'),
@@ -297,11 +317,13 @@ export class PremiumService {
 
   /** Můj profil: the plan, the toppings left and when they refill. */
   async status(userId: string, now: Date = new Date()): Promise<PremiumStatus> {
-    const [plusValidUntil, counts, promotionCounts] = await Promise.all([
-      this.repository.plusValidUntil(userId),
-      this.repository.toppingCounts(userId, now),
-      this.repository.promotionCounts(userId, now),
-    ]);
+    const [plusValidUntil, counts, promotionCounts, membersOnlyUsed] =
+      await Promise.all([
+        this.repository.plusValidUntil(userId),
+        this.repository.toppingCounts(userId, now),
+        this.repository.promotionCounts(userId, now),
+        this.repository.starterMembersOnlyUsed(userId),
+      ]);
     const plan = planOf(plusValidUntil, now, this.isEnabled);
     const refillsAt = nextRefillAt(plan, plusValidUntil, now);
     return {
@@ -313,6 +335,7 @@ export class PremiumService {
         ...promotionBalance({ plan, ...promotionCounts }),
         refillsAt,
       },
+      starterMembersOnlyLeft: starterMembersOnlyLeft(membersOnlyUsed),
     };
   }
 
@@ -437,6 +460,7 @@ export class PremiumService {
   async topEvent(
     userId: string,
     eventId: string,
+    expectedSource?: ToppingSource,
     now: Date = new Date(),
   ): Promise<Topped> {
     const result = await this.repository.topEvent(
@@ -444,9 +468,12 @@ export class PremiumService {
       userId,
       now,
       this.isEnabled,
+      expectedSource,
     );
     if (!result.ok) {
       if (result.refusal === 'NOT_FOUND') throw eventNotFound();
+      if (result.refusal === 'CREDIT_SOURCE_CHANGED')
+        throw creditSourceChanged();
       throw toppingRefused(result.refusal);
     }
     const status = await this.status(userId, now);
@@ -492,6 +519,7 @@ export class PremiumService {
   async promoteEvent(
     userId: string,
     eventId: string,
+    expectedSource?: ToppingSource,
     now: Date = new Date(),
   ): Promise<Promoted> {
     const result = await this.repository.promoteEvent(
@@ -499,9 +527,12 @@ export class PremiumService {
       userId,
       now,
       this.isEnabled,
+      expectedSource,
     );
     if (!result.ok) {
       if (result.refusal === 'NOT_FOUND') throw eventNotFound();
+      if (result.refusal === 'CREDIT_SOURCE_CHANGED')
+        throw creditSourceChanged();
       throw promotionRefused(result.refusal);
     }
     this.promotionNotifications.schedule();

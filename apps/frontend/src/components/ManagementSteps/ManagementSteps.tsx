@@ -6,17 +6,17 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
 type ManagementStepsProps = {
-  /** What happens next, in order — from the event's or the group's own rules. */
+  /** What happens next, in order — from the event's own rules. */
   steps: string[]
   /**
    * The page to invite to, offered to copy on desktop („Odkaz na akci“); a phone shares it
    * from the next step's button, whose share sheet copies it too.
    */
-  link?: { path: string; title: string; label: string }
+  link: { path: string; title: string; label: string }
 }
 
 /**
- * The next step of an empty management list (Figma D-03d – nikdo nejde, D-07d – jen ty; #371):
+ * The next step of an empty management list (nobody is going yet):
  * the link to copy and „Jak to půjde dál“, instead of one sentence and an empty column.
  */
 export function ManagementSteps({ steps, link }: ManagementStepsProps) {
@@ -24,25 +24,23 @@ export function ManagementSteps({ steps, link }: ManagementStepsProps) {
   const headingId = useId()
   return (
     <div className="flex flex-col gap-6">
-      {link ? (
-        <div className="hidden flex-wrap items-end gap-3 md:flex">
-          <div className="flex min-w-48 flex-1 flex-col gap-2">
-            <Label htmlFor={linkId}>{link.label}</Label>
-            <Input
-              id={linkId}
-              readOnly
-              value={absoluteLink(link.path)}
-              onFocus={(event) => event.currentTarget.select()}
-            />
-          </div>
-          <ShareLinkButton
-            path={link.path}
-            title={link.title}
-            label="Kopírovat odkaz"
-            icon={Copy}
+      <div className="hidden flex-wrap items-end gap-3 md:flex">
+        <div className="flex min-w-48 flex-1 flex-col gap-2">
+          <Label htmlFor={linkId}>{link.label}</Label>
+          <Input
+            id={linkId}
+            readOnly
+            value={absoluteLink(link.path)}
+            onFocus={(event) => event.currentTarget.select()}
           />
         </div>
-      ) : null}
+        <ShareLinkButton
+          path={link.path}
+          title={link.title}
+          label="Kopírovat odkaz"
+          icon={Copy}
+        />
+      </div>
       <section
         aria-labelledby={headingId}
         className="flex flex-col gap-4"

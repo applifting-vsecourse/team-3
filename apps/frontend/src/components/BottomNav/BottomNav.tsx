@@ -28,7 +28,7 @@ export function BottomNav({ isSignedIn, isSessionPending, signInFrom }: BottomNa
   return (
     <nav
       aria-label="Hlavní navigace"
-      className="fixed inset-x-0 bottom-0 z-40 flex h-16 on-hero px-2 pt-2 pb-2.5 md:hidden"
+      className="pointer-events-auto fixed inset-x-0 bottom-0 z-40 flex h-16 on-hero px-2 pt-2 pb-2.5 md:hidden"
     >
       <BottomNavLink
         to={ROUTES.events}

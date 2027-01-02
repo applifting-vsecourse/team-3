@@ -741,7 +741,7 @@ describe("EventForm", () => {
       // D-01d: Začátek | Konec, then Minimum | Maximum, all in the left column
       at(screen.getByLabelText("Začátek *"), 167, 976)
       at(screen.getByLabelText("Konec"), 575, 976)
-      at(screen.getByLabelText("Minimum"), 167, 1165)
+      at(screen.getByLabelText("Minimum *"), 167, 1165)
       at(screen.getByLabelText("Maximum"), 575, 1165)
       const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView")
 
@@ -811,7 +811,7 @@ describe("EventForm", () => {
   it("a negative count says what is allowed, a decimal that it must be whole", async () => {
     renderForm()
 
-    await userEvent.type(screen.getByLabelText("Minimum"), "-1")
+    await userEvent.type(screen.getByLabelText("Minimum *"), "-1")
     await userEvent.type(screen.getByLabelText("Maximum"), "1.5")
     await submit()
     expect(await screen.findByText("Minimum musí být aspoň 1")).toBeInTheDocument()
@@ -913,13 +913,13 @@ describe("EventForm", () => {
       initialValues: { startsAt: new Date(Date.now() - 86_400_000).toISOString() },
     })
 
-    await userEvent.type(screen.getByLabelText("Minimum"), "0")
+    await userEvent.type(screen.getByLabelText("Minimum *"), "0")
     await userEvent.type(screen.getByLabelText("Maximum"), "0")
     await submit()
     expect(await screen.findByText("Minimum musí být aspoň 1")).toBeInTheDocument()
 
-    await userEvent.clear(screen.getByLabelText("Minimum"))
-    await userEvent.type(screen.getByLabelText("Minimum"), "6")
+    await userEvent.clear(screen.getByLabelText("Minimum *"))
+    await userEvent.type(screen.getByLabelText("Minimum *"), "6")
     await userEvent.clear(screen.getByLabelText("Maximum"))
     await userEvent.type(screen.getByLabelText("Maximum"), "4")
     await submit()
@@ -954,7 +954,7 @@ describe("EventForm", () => {
     await userEvent.type(screen.getByLabelText("Název akce *"), "Grilovačka")
     await userEvent.click(screen.getByRole("button", { name: "Umístit špendlík do středu mapy" }))
     await userEvent.type(screen.getByLabelText("Adresa *"), "Stromovka")
-    await userEvent.type(screen.getByLabelText("Minimum"), "3")
+    await userEvent.type(screen.getByLabelText("Minimum *"), "3")
     expect(screen.getByLabelText("Maximum")).toHaveAttribute("placeholder", "bez omezení")
     await submit()
 
@@ -981,7 +981,7 @@ describe("EventForm", () => {
     await userEvent.type(screen.getByLabelText("Adresa *"), "Herna Karlín, Křižíkova 52, Praha 8")
     expect(screen.getByRole("button", { name: /Datum/ })).toHaveTextContent(/\d+\.\s\d+\.\s\d{4}/)
     await userEvent.type(screen.getByLabelText("Konec"), "23:45")
-    await userEvent.type(screen.getByLabelText("Minimum"), "3")
+    await userEvent.type(screen.getByLabelText("Minimum *"), "3")
     await userEvent.type(screen.getByLabelText("Maximum"), "6")
     await userEvent.click(screen.getByRole("radio", { name: /Schvaluji přihlášky/ }))
     await submit()
@@ -1025,7 +1025,7 @@ describe("EventForm", () => {
     // the map looks at the chosen town; its middle is the place
     await userEvent.click(screen.getByRole("button", { name: "Umístit špendlík do středu mapy" }))
     await userEvent.type(screen.getByLabelText("Adresa *"), "Městský stadion")
-    await userEvent.type(screen.getByLabelText("Minimum"), "6")
+    await userEvent.type(screen.getByLabelText("Minimum *"), "6")
     await userEvent.type(screen.getByLabelText("Maximum"), "30")
     await submit()
 
@@ -1198,7 +1198,7 @@ describe("EventForm", () => {
     }
     const fillTheRest = async () => {
       await userEvent.type(screen.getByLabelText("Název akce *"), "Deskovky po práci")
-      await userEvent.type(screen.getByLabelText("Minimum"), "3")
+      await userEvent.type(screen.getByLabelText("Minimum *"), "3")
       await userEvent.type(screen.getByLabelText("Maximum"), "6")
     }
     const addressField = () => screen.getByRole("combobox", { name: "Adresa *" })
@@ -1486,7 +1486,7 @@ describe("EventForm", () => {
       await userEvent.type(screen.getByLabelText("Název akce *"), "Středeční deskovky")
       await userEvent.click(screen.getByRole("button", { name: "Umístit špendlík do středu mapy" }))
       await userEvent.type(screen.getByLabelText("Adresa *"), "Herna Karlín, Křižíkova 52, Praha 8")
-      await userEvent.type(screen.getByLabelText("Minimum"), "3")
+      await userEvent.type(screen.getByLabelText("Minimum *"), "3")
       await userEvent.type(screen.getByLabelText("Maximum"), "6")
       await userEvent.click(screen.getByRole("radio", { name: /Jen pro členy skupiny/ }))
       await submit()
@@ -1535,14 +1535,36 @@ describe("EventForm", () => {
       await userEvent.type(screen.getByLabelText("Název akce *"), "Středeční deskovky")
       await userEvent.click(screen.getByRole("button", { name: "Umístit špendlík do středu mapy" }))
       await userEvent.type(screen.getByLabelText("Adresa *"), "Herna Karlín, Křižíkova 52, Praha 8")
-      await userEvent.type(screen.getByLabelText("Minimum"), "3")
+      await userEvent.type(screen.getByLabelText("Minimum *"), "3")
       await userEvent.click(screen.getByRole("radio", { name: /Jen pro členy skupiny/ }))
       await submit()
 
       expect(
-        await screen.findByText("Akce jen pro členy jde založit s tarifem Plus"),
+        await screen.findByText(
+          "Všechny akce jen pro členy zdarma už máš založené. Další jde založit s tarifem Plus.",
+        ),
       ).toBeInTheDocument()
       expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it("free members-only events left: how many also with „Veřejná“ picked, nothing locked", async () => {
+      await renderWithRouter(
+        <QueryClientProvider client={new QueryClient()}>
+          <EventForm
+            catalog={catalog}
+            isSubmitting={false}
+            onSubmit={vi.fn()}
+            group={group}
+            membersOnlyNote="Zbývají ti 3 akce."
+            initialValues={{ visibility: "public" }}
+          />
+        </QueryClientProvider>,
+      )
+
+      expect(screen.getByRole("radio", { name: /Veřejná/ })).toBeChecked()
+      expect(screen.getByText("Zbývají ti 3 akce.")).toBeVisible()
+      expect(screen.queryByRole("radio", { name: /· Plus/ })).not.toBeInTheDocument()
+      expect(screen.getByRole("link", { name: "Co obsahuje Plus" })).toBeInTheDocument()
     })
 
     it("the route's Plus dialog takes the link's place, also once unlocked (PO 7. 12.)", async () => {

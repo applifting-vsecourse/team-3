@@ -65,13 +65,16 @@ const renderRunning = () => renderWithRouter(withQueryClient(<Running />))
 beforeEach(() => api.get.mockReset())
 
 describe("RunningGroups – Moje › Skupiny › Spravuju (Figma C-05, #304)", () => {
-  it("the strip sums up the requests, the card says how many wait and opens the management", async () => {
+  it("what waits stands on top and leads to the management, as the card below does", async () => {
     respond(petra)
     await renderRunning()
 
-    const strip = await screen.findByRole("status")
-    expect(within(strip).getByText("1 žádost o členství čeká na schválení")).toBeInTheDocument()
-    expect(within(strip).getByText("Volejbal Praha 7 – po práci (1)")).toBeInTheDocument()
+    const attention = await screen.findByRole("region", { name: "Vyžaduje pozornost" })
+    expect(
+      within(attention).getByRole("link", {
+        name: "Volejbal Praha 7 – po práci, 1 žádost o členství čeká",
+      }),
+    ).toHaveAttribute("href", "/skupiny/g-volejbal/sprava")
 
     const running = screen.getByRole("region", { name: "Spravuju (1)" })
     expect(within(running).getByText("Běh · Praha 7 · 1 žádost čeká")).toBeInTheDocument()
@@ -82,22 +85,19 @@ describe("RunningGroups – Moje › Skupiny › Spravuju (Figma C-05, #304)", (
     expect(screen.queryByText("Běžci ze Stromovky")).not.toBeInTheDocument()
   })
 
-  it("no strip when nothing waits; the card shows its members", async () => {
+  it("nothing on top when nothing waits; the card shows its members", async () => {
     respond([{ ...petra[2]!, pendingRequests: 0 }])
     await renderRunning()
 
     expect(await screen.findByText("Běh · Praha 7 · 6 členů")).toBeInTheDocument()
-    expect(screen.queryByRole("status")).not.toBeInTheDocument()
+    expect(screen.queryByText("Vyžaduje pozornost")).not.toBeInTheDocument()
   })
 
   it("empty: one sentence; „Založit skupinu“ is the page's", async () => {
     respond([petra[1]])
     await renderRunning()
 
-    expect(
-      await screen.findByText(
-        "Zatím nespravuješ žádnou skupinu. Založ ji a parta se bude potkávat pravidelně.",
-      ),
-    ).toBeInTheDocument()
+    expect(await screen.findByText("Zatím nespravuješ žádnou skupinu")).toBeInTheDocument()
+    expect(screen.getByText("Založ ji a parta se bude potkávat pravidelně.")).toBeInTheDocument()
   })
 })

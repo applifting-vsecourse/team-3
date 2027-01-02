@@ -86,8 +86,6 @@ export function ShareCarousel({ images, current, onCurrentChange }: ShareCarouse
           const index = Math.round(strip.scrollLeft / strip.clientWidth)
           if (index !== current && index >= 0 && index < count) onCurrentChange(index)
         }}
-        // vaul would take a sideways swipe for dragging the sheet
-        data-vaul-no-drag
         className="flex w-full snap-x snap-mandatory [scrollbar-width:none] overflow-x-auto overflow-y-hidden rounded-xl focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-scrollbar]:hidden"
       >
         {images.map((image, index) => (
@@ -142,7 +140,7 @@ export function ShareCarousel({ images, current, onCurrentChange }: ShareCarouse
             >
               <span
                 aria-hidden
-                className="size-2 rounded-full border border-control-border bg-transparent group-data-[state=on]:border-foreground group-data-[state=on]:bg-foreground"
+                className="size-2 rounded-full border border-control-border bg-transparent group-data-[state=on]:border-hero group-data-[state=on]:bg-hero"
               />
             </ToggleGroupItem>
           ))}

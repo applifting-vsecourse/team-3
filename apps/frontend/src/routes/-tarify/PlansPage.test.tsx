@@ -19,13 +19,17 @@ const plans = {
   promotionAudienceCap: 200,
   toppingDays: 3,
   friendRequestsPerDay: { free: 20, plus: 50 },
+  starterToppings: 3,
+  starterPromotions: 1,
+  starterMembersOnlyEvents: 3,
 }
 const answer = (body: unknown) => ({ json: () => Promise.resolve(body) })
 const freeStatus = {
   plan: "free",
   plusValidUntil: null,
-  toppings: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
-  promotions: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
+  toppings: { fromPlan: 0, starter: 0, purchased: 0, total: 0, refillsAt: null },
+  promotions: { fromPlan: 0, starter: 0, purchased: 0, total: 0, refillsAt: null },
+  starterMembersOnlyLeft: 0,
 }
 
 let status: unknown
@@ -58,10 +62,18 @@ describe("PlansPage (#354)", () => {
 
     const table = await screen.findByRole("table", { name: "Co obsahují tarify Free a Plus" })
     const topping = within(table).getByRole("row", {
-      name: /Topování akce \(3 dny první ve své lokalitě\)/,
+      name: /Topování akce \(mezi prvními ve své lokalitě až 3 dny, nejdéle do začátku akce\)/,
     })
-    expect(within(topping).getByText("Dokoupíš po 1 za 49 Kč")).toBeVisible()
+    expect(within(topping).getByText("Na začátek 3 zdarma, další za 49 Kč")).toBeVisible()
     expect(within(topping).getByText("3 každý měsíc v ceně, další za 49 Kč")).toBeVisible()
+    expect(
+      within(table).getByRole("row", {
+        name: /Promování akce .*až 3 dny, nejdéle do začátku akce/,
+      }),
+    ).toBeVisible()
+    const membersOnly = within(table).getByRole("row", { name: /Akce skupiny jen pro členy/ })
+    expect(within(membersOnly).getByText("Na začátek 3 zdarma, další s Plus")).toBeVisible()
+    expect(within(membersOnly).getByText("Bez omezení")).toBeVisible()
     const partners = within(table).getByRole("row", { name: /Najdi parťáka/ })
     expect(within(partners).getByText("20")).toBeVisible()
     expect(within(partners).getByText("50")).toBeVisible()
@@ -74,6 +86,7 @@ describe("PlansPage (#354)", () => {
       "href",
       "/platba?produkt=plus",
     )
+    expect(screen.getByText(/Testovací platba, peníze se nestrhnou\./)).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Koupit 1 topování za 49\u00a0Kč" })).toHaveAttribute(
       "href",
       "/platba?produkt=topovani",
@@ -86,7 +99,18 @@ describe("PlansPage (#354)", () => {
 
     const questions = await screen.findByRole("region", { name: "Časté otázky" })
     expect(within(questions).getByText("Co topování udělá?")).toBeVisible()
-    expect(within(questions).getByText(/^Akce bude 3 dny první/)).toBeVisible()
+    expect(within(questions).getByText("Co dostanu zdarma na začátek?")).toBeVisible()
+    expect(
+      within(questions).getByText(
+        /^Každý účet jednou: 3 topování, 1 promování a 3 akce skupiny jen pro členy\./,
+      ),
+    ).toBeVisible()
+    expect(
+      within(questions).getByText(
+        /Promování se ti vrátí, pokud o něm ještě nikdo nedostal upozornění/,
+      ),
+    ).toBeVisible()
+    expect(within(questions).getByText(/^Akce bude 3 dny mezi prvními/)).toBeVisible()
     expect(
       within(questions).getByText(/^Prvního dne každého měsíce.*topování na 3, promování na 1\./),
     ).toBeVisible()

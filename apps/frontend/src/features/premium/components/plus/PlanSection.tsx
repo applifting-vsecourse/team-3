@@ -12,17 +12,19 @@ import {
 } from "@/features/premium/api/premiumQueryOptions"
 import type { PremiumStatus } from "@/features/premium/api/premiumSchemas"
 import {
+  balanceRefillSentence,
   formatPlanDay,
   PRODUCT_SEARCH,
   promotionsLeftLabel,
-  refillSentence,
   toppingsDetail,
   toppingsLeftLabel,
 } from "@/features/premium/lib/premiumCopy"
+import { membersOnlyLeftLabel } from "@/features/premium/lib/starterCopy"
 
 /**
- * „Tarif“ in Můj profil (#354, PO 29. 11.): the plan, how many toppings are left and when they
- * refill. A block separated by space, not a card (DESIGN.md › Layout), like „Najdi parťáka“.
+ * „Tarif“ in Můj profil (#354, PO 29. 11.): the plan, how many toppings, promotions and
+ * free members-only events are left, and when the plan's refill. A block separated by space, not
+ * a card (DESIGN.md › Layout), like „Najdi parťáka“.
  */
 export function PlanSection({ viewerId }: { viewerId: string }) {
   const status = useQuery(premiumStatusQueryOptions(viewerId))
@@ -69,8 +71,9 @@ export function PlanSummary({ status }: { status: PremiumStatus }) {
   const plans = useQuery(plansQueryOptions())
   const perMonth = plans.data?.plusToppingsPerMonth ?? 3
   const promotionsPerMonth = plans.data?.plusPromotionsPerMonth ?? 1
-  const { toppings } = status
+  const { toppings, promotions } = status
   const detail = toppingsDetail(toppings)
+  const promotionsDetail = toppingsDetail(promotions)
   const isPlus = status.plan === "plus" && status.plusValidUntil !== null
   return (
     <>
@@ -80,26 +83,26 @@ export function PlanSummary({ status }: { status: PremiumStatus }) {
       <p className="text-body">
         {toppingsLeftLabel(toppings.total)}
         {detail ? ` (${detail})` : ""}.
-        {toppings.refillsAt ? ` ${refillSentence(toppings.refillsAt, perMonth)}` : ""}
+        {toppings.refillsAt ? ` ${balanceRefillSentence("topování", toppings, perMonth)}` : ""}
         {isPlus && !toppings.refillsAt ? " Plus skončí dřív, než se topování doplní." : ""}
       </p>
-      {/* promotions (#104): with Plus even at 0, with when they refill; on Free only some */}
-      {isPlus || status.promotions.total > 0 ? (
-        <p className="text-body">
-          {promotionsLeftLabel(status.promotions.total)}.
-          {status.promotions.refillsAt
-            ? ` ${refillSentence(status.promotions.refillsAt, promotionsPerMonth)}`
-            : ""}
-          {isPlus && !status.promotions.refillsAt
-            ? " Plus skončí dřív, než se promování doplní."
-            : ""}
-        </p>
-      ) : null}
+      <p className="text-body">
+        {promotionsLeftLabel(promotions.total)}
+        {promotionsDetail ? ` (${promotionsDetail})` : ""}.
+        {promotions.refillsAt
+          ? ` ${balanceRefillSentence("promování", promotions, promotionsPerMonth)}`
+          : ""}
+        {isPlus && !promotions.refillsAt ? " Plus skončí dřív, než se promování doplní." : ""}
+      </p>
+      {/* with Plus they have no limit, so there is nothing to count */}
       {isPlus ? null : (
-        <p className="text-sm text-muted-foreground">
-          S Plus máš {perMonth} topování akcí a promování každý měsíc, akce skupiny jen pro členy a
-          víc lidí denně v Najdi parťáka.
-        </p>
+        <>
+          <p className="text-body">{membersOnlyLeftLabel(status.starterMembersOnlyLeft)}</p>
+          <p className="text-sm text-muted-foreground">
+            S Plus máš {perMonth} topování a {promotionsPerMonth} promování každý měsíc, akce
+            skupiny jen pro členy bez omezení a víc lidí denně v Najdi parťáka.
+          </p>
+        </>
       )}
       <div className="flex flex-wrap gap-3">
         {isPlus ? (

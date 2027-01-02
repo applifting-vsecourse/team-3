@@ -192,13 +192,19 @@ export class EventsController {
   })
   @ApiResponse({ status: 401, description: 'Not signed in' })
   @ApiResponse({
+    status: 402,
+    description:
+      'PLUS_REQUIRED: a members-only event, the free ones are used up and Plus does not run',
+  })
+  @ApiResponse({
     status: 403,
     description:
       'EMAIL_NOT_VERIFIED, USER_BLOCKED, or NOT_GROUP_ADMIN for a group event',
   })
   @ApiResponse({
     status: 409,
-    description: 'GROUP_INACTIVE: the group is deactivated',
+    description:
+      'GROUP_INACTIVE: the group is deactivated. CREDIT_SOURCE_CHANGED: Plus expired before publication. No free event was spent.',
   })
   async create(
     @Body() body: CreateEventDto,
@@ -230,6 +236,7 @@ export class EventsController {
       user.id,
       new Date(),
       body.notifyPastOf,
+      body.requirePlusForMembersOnly,
     );
     // the founder is the viewer: their own full name, nobody else's is in it yet
     return CreatedEventResponseDto.fromCreated(

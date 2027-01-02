@@ -6,11 +6,10 @@ import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
 
-import { ACTION_ROW_CLASS, ActionRowContent } from "@/components/ActionRow/ActionRow"
+import { FormDialog } from "@/components/FormDialog/FormDialog"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
-  Dialog,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -31,7 +30,6 @@ import {
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { subjectBodyErrorsOf } from "@/lib/subjectBodyErrors"
-import { cn } from "@/lib/utils"
 
 import {
   ANNOUNCEMENT_BODY_MAX_LENGTH,
@@ -43,6 +41,8 @@ import {
   announcementRecipientsLabel,
   remainingAnnouncementsLabel,
 } from "@/features/groups/lib/formatGroup"
+
+import { QUICK_ACTION_CLASS, QuickActionContent } from "./QuickAction"
 
 // Same rules as the API (CreateGroupAnnouncementDto), so the dialog says so before the server does.
 const schema = z.object({
@@ -73,11 +73,6 @@ type SendAnnouncementButtonProps = {
   viewerId: string
   /** Active members including admins (the group's memberCount). */
   memberCount: number
-  /** The management's next step makes it the primary button (#371). */
-  variant?: "default" | "outline"
-  /** Among the group's other actions: a row with its icon and arrow (N39). */
-  isRow?: boolean
-  className?: string
 }
 
 /**
@@ -91,9 +86,6 @@ export function SendAnnouncementButton({
   groupId,
   viewerId,
   memberCount,
-  variant = "outline",
-  isRow = false,
-  className,
 }: SendAnnouncementButtonProps) {
   const [isOpen, setIsOpen] = useState(false)
   const send = useSendAnnouncement(groupId)
@@ -110,8 +102,10 @@ export function SendAnnouncementButton({
   const [refusal, setRefusal] = useState<string | null>(null)
 
   return (
-    <Dialog
-      open={isOpen}
+    <FormDialog
+      isOpen={isOpen}
+      hasUnsavedText={form.formState.isDirty}
+      isSending={send.isPending}
       onOpenChange={(isNowOpen) => {
         setIsOpen(isNowOpen)
         if (!isNowOpen) {
@@ -121,24 +115,19 @@ export function SendAnnouncementButton({
       }}
     >
       <DialogTrigger asChild>
-        {isRow ? (
-          <Button
-            variant="ghost"
-            className={cn(ACTION_ROW_CLASS, className)}
-          >
-            <ActionRowContent icon={MessageSquareText}>Napsat členům</ActionRowContent>
-          </Button>
-        ) : (
-          <Button
-            variant={variant}
-            size="lg"
-            className={cn("h-11", className)}
-          >
-            Napsat členům
-          </Button>
-        )}
+        <Button
+          variant="ghost"
+          className={QUICK_ACTION_CLASS}
+          aria-label="Napsat členům"
+        >
+          <QuickActionContent
+            icon={MessageSquareText}
+            shortLabel="Napsat členům"
+            description="Zpráva přijde všem členům"
+          />
+        </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent shape="panel">
         <Form {...form}>
           <form
             noValidate
@@ -164,8 +153,7 @@ export function SendAnnouncementButton({
             })}
             className="flex flex-col gap-4"
           >
-            {/* Figma D-08: on a phone too the title is left-aligned and the buttons sit side by side */}
-            <DialogHeader className="text-left">
+            <DialogHeader>
               <DialogTitle>Napsat členům</DialogTitle>
               <DialogDescription>{announcementRecipientsLabel(memberCount)}</DialogDescription>
             </DialogHeader>
@@ -210,7 +198,7 @@ export function SendAnnouncementButton({
                 <AlertDescription>{refusal}</AlertDescription>
               </Alert>
             ) : null}
-            <DialogFooter className="flex-row justify-end">
+            <DialogFooter>
               <DialogClose asChild>
                 <Button
                   type="button"
@@ -234,6 +222,6 @@ export function SendAnnouncementButton({
           </form>
         </Form>
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   )
 }

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 
-import { DESKTOP_QUERY, useMediaQuery } from "@/hooks/useMediaQuery"
+import { useIsDesktopLayout } from "@/hooks/useIsDesktopLayout"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
 import type { SaveEventToggleProps } from "@/features/events/components/card/SaveEventToggle"
@@ -56,6 +56,8 @@ type EventDetailViewProps = {
    * ratings, in place of „Kdo jde“; only for who manages the event, the page builds it.
    */
   management?: ReactNode
+  /** Requests wait: a phone shows `management` right under the capacity. */
+  isManagementFirst?: boolean
   /**
    * „Podobné akce“ (#351, Figma A-05v/A-05vd): under „Pořádá“ (and the organizer's „Zrušit akci“,
    * which stays by the management), before „Nahlásit“, in the main column; the page builds it.
@@ -88,10 +90,11 @@ export function EventDetailView({
   viewerId,
   save,
   management,
+  isManagementFirst = false,
   isShareInAction = false,
   ...slots
 }: EventDetailViewProps) {
-  const isDesktop = useMediaQuery(DESKTOP_QUERY)
+  const isDesktop = useIsDesktopLayout()
 
   if (isNotFound || error || isLoading || !event) {
     return (
@@ -143,6 +146,7 @@ export function EventDetailView({
       save={save}
       isShareInAction={isShareInAction}
       isShareNudged={isShareNudged}
+      isManagementFirst={isManagementFirst}
       parts={{
         band: (
           <EventDetailBand

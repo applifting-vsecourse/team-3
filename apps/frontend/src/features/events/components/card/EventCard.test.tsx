@@ -141,7 +141,7 @@ describe("EventCard", () => {
       />,
     )
 
-    expect(screen.getByRole("article")).toHaveClass("ring-2", "ring-foreground", "border")
+    expect(screen.getByRole("article")).toHaveClass("ring-2", "ring-hero", "border")
   })
 
   it("the management's card leaves the occupancy to the big bar under it (D-03)", async () => {

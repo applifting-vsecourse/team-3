@@ -23,6 +23,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 const partner = (id: string, name: string, changes: Partial<Partner> = {}): Partner => ({
   id,
   nickname: name,
+  photoKey: null,
   distanceBandKm: 5,
   sharedInterests: [{ id: "a1", name: "Volejbal", slug: "volejbal" }],
   otherInterests: [{ id: "a2", name: "Šachy", slug: "sachy" }],
@@ -72,6 +73,25 @@ describe("Parťáci v okolí on the landing page (#474)", () => {
     expect(within(section).getByText("Lidi z okolí, které baví to co tebe.")).toBeInTheDocument()
     // the keyword highlighted, one per heading
     expect(within(section).getByText("v okolí")).toHaveClass("highlight-keyword")
+  })
+
+  it("a phone has one column that can shrink, so a long line of shared interests doesn't widen the page", async () => {
+    const [eva] = people
+    const names = ["Volejbal", "Turistika", "Deskové hry", "Jazykový tandem", "Lezení na stěně"]
+    api.get.mockReturnValue(
+      asJson({
+        isShown: true,
+        items: [
+          { ...eva, sharedInterests: names.map((name) => ({ id: name, name, slug: name })) },
+          ...people.slice(1),
+        ],
+      }),
+    )
+    await show()
+
+    // jsdom has no layout: `grid-cols-1` is minmax(0, 1fr), without it the column is as wide as
+    // the longest uncut line
+    expect(await screen.findByRole("list", { name: "Parťáci v okolí" })).toHaveClass("grid-cols-1")
   })
 
   it("no „Přidat“ and no cards: only rows", async () => {

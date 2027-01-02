@@ -7,6 +7,8 @@ import {
 } from '@/modules/group/domain/group';
 import { PersonResponseDto } from '@/modules/person/controllers/dto/person.response.dto';
 import { toPerson } from '@/modules/person/domain/person-name';
+import { RatingSummaryDto } from '@/modules/rating/controllers/dto/received-ratings.dto';
+import type { RatingSummary } from '@/modules/rating/domain/rating-summary';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 class GroupCategoryDto {
@@ -102,7 +104,7 @@ export class GroupResponseDto {
 
   @ApiProperty({
     description:
-      '„Nenabíráme nové členy“ (#606): not in the list, nobody new joins or asks',
+      '„Nabíráme nové členy“ is off (#606): not in the list, nobody new joins or asks',
   })
   recruitingPaused!: boolean;
 
@@ -131,6 +133,13 @@ export class GroupDetailResponseDto extends GroupResponseDto {
   @ApiProperty({ type: [GroupAdminDto] })
   admins!: GroupAdminDto[];
 
+  @ApiProperty({
+    type: RatingSummaryDto,
+    description:
+      'How participants rated the group as an organizer (#98): the average of all its events, members-only ones too, the same for every viewer; without deleted ratings and events a superadmin hid or deleted',
+  })
+  rating!: RatingSummaryDto;
+
   @ApiPropertyOptional({
     description:
       'When it was last saved; the edit form sends it back (QA-A434)',
@@ -151,6 +160,7 @@ export class GroupDetailResponseDto extends GroupResponseDto {
   static fromDetail(
     group: GroupDetail,
     close: ReadonlySet<string>,
+    rating: RatingSummary,
   ): GroupDetailResponseDto {
     return {
       ...GroupResponseDto.fromDomain(group),
@@ -158,6 +168,7 @@ export class GroupDetailResponseDto extends GroupResponseDto {
       status: group.status,
       // only who they are and where their profile is, whatever the domain carries
       admins: group.admins.map((admin) => toPerson(admin, close)),
+      rating: { average: rating.average, count: rating.count },
       updatedAt: group.updatedAt,
     };
   }

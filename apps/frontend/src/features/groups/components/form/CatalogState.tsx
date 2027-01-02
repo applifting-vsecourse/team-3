@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import { RefreshCw } from "lucide-react"
+import { Info, RefreshCw } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -24,7 +24,8 @@ export function CatalogState({
 }: CatalogStateProps) {
   if (queries.some(({ error }) => error instanceof HTTPError && error.response.status === 404)) {
     return (
-      <Alert>
+      <Alert variant="neutral">
+        <Info aria-hidden />
         <AlertTitle>Skupina není dostupná</AlertTitle>
         <AlertDescription>
           <span>

@@ -1,19 +1,14 @@
 import { useQuery } from "@tanstack/react-query"
 
 import { Button } from "@/components/ui/button"
-import {
-  DialogClose,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 
 import { plansQueryOptions } from "@/features/premium/api/premiumQueryOptions"
 import type { Product, ToppingState } from "@/features/premium/api/premiumSchemas"
 import {
   formatPrice,
   refillSentence,
+  TEST_PAYMENT,
   TOPPING_WHERE,
   toppingDaysLabel,
 } from "@/features/premium/lib/premiumCopy"
@@ -43,7 +38,7 @@ export function BuyTopping({
         <DialogDescription>
           {hasPlus
             ? `Tento měsíc máš všechna topování z Plus použitá.${state.toppings.refillsAt ? ` ${refillSentence(state.toppings.refillsAt, perMonth)}` : ""} Další můžeš dokoupit.`
-            : `Topovaná akce je ${plans.data ? `${toppingDaysLabel(plans.data.toppingDays)} ` : ""}první ${TOPPING_WHERE}, se štítkem „Topováno“. Plus má ${perMonth} topování každý měsíc, jedno jde dokoupit i bez něj.`}
+            : `Topovaná akce je ${plans.data ? `až ${toppingDaysLabel(plans.data.toppingDays)} ` : ""}${TOPPING_WHERE}, se štítkem „Topováno“. Plus má ${perMonth} topování každý měsíc, jedno jde dokoupit i bez něj.`}
         </DialogDescription>
       </DialogHeader>
       <div className="flex flex-col gap-3">
@@ -62,27 +57,15 @@ export function BuyTopping({
         >
           Koupit 1 topování{prices ? ` · ${formatPrice(prices.topping)}` : ""}
         </Button>
-        <p className="text-sm text-muted-foreground">
-          Platba je jen simulovaná, nic se neplatí.{" "}
-          <Button
-            variant="link"
-            className="h-auto p-0 font-medium text-foreground underline underline-offset-4"
-            onClick={onShowPlus}
-          >
-            Co obsahuje Plus
-          </Button>
-        </p>
+        <p className="text-sm text-muted-foreground">{TEST_PAYMENT}</p>
+        <Button
+          variant="link"
+          className="h-10 self-start p-0 underline"
+          onClick={onShowPlus}
+        >
+          Co obsahuje Plus
+        </Button>
       </div>
-      <DialogFooter>
-        <DialogClose asChild>
-          <Button
-            variant="ghost"
-            size="lg"
-          >
-            Zrušit
-          </Button>
-        </DialogClose>
-      </DialogFooter>
     </>
   )
 }

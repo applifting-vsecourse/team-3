@@ -6,10 +6,11 @@ import { useForm } from "react-hook-form"
 import { z } from "zod"
 
 import { ROUTES } from "@/app/routes"
+import { DESTRUCTIVE_TRIGGER_CLASS } from "@/components/DestructiveSection/DestructiveSection"
+import { FormDialog } from "@/components/FormDialog/FormDialog"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
-  Dialog,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -88,8 +89,11 @@ export function DeleteAccountDialog({ summary }: { summary: AccountSummary }) {
   })
 
   return (
-    <Dialog
-      open={isOpen}
+    <FormDialog
+      isOpen={isOpen}
+      // a password is no text worth asking about
+      hasUnsavedText={false}
+      isSending={remove.isPending}
       onOpenChange={(isNowOpen) => {
         setIsOpen(isNowOpen)
         if (!isNowOpen) {
@@ -99,16 +103,16 @@ export function DeleteAccountDialog({ summary }: { summary: AccountSummary }) {
       }}
     >
       <DialogTrigger asChild>
-        {/* red like the dialog's own button: it removes the account (Verča 5. 12., B-06d) */}
+        {/* quiet on the page: the filled red is the dialog's, which confirms it */}
         <Button
-          variant="destructive"
-          className="self-start"
+          variant="ghost"
+          className={DESTRUCTIVE_TRIGGER_CLASS}
         >
           <Trash2 />
           Smazat účet
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent shape="panel">
         <Form {...form}>
           <form
             noValidate
@@ -233,6 +237,6 @@ export function DeleteAccountDialog({ summary }: { summary: AccountSummary }) {
           </form>
         </Form>
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   )
 }

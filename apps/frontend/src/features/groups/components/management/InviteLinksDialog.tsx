@@ -36,10 +36,12 @@ export function InviteLinksDialog({
   groupId,
   isOpen,
   onClose,
+  onCloseAutoFocus,
 }: {
   groupId: string
   isOpen: boolean
   onClose: () => void
+  onCloseAutoFocus: (event: Event) => void
 }) {
   const create = useCreateGroupInviteLink(groupId)
   // kept apart from the mutation's data, which a new „Vytvořit další“ clears while it runs: the
@@ -55,11 +57,15 @@ export function InviteLinksDialog({
   return (
     <Dialog
       open={isOpen}
+      isSending={create.isPending}
       onOpenChange={(isNowOpen) => {
-        if (!isNowOpen && !create.isPending) close()
+        if (!isNowOpen) close()
       }}
     >
-      <DialogContent className="border-card-border">
+      <DialogContent
+        shape="panel"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         {link ? (
           <ReadyLink
             link={link}
@@ -160,7 +166,12 @@ function ReadyLink({
           {isCreating ? <Loader2 className="animate-spin" /> : null}
           Vytvořit další
         </Button>
-        <Button onClick={onDone}>Hotovo</Button>
+        <Button
+          disabled={isCreating}
+          onClick={onDone}
+        >
+          Hotovo
+        </Button>
       </DialogFooter>
     </>
   )

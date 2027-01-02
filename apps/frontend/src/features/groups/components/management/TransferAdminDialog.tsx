@@ -13,23 +13,26 @@ import {
 } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { useOpenerFocus } from "@/hooks/useOpenerFocus"
 
-type Candidate = { userId: string; name: string }
+export type TransferCandidate = { userId: string; name: string }
 
 type TransferAdminDialogProps = {
   /** The members who may take the group over (not the admins). */
-  candidates: Candidate[]
+  candidates: TransferCandidate[]
   isOpen: boolean
   onOpenChange: (open: boolean) => void
   /** The hand-over is on its way: no second confirmation, no closing. */
   isPending: boolean
-  onConfirm: (candidate: Candidate) => unknown
+  onConfirm: (candidate: TransferCandidate) => unknown
+  /** In place of the button it was opened with, when that one is gone by then. */
+  returnFocus?: () => void
 }
 
 /**
  * „Předat správcovství?“ (#466): handing the group over can't be taken back by the giver
- * (only the new admin can hand it back), so it asks first and says what follows. One entry
- * under the members (N39, N2): the dialog asks to whom — a lone member is picked already.
+ * (only the new admin can hand it back), so it asks first and says what follows. The
+ * dialog asks to whom — a lone member is picked already.
  */
 export function TransferAdminDialog({
   candidates,
@@ -37,7 +40,9 @@ export function TransferAdminDialog({
   onOpenChange,
   isPending,
   onConfirm,
+  returnFocus,
 }: TransferAdminDialogProps) {
+  const openerFocus = useOpenerFocus()
   const [pickedId, setPickedId] = useState<string | null>(null)
   const picked =
     candidates.length === 1
@@ -47,14 +52,20 @@ export function TransferAdminDialog({
   return (
     <Dialog
       open={isOpen}
+      isSending={isPending}
       onOpenChange={(isNowOpen) => {
-        // closing while it's on its way would hide whether it went through (review #262)
-        if (!isNowOpen && isPending) return
         if (!isNowOpen) setPickedId(null)
         onOpenChange(isNowOpen)
       }}
     >
-      <DialogContent>
+      <DialogContent
+        shape="panel"
+        onOpenAutoFocus={openerFocus.onOpenAutoFocus}
+        onCloseAutoFocus={(event) => {
+          openerFocus.onCloseAutoFocus(event)
+          returnFocus?.()
+        }}
+      >
         <DialogHeader>
           <DialogTitle>Předat správcovství?</DialogTitle>
           <DialogDescription>
@@ -66,7 +77,6 @@ export function TransferAdminDialog({
             aria-label="Komu předat správcovství"
             value={pickedId ?? ""}
             onValueChange={setPickedId}
-            className="max-h-72 overflow-y-auto"
           >
             {candidates.map((candidate) => (
               <div

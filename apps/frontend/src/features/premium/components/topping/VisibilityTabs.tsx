@@ -59,11 +59,15 @@ export function VisibilityTabs({
       onValueChange={(value) => setTab(value as VisibilityTab)}
       className="gap-4"
     >
-      <TabsList className="w-full">
+      {/* the dialog's „×“ sits at the end of this row, not over the tabs */}
+      <p className="pr-8 text-sm text-muted-foreground">Zviditelnit akci</p>
+      {/* the picked one dark, as „Měsíčně / Ročně“: the kit's grey on grey is 1.1:1 */}
+      <TabsList className="w-full rounded-full border border-control-border bg-card p-1 group-data-[orientation=horizontal]/tabs:h-auto">
         {tabs.map(({ value, label }) => (
           <TabsTrigger
             key={value}
             value={value}
+            className="h-10 rounded-full data-[state=active]:bg-hero data-[state=active]:font-semibold data-[state=active]:text-on-hero group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none"
           >
             {label}
           </TabsTrigger>

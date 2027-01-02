@@ -7,6 +7,7 @@ import type { GroupMembers } from '@/modules/group/domain/membership';
 import { GroupsService } from '@/modules/group/services/groups.service';
 import { peopleIds } from '@/modules/person/domain/person-name';
 import { PersonNameService } from '@/modules/person/services/person-name.service';
+import { PersonPhotoService } from '@/modules/person/services/person-photo.service';
 import { OptionalUser } from '@/shared/auth/decorators/optional-user.decorator';
 import { User } from '@/shared/auth/decorators/user.decorator';
 import { Identity } from '@/shared/auth/domain/identity';
@@ -76,18 +77,19 @@ export class GroupsController {
   constructor(
     private readonly groupsService: GroupsService,
     private readonly personNames: PersonNameService,
+    private readonly personPhotos: PersonPhotoService,
   ) {}
 
-  /** #346: the group page with its admins named as the viewer may see them. */
+  /** The group page with its admins named as the viewer may see them, and its rating. */
   private async detailResponse(
     group: GroupDetail,
     viewerId: string | null,
   ): Promise<GroupDetailResponseDto> {
-    const close = await this.personNames.closeTo(
-      viewerId,
-      peopleIds(group.admins),
-    );
-    return GroupDetailResponseDto.fromDetail(group, close);
+    const [close, rating] = await Promise.all([
+      this.personNames.closeTo(viewerId, peopleIds(group.admins)),
+      this.groupsService.getRating(group.id),
+    ]);
+    return GroupDetailResponseDto.fromDetail(group, close, rating);
   }
 
   /** #346: an admin sees the full names of the members and applicants. */
@@ -95,13 +97,16 @@ export class GroupsController {
     members: GroupMembers,
     viewerId: string,
   ): Promise<GroupMembersResponseDto> {
-    const close = await this.personNames.closeTo(
-      viewerId,
-      [...members.requests, ...members.members, ...members.blocked].map(
-        (entry) => entry.userId,
-      ),
-    );
-    return GroupMembersResponseDto.fromDomain(members, close);
+    const ids = [
+      ...members.requests,
+      ...members.members,
+      ...members.blocked,
+    ].map((entry) => entry.userId);
+    const [close, photos] = await Promise.all([
+      this.personNames.closeTo(viewerId, ids),
+      this.personPhotos.photosFor(viewerId, ids),
+    ]);
+    return GroupMembersResponseDto.fromDomain(members, close, photos);
   }
 
   private async announcementsResponse(

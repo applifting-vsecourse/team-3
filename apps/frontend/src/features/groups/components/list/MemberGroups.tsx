@@ -1,11 +1,11 @@
 import { Link } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
+import { EmptyState } from "@/components/EmptyState/EmptyState"
 import { Button } from "@/components/ui/button"
 
 import type { MyGroupsQuery } from "@/features/groups/hooks/useMyGroups"
 
-import { MyGroupsEmpty } from "./MyGroupsEmpty"
 import { MyGroupsError } from "./MyGroupsError"
 import { MyGroupsLoading } from "./MyGroupsLoading"
 import { MyGroupsSection } from "./MyGroupsSection"
@@ -25,33 +25,40 @@ export function MemberGroups({ groups: { sections, error, retry } }: { groups: M
       {pending.length + joined.length === 0 && running.length > 0 ? (
         // an admin is in their groups too, only not as a plain member: the truth, and where they
         // are (QA-A133)
-        <MyGroupsEmpty>
-          <p>
-            Jako člen tu nemáš žádnou skupinu. Ty, které spravuješ ({running.length}), najdeš ve
-            Spravuju.
-          </p>
-          <Button
-            asChild
-            variant="outline"
-          >
-            <Link
-              to={ROUTES.myGroups}
-              search={{ tab: "spravuju" }}
+        <EmptyState
+          title="Jako člen tu nemáš žádnou skupinu"
+          action={
+            <Button
+              asChild
+              variant="outline"
+              className="min-h-11"
             >
-              Spravuju
-            </Link>
-          </Button>
-        </MyGroupsEmpty>
+              <Link
+                to={ROUTES.myGroups}
+                search={{ tab: "spravuju" }}
+              >
+                Spravuju
+              </Link>
+            </Button>
+          }
+        >
+          Ty, které spravuješ ({running.length}), najdeš ve Spravuju.
+        </EmptyState>
       ) : pending.length + joined.length === 0 ? (
-        <MyGroupsEmpty>
-          <p>Zatím nejsi v žádné skupině. Najdi partu, se kterou se budete potkávat pravidelně.</p>
-          <Button
-            asChild
-            variant="outline"
-          >
-            <Link to={ROUTES.groups}>Projít všechny skupiny</Link>
-          </Button>
-        </MyGroupsEmpty>
+        <EmptyState
+          title="Zatím nejsi v žádné skupině"
+          action={
+            <Button
+              asChild
+              variant="outline"
+              className="min-h-11"
+            >
+              <Link to={ROUTES.groups}>Projít všechny skupiny</Link>
+            </Button>
+          }
+        >
+          Najdi partu, se kterou se budete potkávat pravidelně.
+        </EmptyState>
       ) : null}
       <MyGroupsSection
         title="Čeká na schválení"

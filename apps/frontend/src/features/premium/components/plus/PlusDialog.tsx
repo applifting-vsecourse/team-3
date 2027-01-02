@@ -1,8 +1,7 @@
-import { useRef, useState, type ReactNode } from "react"
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
 
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog"
 
-import { PURCHASE_DIALOG_CLASS } from "@/features/premium/components/payment/purchaseDialogClass"
 import {
   PurchaseSteps,
   type PurchaseStep,
@@ -18,6 +17,12 @@ type PlusDialogProps = {
   /** The control that opens it (a link-looking button where „Zobrazit tarify“ was). */
   trigger: ReactNode
   /**
+   * The page's own control that opened it, not the trigger (Najdi parťáka: „Přidat“ over the
+   * limit): the dialog is open while there is one, and closing it gives the focus back to it.
+   */
+  opener?: HTMLElement | null
+  onClose?: () => void
+  /**
    * The feature is unlocked (Plus just bought): the trigger goes, the dialog stays mounted, so an
    * open „Zaplaceno“ isn't torn away by the page changing under it.
    */
@@ -30,6 +35,8 @@ type PlusDialogProps = {
   onPaid?: () => void
   /** After paying, the way back to what was being done („Hledat dál“); it closes the dialog. */
   continueLabel?: string
+  /** Opened over a form: „Všechny tarify“ then opens beside it, so what is typed stays. */
+  isOverForm?: boolean
 }
 
 /**
@@ -43,21 +50,33 @@ export function PlusDialog({
   viewerId,
   context,
   trigger,
+  opener = null,
+  onClose,
   isTriggerHidden = false,
   onPaid,
   continueLabel,
+  isOverForm = false,
 }: PlusDialogProps) {
-  const [isOpen, setIsOpen] = useState(false)
+  const [isOpenHere, setIsOpenHere] = useState(false)
+  const isOpen = isOpenHere || opener !== null
   const [step, setStep] = useState<PurchaseStep>(FIRST_STEP)
   // read by a payment finishing later, whose callback holds the render it started in
   const isOpenNow = useRef(false)
-  const open = () => {
-    isOpenNow.current = true
-    setIsOpen(true)
+  const [hasPaid, setHasPaid] = useState(false)
+  const paidNote = useRef<HTMLSpanElement>(null)
+  // outlives `opener`: the focus moves only after the closing animation
+  const returnFocusTo = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    isOpenNow.current = isOpen
+    if (opener) returnFocusTo.current = opener
+  }, [isOpen, opener])
+  const openFromTrigger = () => {
+    returnFocusTo.current = null
+    setIsOpenHere(true)
   }
   const close = () => {
-    isOpenNow.current = false
-    setIsOpen(false)
+    setIsOpenHere(false)
+    onClose?.()
     if (step.kind === "paid") onPaid?.()
     setStep(FIRST_STEP)
   }
@@ -66,15 +85,34 @@ export function PlusDialog({
     if (!next) return close()
     // paid after the dialog was closed: the page refreshes now, the next opening is the offer
     if (next.kind === "paid" && !isOpenNow.current) return onPaid?.()
+    if (next.kind === "paid") setHasPaid(true)
     setStep(next)
   }
   return (
     <Dialog
       open={isOpen}
-      onOpenChange={(isNowOpen) => (isNowOpen ? open() : close())}
+      onOpenChange={(isNowOpen) => (isNowOpen ? openFromTrigger() : close())}
     >
       {isTriggerHidden ? null : <DialogTrigger asChild>{trigger}</DialogTrigger>}
-      <DialogContent className={PURCHASE_DIALOG_CLASS}>
+      {isTriggerHidden && hasPaid ? (
+        <span
+          ref={paidNote}
+          tabIndex={-1}
+          className="sr-only"
+        >
+          Máš Plus
+        </span>
+      ) : null}
+      <DialogContent
+        shape="panel"
+        onCloseAutoFocus={(event) => {
+          // The opener can be the deck button. After a form unlocks the trigger is gone.
+          const target = paidNote.current ?? returnFocusTo.current
+          if (!target?.isConnected) return
+          event.preventDefault()
+          target.focus({ preventScroll: true })
+        }}
+      >
         <PurchaseSteps
           viewerId={viewerId}
           step={step}
@@ -82,6 +120,7 @@ export function PlusDialog({
           context={context}
           continueLabel={continueLabel}
           onContinue={close}
+          isPlansInNewTab={isOverForm}
         />
       </DialogContent>
     </Dialog>

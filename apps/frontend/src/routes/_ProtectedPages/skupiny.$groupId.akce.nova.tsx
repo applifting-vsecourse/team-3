@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
@@ -10,10 +10,13 @@ import { Button } from "@/components/ui/button"
 import { isPremiumEnabled } from "@/config/env"
 import { useCatalog } from "@/hooks/useCatalog"
 import { useConfirmLeave } from "@/hooks/useConfirmLeave"
+import { apiErrorCode } from "@/lib/api-client"
+import type { ImageChange } from "@/lib/image"
 import { FORM, PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
 import { useSession } from "@/features/auth/hooks/useSession"
+import type { EventInput } from "@/features/events/api/eventSchemas"
 import { announcePublished } from "@/features/events/components/form/announcePublished"
 import { CarriedDraftNote } from "@/features/events/components/form/CarriedDraftNote"
 import { EventForm } from "@/features/events/components/form/EventForm"
@@ -23,15 +26,18 @@ import { useCreateEvent } from "@/features/events/hooks/useCreateEvent"
 import { useCarriedCopyPhoto, useEventCopy } from "@/features/events/hooks/useEventCopy"
 import { eventCopySearchSchema } from "@/features/events/lib/eventCopy"
 import { fitCarriedDraft } from "@/features/events/lib/eventDraftCarry"
+import { startVisibility } from "@/features/events/lib/startVisibility"
 import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { CatalogState } from "@/features/groups/components/form/CatalogState"
 import { EventOrganizerChoice } from "@/features/groups/components/form/EventOrganizerChoice"
 import { AdminOnlyNotice } from "@/features/groups/components/management/AdminOnlyNotice"
 import { InactiveGroupNotice } from "@/features/groups/components/profile/InactiveGroupNotice"
 import { useHasRequestEmailsOff } from "@/features/notifications/hooks/useHasRequestEmailsOff"
+import { premiumKeys } from "@/features/premium/api/premiumQueryOptions"
 import { PlusDialog } from "@/features/premium/components/plus/PlusDialog"
 import { FormToppingOffer } from "@/features/premium/components/topping/FormToppingOffer"
 import { useIsMembersOnlyLocked } from "@/features/premium/hooks/useIsMembersOnlyLocked"
+import { membersOnlyLeftNote } from "@/features/premium/lib/starterCopy"
 
 export const Route = createFileRoute("/_ProtectedPages/skupiny/$groupId/akce/nova")({
   // `z`: the event „Zopakovat akci“ copies (PO-11, #534)
@@ -39,8 +45,9 @@ export const Route = createFileRoute("/_ProtectedPages/skupiny/$groupId/akce/nov
   component: NewGroupEventPage,
 })
 
-/** After the copy's note, when a members-only event is copied without Plus (#354). */
-const COPY_MADE_PUBLIC = "Akce jen pro členy jde založit s tarifem Plus, kopie bude veřejná."
+/** After the copy's note, when a members-only event is copied and the free ones are used up. */
+const COPY_MADE_PUBLIC =
+  "Akce jen pro členy zdarma už máš založené, další jde s tarifem Plus. Kopie bude veřejná."
 
 /**
  * Figma D-01g, D-01gd (B-055): the event form for a group, opened from the
@@ -58,8 +65,7 @@ function NewGroupEventPage() {
   )
 }
 
-function NewGroupEventForm({ groupId }: { groupId: string }) {
-  const navigate = useNavigate()
+function useNewGroupEvent(groupId: string) {
   const session = useSession()
   const hasRequestEmailsOff = useHasRequestEmailsOff(session.user?.id)
   const user = session.user
@@ -95,14 +101,122 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
   const pastOf = copyId ?? carriedCopyId
   const pastPeople = copyId ? copy.pastPeople : carriedPhoto.pastPeople
   const notifyPastOf = pastOf && pastPeople > 0 && shouldNotifyPast ? pastOf : undefined
-  // without Plus a members-only event's copy starts public (#354), and its note says so
-  const isCopyMadePublic = membersOnly.isLocked && copy.values?.visibility === "members"
+  // with the free ones used up a members-only event's copy starts public, and its note says so;
+  // not when another tab took the last one: this form started members-only, its error says why
+  const isCopyMadePublic =
+    membersOnly.isLocked && !createEvent.isError && copy.values?.visibility === "members"
 
+  const isReady =
+    catalog &&
+    group?.status === "active" &&
+    isAdmin &&
+    !copy.isPending &&
+    !carriedPhoto.isPending &&
+    !membersOnly.isPending
+  const visibility = startVisibility({
+    isLocked: membersOnly.isLocked,
+    starterLeft: membersOnly.starterLeft,
+    isPlanUnknown: membersOnly.isUnknown,
+    isRecruitingPaused: Boolean(group?.recruitingPaused),
+    copied: copy.values?.visibility,
+  })
+  // React Hook Form reads its defaults once. A plan refresh must neither change a private
+  // draft to public nor spend a starter event when a user who opened the form with Plus picks members only.
+  const [isPlusRequired, setIsPlusRequired] = useState<boolean>()
+  if (isReady && isPlusRequired === undefined) {
+    setIsPlusRequired(membersOnly.hasPlus)
+  }
+  const canConfirm =
+    apiErrorCode(createEvent.error) === "CREDIT_SOURCE_CHANGED" &&
+    membersOnly.starterLeft !== null &&
+    !membersOnly.isUnknown
+  return {
+    user,
+    catalog,
+    queries,
+    group,
+    groupQuery,
+    isAdmin,
+    membersOnly,
+    isCopyMadePublic,
+    isReady,
+    leaveGuard,
+    onSwitch: (next: string | null) => carryTo(next, shouldNotifyPast),
+    copy,
+    fitted,
+    visibility,
+    submission: { createEvent, isPlusRequired, canConfirm, photoSource, notifyPastOf },
+    formProps: {
+      onDirtyChange: setIsDirty,
+      hasRequestEmailsOff,
+      isMembersOnlyLocked: membersOnly.isLocked,
+      membersOnlyNote:
+        membersOnly.starterLeft === null ? undefined : membersOnlyLeftNote(membersOnly.starterLeft),
+      draft: fitted?.draft,
+      draftRef,
+      initialImageSrc: photoSource.imageSrc,
+      beforeSubmit:
+        pastPeople > 0 ? (
+          <NotifyPastPeople
+            count={pastPeople}
+            isChecked={shouldNotifyPast}
+            onCheckedChange={setShouldNotifyPast}
+          />
+        ) : null,
+      isSubmitting: createEvent.isPending,
+      errorMessage: canConfirm
+        ? "Tarif Plus už není aktivní. Pokud akci znovu potvrdíš jen pro členy, využiješ 1 akci zdarma."
+        : createEvent.error?.message,
+    },
+  }
+}
+
+function useGroupEventSubmit(state: ReturnType<typeof useNewGroupEvent>["submission"]) {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const { createEvent, isPlusRequired, canConfirm, photoSource, notifyPastOf } = state
+  return async (input: EventInput, image: ImageChange) => {
+    const photo = await photoSource.imageFor(image)
+    // a failure is the form's error (createEvent.error)
+    const created = await createEvent
+      .mutateAsync({
+        input:
+          isPlusRequired && input.visibility === "members" && !canConfirm
+            ? { ...input, requirePlusForMembersOnly: true }
+            : input,
+        image: photo.file,
+        notifyPastOf,
+      })
+      .catch(() => null)
+    // Refresh the balance after using a free event or learning that the plan changed.
+    if (input.visibility === "members") {
+      void queryClient.invalidateQueries({ queryKey: premiumKeys.all() })
+    }
+    if (!created) return
+    // the detail with „Akce je venku“ (N26); a toast only when the image failed
+    announcePublished(created.imageError ?? photo.error)
+    // replace: „Zpět“ from the new event goes back to the group, not to an empty form
+    void navigate({
+      to: ROUTES.eventDetail,
+      params: { eventId: created.event.id },
+      // „Akce je venku“ (N26)
+      search: { zverejneno: 1 },
+      replace: true,
+      // saved: nothing to ask about (QA-A038)
+      ignoreBlocker: true,
+    })
+  }
+}
+
+function NewGroupEventForm({ groupId }: { groupId: string }) {
+  const state = useNewGroupEvent(groupId)
+  const { user, group, isAdmin, membersOnly, catalog, copy } = state
+  const submit = useGroupEventSubmit(state.submission)
   return (
     <>
       <Seo title="Nová akce skupiny" />
       <ConfirmLeaveDialog
-        guard={leaveGuard}
+        guard={state.leaveGuard}
         description="Rozepsaná akce se ztratí."
       />
       {/* the same band as the other forms (Figma D-01g, #469): one bar on a phone */}
@@ -123,36 +237,32 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
             <EventOrganizerChoice
               viewerId={user.id}
               groupId={groupId}
-              onSwitch={(next) => carryTo(next, shouldNotifyPast)}
+              onSwitch={state.onSwitch}
             />
           ) : null}
-          <CarriedDraftNote note={isAdmin && group?.status === "active" ? fitted?.note : null} />
+          <CarriedDraftNote
+            note={isAdmin && group?.status === "active" ? state.fitted?.note : null}
+          />
           {copy.note && !membersOnly.isPending && isAdmin && group?.status === "active" ? (
             <p className="text-sm text-muted-foreground">
-              {isCopyMadePublic ? `${copy.note} ${COPY_MADE_PUBLIC}` : copy.note}
+              {state.isCopyMadePublic ? `${copy.note} ${COPY_MADE_PUBLIC}` : copy.note}
             </p>
           ) : null}
           {group !== undefined && group.status !== "active" ? (
             <InactiveGroupNotice />
           ) : catalog && group && !isAdmin ? (
             <AdminOnlyNotice groupId={groupId} />
-          ) : catalog &&
-            group &&
-            !copy.isPending &&
-            !carriedPhoto.isPending &&
-            // the form takes its starting values once: who sees the event depends on the plan
-            !membersOnly.isPending ? (
+          ) : catalog && group && state.isReady ? (
             <EventForm
-              onDirtyChange={setIsDirty}
-              hasRequestEmailsOff={hasRequestEmailsOff}
-              isMembersOnlyLocked={membersOnly.isLocked}
+              {...state.formProps}
               // Plus in a dialog: the form stays filled in, the option unlocks once paid (PO 7. 12.)
               membersOnlyPlus={
                 user && isPremiumEnabled ? (
                   <PlusDialog
                     viewerId={user.id}
                     context="membersOnly"
-                    isTriggerHidden={!membersOnly.isLocked}
+                    isOverForm
+                    isTriggerHidden={!membersOnly.isLocked && membersOnly.starterLeft === null}
                     trigger={
                       <Button
                         type="button"
@@ -179,54 +289,13 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
               initialValues={{
                 localityId: group.locality.id,
                 ...copy.values,
-                // while recruiting is paused even a copy starts members-only (#606); without
-                // Plus members-only is locked, so it starts public, a copy too (#354)
-                ...(membersOnly.isLocked
-                  ? { visibility: "public" as const }
-                  : group.recruitingPaused
-                    ? { visibility: "members" as const }
-                    : {}),
+                visibility: state.visibility,
                 activityId: group.activity.id,
               }}
-              draft={fitted?.draft}
-              draftRef={draftRef}
-              initialImageSrc={photoSource.imageSrc}
-              beforeSubmit={
-                pastPeople > 0 ? (
-                  <NotifyPastPeople
-                    count={pastPeople}
-                    isChecked={shouldNotifyPast}
-                    onCheckedChange={setShouldNotifyPast}
-                  />
-                ) : null
-              }
-              isSubmitting={createEvent.isPending}
-              errorMessage={createEvent.error?.message}
-              // awaited to the end, the copied photo's download too: the form stays submitting,
-              // so a second click doesn't create the event twice
-              onSubmit={async (input, image) => {
-                const photo = await photoSource.imageFor(image)
-                // a failure is the form's error (createEvent.error)
-                const created = await createEvent
-                  .mutateAsync({ input, image: photo.file, notifyPastOf })
-                  .catch(() => null)
-                if (!created) return
-                // the detail with „Akce je venku“ (N26); a toast only when the image failed
-                announcePublished(created.imageError ?? photo.error)
-                // replace: „Zpět“ from the new event goes back to the group, not to an empty form
-                void navigate({
-                  to: ROUTES.eventDetail,
-                  params: { eventId: created.event.id },
-                  // „Akce je venku“ (N26)
-                  search: { zverejneno: 1 },
-                  replace: true,
-                  // saved: nothing to ask about (QA-A038)
-                  ignoreBlocker: true,
-                })
-              }}
+              onSubmit={submit}
             />
           ) : (
-            <CatalogState queries={[...queries, groupQuery]} />
+            <CatalogState queries={[...state.queries, state.groupQuery]} />
           )}
         </div>
       </div>

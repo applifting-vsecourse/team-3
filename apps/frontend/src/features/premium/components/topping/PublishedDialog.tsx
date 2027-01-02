@@ -15,14 +15,15 @@ import {
   plansQueryOptions,
   premiumStatusQueryOptions,
 } from "@/features/premium/api/premiumQueryOptions"
-import { formatPrice, toppingDaysLabel } from "@/features/premium/lib/premiumCopy"
+import { toppingDaysLabel } from "@/features/premium/lib/premiumCopy"
+import { topButtonLabel, toppingsAvailableSentence } from "@/features/premium/lib/starterCopy"
 
 /**
  * Right after „Zveřejnit akci“ (N26, Figma Po zveřejnění akce; it used to be a toast): the new
  * event's detail opens with this dark dialog — „Akce je venku“, send the link to the people, and
- * when it doesn't fill, topping. `share` is the page's share button; `onTop` (only where topping
- * is allowed, as `EventTopping`) opens the topping dialog. Without it, only sharing. Who has
- * toppings left (Plus, or bought) tops without a price on the button (review #599).
+ * for more people from around, topping. `share` is the page's share button; `onTop` (only where
+ * topping is allowed, as `EventTopping`) opens the topping dialog. Without it, only sharing. Who
+ * has toppings left (from Plus, free or bought) sees how many, and no price.
  */
 export function PublishedDialog({
   isOpen,
@@ -42,8 +43,16 @@ export function PublishedDialog({
     ...premiumStatusQueryOptions(viewerId),
     enabled: isOpen && onTop !== undefined,
   })
-  const topping = onTop && plans.data && status.data ? plans.data : null
-  const hasToppings = (status.data?.toppings.total ?? 0) > 0
+  const topping =
+    onTop && plans.data && status.data
+      ? {
+          days: plans.data.toppingDays,
+          price: plans.data.prices.topping,
+          balance: status.data.toppings,
+        }
+      : null
+  const available =
+    topping && topping.balance.total > 0 ? ` ${toppingsAvailableSentence(topping.balance)}` : ""
   return (
     <Dialog
       open={isOpen}
@@ -51,17 +60,21 @@ export function PublishedDialog({
         if (!isNowOpen) onClose()
       }}
     >
-      <DialogContent className="border-hero on-hero bg-hero text-on-hero sm:max-w-md">
-        <DialogHeader className="flex-row items-start gap-3 text-left">
+      <DialogContent
+        shape="question"
+        showCloseButton
+        className="border-hero on-hero bg-hero text-on-hero"
+      >
+        <DialogHeader className="flex-row items-start gap-3">
           <Send
             aria-hidden
             className="mt-0.5 size-5 shrink-0"
           />
           <div className="flex flex-col gap-1">
-            <DialogTitle className="text-base font-semibold">Akce je venku</DialogTitle>
+            <DialogTitle>Akce je venku</DialogTitle>
             <DialogDescription className="text-sm text-on-hero-muted">
               {topping
-                ? `Pošli odkaz partě. Když se do 2 dnů nenaplní, můžeš ji topovat – ${toppingDaysLabel(topping.toppingDays)} první ve své lokalitě.`
+                ? `Pošli odkaz partě. Chceš víc lidí z okolí? Topovaná bude až ${toppingDaysLabel(topping.days)} mezi prvními ve své lokalitě.${available}`
                 : "Pošli odkaz partě. Akci najdeš v Moje akce › Pořádám."}
             </DialogDescription>
           </div>
@@ -75,7 +88,7 @@ export function PublishedDialog({
               className="h-11"
               onClick={onTop}
             >
-              {hasToppings ? "Topovat akci" : `Topovat za ${formatPrice(topping.prices.topping)}`}
+              {topButtonLabel(topping.balance, topping.price)}
             </Button>
           ) : null}
         </div>

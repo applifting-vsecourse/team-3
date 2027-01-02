@@ -20,7 +20,7 @@ type Options = {
 
 /**
  * Saving the profile editor: the picked photo, what is saved, and where a refusal is said. One
- * save at a time; a second click while it runs does nothing.
+ * save at a time; a second click while it runs does nothing. `save` says whether it went through.
  */
 export function useProfileSave({ form, onSave, onboarding, initialPhoto, photoKey }: Options) {
   const [photo, setPhoto] = useState(initialPhoto)
@@ -31,13 +31,13 @@ export function useProfileSave({ form, onSave, onboarding, initialPhoto, photoKe
   const [isSaving, setSaving] = useState(false)
   const isPending = useRef(false)
 
-  async function once(run: () => Promise<void>) {
-    if (isPending.current) return
+  async function once(run: () => Promise<boolean>) {
+    if (isPending.current) return false
     isPending.current = true
     setSaving(true)
     setErrorMessage(undefined)
     try {
-      await run()
+      return await run()
     } finally {
       isPending.current = false
       setSaving(false)
@@ -59,6 +59,7 @@ export function useProfileSave({ form, onSave, onboarding, initialPhoto, photoKe
           setPhoto(undefined)
           setSaved(true)
         }
+        return true
       } catch (error) {
         const refusal = saveErrorOf(
           apiErrorCode(error),
@@ -70,16 +71,19 @@ export function useProfileSave({ form, onSave, onboarding, initialPhoto, photoKe
           setPhotoError(refusal.message)
           setErrorMessage(refusal.buttonMessage)
         } else setErrorMessage(refusal.message)
+        return false
       }
     })
 
   const skip = () =>
     once(async () => {
-      if (!onboarding) return
+      if (!onboarding) return false
       try {
         await onboarding.onSkip()
+        return true
       } catch (error) {
         setErrorMessage(error instanceof Error ? error.message : "Předvolby se nepodařilo uložit.")
+        return false
       }
     })
 
@@ -89,6 +93,7 @@ export function useProfileSave({ form, onSave, onboarding, initialPhoto, photoKe
     errorMessage,
     photoError,
     isSaved,
+    clearSaved: () => setSaved(false),
     isSaving,
     save,
     skip,

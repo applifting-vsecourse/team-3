@@ -4,7 +4,7 @@ import { ArrowLeft, RefreshCw } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
 
 import {
@@ -21,6 +21,7 @@ import {
   plusYearSavingLabel,
   PRODUCT_NAMES,
   promotionWhoSentence,
+  TEST_PAYMENT,
   toppingFirstSentence,
   type PlusProduct,
 } from "@/features/premium/lib/premiumCopy"
@@ -68,7 +69,7 @@ export function PaymentStep({
 
   return (
     <>
-      <DialogHeader className="flex-row items-center gap-2">
+      <div className="flex items-center gap-2">
         <Button
           variant="ghost"
           size="icon-lg"
@@ -85,10 +86,8 @@ export function PaymentStep({
         >
           {TITLES[product]}
         </DialogTitle>
-        <DialogDescription className="sr-only">
-          Simulovaná platba kartou, nic se neplatí.
-        </DialogDescription>
-      </DialogHeader>
+        <DialogDescription className="sr-only">{TEST_PAYMENT}</DialogDescription>
+      </div>
       {plans.isError ? (
         <Alert variant="destructive">
           <AlertTitle>Platbu se nepodařilo načíst</AlertTitle>

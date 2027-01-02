@@ -47,7 +47,7 @@ type ManagedRequestsProps = {
 /**
  * Requests waiting for the organizer (Figma D-03, #53), oldest first, each
  * approved or rejected on its own, or the selected ones approved at once (#60), with the applicant's
- * message in quotes (#175). Same buttons as the group's requests (D-07).
+ * message in quotes (#175).
  * Rejecting can't be taken back, so it asks first and says what the
  * applicant will see (#185); approving is one click.
  */
@@ -95,18 +95,57 @@ export function ManagedRequests({
       aria-labelledby={headingId}
       className="flex flex-col gap-3 outline-none"
     >
-      <h2
-        id={headingId}
+      <div
         className={cn(
-          "text-lg font-semibold tracking-tight",
-          isHeadingHiddenOnPhone && "max-md:sr-only",
+          "flex flex-wrap items-center justify-between gap-x-3 gap-y-1",
+          canSelect && "min-h-11",
         )}
       >
-        Žádosti{" "}
-        {requests ? (
-          <span className="font-normal text-muted-foreground">{requests.length}</span>
+        <h2
+          id={headingId}
+          className={cn(
+            "text-lg font-semibold tracking-tight",
+            isHeadingHiddenOnPhone && "max-md:sr-only",
+          )}
+        >
+          {requests ? `Žádosti (${requests.length})` : "Žádosti"}
+        </h2>
+        {canSelect ? (
+          <>
+            <label
+              htmlFor={`${headingId}-all`}
+              // under the heading; on a phone, where the tab names the list, beside the button
+              className="flex min-h-11 items-center gap-3 text-sm md:order-last md:basis-full"
+            >
+              <Checkbox
+                id={`${headingId}-all`}
+                checked={
+                  selected.length === requests.length
+                    ? true
+                    : selected.length > 0
+                      ? "indeterminate"
+                      : false
+                }
+                disabled={isDeciding}
+                onCheckedChange={(checked) =>
+                  setSelectedIds(checked === true ? requests.map(({ id }) => id) : [])
+                }
+              />
+              Vybrat všechny
+            </label>
+            <Button
+              size="lg"
+              variant="outline"
+              className="h-11"
+              disabled={isDeciding || selected.length === 0 || isOverCapacity}
+              onClick={approveSelected}
+            >
+              <Check />
+              Schválit vybrané ({selected.length})
+            </Button>
+          </>
         ) : null}
-      </h2>
+      </div>
       {error ? (
         <Alert variant="destructive">
           <AlertTitle>Žádosti se nepodařilo načíst</AlertTitle>
@@ -160,61 +199,26 @@ export function ManagedRequests({
               .
             </p>
           ) : null}
-          {canSelect ? (
-            <div className="flex flex-col gap-2">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <label
-                  htmlFor={`${headingId}-all`}
-                  className="flex min-h-11 items-center gap-3 text-sm"
-                >
-                  <Checkbox
-                    id={`${headingId}-all`}
-                    checked={
-                      selected.length === requests.length
-                        ? true
-                        : selected.length > 0
-                          ? "indeterminate"
-                          : false
-                    }
-                    disabled={isDeciding}
-                    onCheckedChange={(checked) =>
-                      setSelectedIds(checked === true ? requests.map(({ id }) => id) : [])
-                    }
-                  />
-                  Vybrat všechny
-                </label>
-                <Button
-                  size="lg"
-                  variant="outline"
-                  className="h-11"
-                  disabled={isDeciding || selected.length === 0 || isOverCapacity}
-                  onClick={approveSelected}
-                >
-                  <Check />
-                  Schválit vybrané ({selected.length})
-                </Button>
-              </div>
-              {isOverCapacity ? (
-                <p
-                  role="status"
-                  className="text-sm text-muted-foreground"
-                >
-                  Tolik volných míst na akci není (volných: {freeSpots}, vybraných žádostí:{" "}
-                  {selected.length}). Najednou se neschválí žádná, uber z výběru.
-                </p>
-              ) : null}
-            </div>
+          {isOverCapacity ? (
+            <p
+              role="status"
+              className="text-sm text-muted-foreground"
+            >
+              Tolik volných míst na akci není (volných: {freeSpots}, vybraných žádostí:{" "}
+              {selected.length}). Najednou se neschválí žádná, uber z výběru.
+            </p>
           ) : null}
           <ul className="flex flex-col">
             {requests.map((request) => (
               <li
                 key={request.id}
-                className="flex items-start gap-1 py-3"
+                className="flex items-start py-3"
               >
                 {canSelect ? (
                   <label
                     htmlFor={`${headingId}-${request.id}`}
-                    className="flex size-11 shrink-0 items-center justify-center"
+                    // the 44 px target reaches left, so the box stands under „Vybrat všechny“
+                    className="-ml-3 flex size-11 shrink-0 items-center justify-center"
                   >
                     <Checkbox
                       id={`${headingId}-${request.id}`}
@@ -242,9 +246,10 @@ export function ManagedRequests({
                     canDecide ? (
                       <>
                         <Button
-                          variant="outline"
+                          variant="ghost"
                           size="lg"
-                          className="h-11"
+                          // under the text, its icon stands where the text starts
+                          className="h-11 @max-lg:-ml-4"
                           disabled={isDeciding}
                           aria-label={`Zamítnout žádost: ${personLabel(request)}`}
                           onClick={() => {

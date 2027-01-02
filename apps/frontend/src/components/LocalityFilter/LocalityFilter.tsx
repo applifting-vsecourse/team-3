@@ -1,7 +1,7 @@
 import { useId, useMemo, useRef, useState, type ReactNode, type RefObject } from "react"
 import { Check, X } from "lucide-react"
 
-import { FilterChip } from "@/components/FilterChip/FilterChip"
+import { chip, chipDefault, chipOn, FilterChip } from "@/components/FilterChip/FilterChip"
 import { FilterPanel } from "@/components/FilterPanel/FilterPanel"
 import { Button } from "@/components/ui/button"
 import {
@@ -292,7 +292,7 @@ function LocalitySearch({
         defaultValue={draft}
         // Figma: Input/Search – a bordered field rather than cmdk's underline, 44 px to tap,
         // with the focus ring of the other fields (it has the focus on opening), not clipped
-        className="gap-2 overflow-visible **:data-[slot=command-input-wrapper]:h-11 **:data-[slot=command-input-wrapper]:rounded-md **:data-[slot=command-input-wrapper]:border **:data-[slot=command-input-wrapper]:border-input **:data-[slot=command-input-wrapper]:focus-within:border-ring **:data-[slot=command-input-wrapper]:focus-within:ring-[3px] **:data-[slot=command-input-wrapper]:focus-within:ring-ring"
+        className="gap-2 overflow-visible bg-transparent **:data-[slot=command-input-wrapper]:h-11 **:data-[slot=command-input-wrapper]:rounded-md **:data-[slot=command-input-wrapper]:border **:data-[slot=command-input-wrapper]:border-input **:data-[slot=command-input-wrapper]:focus-within:border-ring **:data-[slot=command-input-wrapper]:focus-within:ring-[3px] **:data-[slot=command-input-wrapper]:focus-within:ring-ring"
         // Slug or name, without diacritics, so "plzen" finds Plzeň and
         // "usti nad orl" Ústí nad Orlicí. A name starting with the text
         // first, then a word in it, then anywhere: „nov“ gives Nová Paka
@@ -382,7 +382,7 @@ function RadiusPicker({
             value={option}
             variant="outline"
             // Figma: the chips of the filter bar, dark when picked
-            className="h-9 rounded-full px-4 data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:font-semibold data-[state=on]:text-background"
+            className={cn(chip, chipDefault, chipOn)}
           >
             {option === JUST_THE_LOCALITY ? "Jen obec" : labelOf(option)}
           </ToggleGroupItem>

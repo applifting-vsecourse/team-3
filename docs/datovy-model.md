@@ -32,8 +32,8 @@ Schéma vzniklo v rámci #47 (testovací data), protože bez něj nešla data na
 | `ModerationAction`  | `moderation_action`  | Zásah superadmina a jeho vrácení                                                                                                                         | B-063               | ne       |
 | `Payment`           | `payment`            | Simulovaná platba kartou: měsíc nebo rok tarifu Plus, jedno topování nebo jedno promování (#354, #104)                                                   | B-070, #354         | ne       |
 | `Subscription`      | `subscription`       | Tarif Plus: do kdy je zaplacený (`validUntil`, #354)                                                                                                     | B-071, #354         | ne       |
-| `Topping`           | `topping`            | Jedno použité topování akce: z tarifu Plus (3 za měsíc), nebo dokoupené (enum `topping_source`, #69)                                                     | B-073, #69          | ne       |
-| `EventPromotion`    | `event_promotion`    | Jedna propagace akce lidem se stejným zájmem v okolí: z tarifu Plus (1 za měsíc), nebo dokoupená; `notifiedAt`/`emailedAt` pro plánovač (#104)           | B-074, #104         | ne       |
+| `Topping`           | `topping`            | Jedno použité topování akce: z Plus (3 za měsíc), zdarma, nebo dokoupené (enum `topping_source`, #69)                                                    | B-073, #69          | ne       |
+| `EventPromotion`    | `event_promotion`    | Jedna propagace akce lidem se stejným zájmem v okolí: z Plus (1 za měsíc), zdarma, nebo dokoupená; `notifiedAt`/`emailedAt` pro plánovač (#104)          | B-074, #104         | ne       |
 | `SeedState`         | `seed_state`         | Verze testovacích dat v databázi, podle ní seed pozná, že má data vyměnit                                                                                | #181                | –        |
 
 Tabulky `session`, `account` a `verification` spravuje BetterAuth (přihlášení, ověření e-mailu, obnova hesla).
@@ -70,6 +70,7 @@ erDiagram
         datetime partnersHomeHiddenUntil "Skrýt Parťáky v okolí do (#474)"
         string homeLocalityChangeDay "den poslední změny domova (#84)"
         int homeLocalityChangeCount "změny domova ten den, nejvýš 3"
+        int starterMembersOnlyUsed "akce jen pro členy založené zdarma, bez Plus (#797)"
         datetime ageConfirmedAt
         datetime termsAcceptedAt
         datetime blockedAt
@@ -343,7 +344,7 @@ erDiagram
         string id PK
         string userId FK
         string eventId FK
-        topping_source source "plan / purchased"
+        topping_source source "plan / starter / purchased"
         string period "YYYY-MM pražského měsíce, jen u plan"
         datetime startsAt
         datetime endsAt "nejvýš 3 dny, nejdéle do začátku akce"
@@ -353,7 +354,7 @@ erDiagram
         string id PK
         string userId FK
         string eventId FK
-        topping_source source "plan / purchased"
+        topping_source source "plan / starter / purchased"
         string period "YYYY-MM pražského měsíce, jen u plan"
         datetime startsAt
         datetime endsAt "nejvýš 3 dny, nejdéle do začátku akce"
@@ -386,7 +387,7 @@ Databáze vynucuje cizí klíče, unikátnost a enumy, k tomu `CHECK` na hvězdi
 - **Průměrné hodnocení v profilu (#178, #179):** jako organizátor z `Rating.organizerStars`, jako účastník z `ParticipantRating.stars`; zaokrouhlené na jedno desetinné místo, vždy s počtem, bez hodnocení `null`. Smazaná hodnocení se nepočítají, akce skupin se osobě jako organizátorovi nepočítají. Čisté funkce v [`modules/rating/domain/rating-summary.ts`](../apps/backend/src/modules/rating/domain/rating-summary.ts).
 - **Poslední správce skupiny** se nemůže vzdát role ani odejít (B-054). Kdo chce skupinu zachovat, předá správcovství aktivnímu členovi (`POST /api/groups/:id/members/:userId/admin`, #466): člen se stane správcem a předávající členem v jedné transakci pod zámkem skupiny, pak může odejít.
 - **Pozvánky do skupiny (#352, #742):** kód, který nikam nevede (neznámý, použitý, prošlý, pozvánka bývalého správce, deaktivovaná skupina), je vždy `404 GROUP_INVITE_NOT_FOUND`; skutečný kód aktivní skupiny k tomu přidá `groupId`, aby další člověk z chatu mohl požádat o členství na stránce skupiny. Zablokovaný se přes pozvánku nepřidá (`MEMBER_BLOCKED`), čekající žádost se přijetím schválí, člen zůstává beze změny a pozvánka se mu nespotřebuje. Pozvánka platí i při pozastaveném náboru (tým 5. 12.). Čisté funkce v [`modules/group/domain/invite.ts`](../apps/backend/src/modules/group/domain/invite.ts).
-- **Pozastavený nábor (#606):** `Group.recruitingPaused` (výchozí `false`) přepíná kterýkoli správce aktivní skupiny (`PATCH /api/groups/:id`, v UI „Nenabíráme nové členy“ ve správě). Skupina pak není v katalogu `/skupiny` ani v doporučeních na úvodní stránce a nikdo nový se nepřidá ani nepožádá (`409 GROUP_NOT_RECRUITING`). Čekající žádosti zůstávají a správci je dál vyřizují, pro členy se nic nemění. Nová akce skupiny má ve formuláři předvybrané „Jen pro členy“ (předpoklad týmu), správce to může změnit.
+- **Pozastavený nábor (#606):** `Group.recruitingPaused` (výchozí `false`) přepíná kterýkoli správce aktivní skupiny (`PATCH /api/groups/:id`, v UI vypnutím „Nabíráme nové členy“ ve správě). Skupina pak není v katalogu `/skupiny` ani v doporučeních na úvodní stránce a nikdo nový se nepřidá ani nepožádá (`409 GROUP_NOT_RECRUITING`). Čekající žádosti zůstávají a správci je dál vyřizují, pro členy se nic nemění. Nová akce skupiny má ve formuláři předvybrané „Jen pro členy“ (předpoklad týmu), správce to může změnit.
 - **Odebrání a blokace člena (#63):** kterýkoli správce aktivní skupiny odebere aktivního člena (`POST /api/groups/:id/members/:userId/remove`, řádek se smaže jako při odchodu, přijde o místa na nadcházejících akcích jen pro členy) nebo zablokuje aktivního člena či žadatele (`…/block`, `status = blocked`, přijde o místa na všech nadcházejících akcích skupiny). Správce ani sebe ne (B-054). Zablokovaný se nemůže znovu přidat ani požádat (`MEMBER_BLOCKED`) a přihlášený nevidí žádnou akci skupiny, ani veřejnou: chybí ve všech seznamech (`notBlockedInGroupWhere` v [`modules/event/repositories/blocked-group-where.ts`](../apps/backend/src/modules/event/repositories/blocked-group-where.ts)) a detail je 404; na cizím profilu se mu nevypíšou v navštívených akcích ani u hodnocení od organizátorů (průměry je počítají dál). Hodnotit je nemůže a výzvu k hodnocení nedostane. `…/unblock` řádek smaže. Čisté funkce `decideRemoval`, `decideBlock`, `decideUnblock` v [`modules/group/domain/membership.ts`](../apps/backend/src/modules/group/domain/membership.ts).
 - **Přátelé (#307):** ne sám sobě, ne zablokovanému ani smazanému účtu; vzájemná žádost je přijetí; odmítnout jde jen žádost, která čeká na mě, zrušit jen vlastní žádost (i odmítnutou) nebo přátelství. Čisté funkce v [`modules/friendship/domain/friendship.ts`](../apps/backend/src/modules/friendship/domain/friendship.ts). Jednu dvojici hlídá databáze (`pairKey`).
 - **Akce se fyzicky nemaže** (Q11): zrušení = `status = cancelled` (e-mail účastníkům, nejde vrátit), zásah superadmina = `hidden` (deaktivace, jde vrátit) / `deleted`. Skupina se jen deaktivuje (B-051).

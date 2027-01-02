@@ -42,7 +42,8 @@ export const publicEventSchema = z.object({
   summary: z.string().nullable(),
   // km from the chosen locality's centre when the request gave it (okolí, distance order; #57)
   distanceKm: z.number().nullable(),
-  // Proběhlé only (#61): the event's average rating for its past card; null otherwise
+  // past events only, in Proběhlé and on the group's page: the event's average rating for its
+  // past card; null otherwise
   rating: z.object({ average: z.number().nullable(), count: z.number() }).nullish(),
   // „Od dobře hodnocených“ only (PO-04, #532): the organizer's rating, a group's event the
   // group's — why the event is in the pick; null elsewhere

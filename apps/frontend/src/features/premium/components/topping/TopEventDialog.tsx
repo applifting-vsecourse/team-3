@@ -7,7 +7,6 @@ import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog"
 import { peopleLabel } from "@/lib/occupancy"
 
 import { plansQueryOptions } from "@/features/premium/api/premiumQueryOptions"
-import { PURCHASE_DIALOG_CLASS } from "@/features/premium/components/payment/purchaseDialogClass"
 import { promotionWhoSentence } from "@/features/premium/lib/premiumCopy"
 
 import { VisibilityTabs, type VisibilityTab } from "./VisibilityTabs"
@@ -94,7 +93,7 @@ export function TopEventDialog({
       ) : (
         trigger
       )}
-      <DialogContent className={PURCHASE_DIALOG_CLASS}>
+      <DialogContent shape="panel">
         {isOpen ? (
           <VisibilityTabs
             eventId={eventId}
