@@ -825,7 +825,7 @@ describe('NotificationService.deliver: the centre (#86)', () => {
 
   describe('a freed place (PO-08, #547)', () => {
     // the place must still be there when the upozornění goes out, so the event is ahead
-    // (with approval nobody gets it by themselves, #79)
+    // (with approval nobody gets it by themselves)
     const ahead: NotifiedEvent = {
       ...event,
       approvalMode: 'approval',

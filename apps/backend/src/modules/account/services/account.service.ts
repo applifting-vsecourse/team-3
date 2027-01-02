@@ -227,7 +227,7 @@ export class AccountService {
         { type: 'participant-left', eventId, participantId: userId },
         eventId,
       );
-      // the waitlist gets the place or hears of it, as after leaving the event (PO-08, #79)
+      // the waitlist gets the place or hears of it, as after leaving the event
       for (const news of freedPlaceNews(place)) {
         this.scheduleSafely(news, eventId);
       }

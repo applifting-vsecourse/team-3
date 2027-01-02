@@ -12,8 +12,16 @@ const { navigate, toast } = vi.hoisted(() => ({
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate }))
 vi.mock("sonner", () => ({ toast }))
 
+const DAY_MS = 24 * 60 * 60 * 1000
 const event = (changes: Partial<EventDetail> = {}) =>
-  ({ isFull: true, isOnWaitlist: false, myParticipation: null, ...changes }) as EventDetail
+  ({
+    isFull: true,
+    isOnWaitlist: false,
+    myParticipation: null,
+    approvalMode: "open",
+    startsAt: new Date(Date.now() + 7 * DAY_MS),
+    ...changes,
+  }) as EventDetail
 
 type Options = Parameters<typeof useDetailUrlIntents>[0]
 const show = (changes: Partial<Options>) => {
@@ -42,6 +50,9 @@ describe("useDetailUrlIntents", () => {
 
     expect(joinWaitlist).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1))
+    expect(toast.success).toHaveBeenCalledWith(
+      "Čekáš na místo. Až budeš na řadě, dostaneš ho automaticky.",
+    )
     expect(navigate).toHaveBeenCalledTimes(1)
     const [{ search }] = navigate.mock.calls[0] as unknown as [{ search: (prev: object) => object }]
     expect(search({ cekat: 1, topovat: 1 })).toEqual({ cekat: undefined, topovat: 1 })
@@ -55,6 +66,13 @@ describe("useDetailUrlIntents", () => {
     const { joinWaitlist } = show({ search: { cekat: 1 }, event: event(changes) })
     expect(joinWaitlist).not.toHaveBeenCalled()
     expect(navigate).toHaveBeenCalledTimes(1)
+  })
+
+  it("`?cekat=1` on an event with approval promises only the news", async () => {
+    show({ search: { cekat: 1 }, event: event({ approvalMode: "approval" }) })
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Čekáš na místo. Až se uvolní, dáme ti vědět."),
+    )
   })
 
   it("`?cekat=1` waits for the session and the event", () => {

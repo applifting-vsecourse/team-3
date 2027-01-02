@@ -67,7 +67,7 @@ export const formerMemberEventsWhere = (
  * waited for it, and this lookup sees its place (`EventRepository.join`).
  *
  * The events where the user only waits for a place are locked too, and before the waiting is
- * deleted (#79): a place freed there at this moment may just be given to them, and then it is
+ * deleted: a place freed there at this moment may just be given to them, and then it is
  * withdrawn here; and the event's lock always comes before its waitlist's rows, so two people
  * leaving the group at once can't block each other.
  *

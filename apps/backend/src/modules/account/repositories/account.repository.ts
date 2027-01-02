@@ -387,7 +387,7 @@ export class AccountRepository {
       // before the events' locks: a join holds its membership and then waits for the event
       // (docs/adr/0001-zamek-akce.md)
       await tx.groupMember.deleteMany({ where: { userId } });
-      // the events where the person only waits too (#79): a place freed there at this moment
+      // the events where the person only waits too: a place freed there at this moment
       // may just be given to them, and then it is given up below
       const held = await tx.event.findMany({
         where: {

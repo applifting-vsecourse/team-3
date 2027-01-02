@@ -192,13 +192,19 @@ export class EventsController {
   })
   @ApiResponse({ status: 401, description: 'Not signed in' })
   @ApiResponse({
+    status: 402,
+    description:
+      'PLUS_REQUIRED: a members-only event, the free ones are used up and Plus does not run',
+  })
+  @ApiResponse({
     status: 403,
     description:
       'EMAIL_NOT_VERIFIED, USER_BLOCKED, or NOT_GROUP_ADMIN for a group event',
   })
   @ApiResponse({
     status: 409,
-    description: 'GROUP_INACTIVE: the group is deactivated',
+    description:
+      'GROUP_INACTIVE: the group is deactivated. CREDIT_SOURCE_CHANGED: Plus expired before publication. No free event was spent.',
   })
   async create(
     @Body() body: CreateEventDto,
@@ -230,6 +236,7 @@ export class EventsController {
       user.id,
       new Date(),
       body.notifyPastOf,
+      body.requirePlusForMembersOnly,
     );
     // the founder is the viewer: their own full name, nobody else's is in it yet
     return CreatedEventResponseDto.fromCreated(
@@ -641,7 +648,7 @@ export class EventsController {
   @ApiCookieAuth()
   @ApiOperation({
     summary:
-      'Wait for a place on a full event (PO-08, #547): not a participation, it takes no place. When one frees up, everyone waiting is told and whoever joins first gets it. Waiting again changes nothing',
+      'Wait for a place on a full event (PO-08, #547): not a participation, it takes no place. When one frees up, who waits longest gets it; with approval, or less than 24 hours before the start, everyone waiting is told instead. Waiting again changes nothing',
   })
   @ApiResponse({ status: 200, type: EventDetailResponseDto })
   @ApiResponse({ status: 401, description: 'Not signed in' })

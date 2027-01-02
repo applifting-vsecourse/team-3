@@ -20,8 +20,8 @@ export const hasFreePlace = (
   event.startsAt > now && !wouldOverfill(event.maxParticipants, event, 1);
 
 /**
- * Whether the waitlist hears of the free place. Not where the places are given by themselves
- * (#79): whoever waits and could have this one has it already.
+ * Whether the waitlist hears of the free place. Not where the places are given by themselves:
+ * whoever waits and could have this one has it already.
  */
 export const isPlaceToAnnounce = (
   event: Parameters<typeof hasFreePlace>[0] &
@@ -35,7 +35,7 @@ export const isPlaceToAnnounce = (
   );
 
 /**
- * What goes out after a place on the event was freed (PO-08, #79): who got it from the waitlist
+ * What goes out after a place on the event was freed: who got it from the waitlist
  * hears of it, and the organizer of them as of anyone who joins. `place-freed` always goes
  * with them: it tells the rest only where nobody gets a place by themselves.
  */

@@ -362,7 +362,7 @@ export class GroupsService {
         },
         eventId,
       );
-      // whoever waits for the place gets it or hears it is free (PO-08, #79)
+      // whoever waits for the place gets it or hears it is free
       for (const news of freedPlaceNews(place)) {
         this.scheduleSafely(news, eventId);
       }

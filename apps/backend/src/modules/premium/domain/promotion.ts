@@ -2,10 +2,11 @@ import type { Prisma } from '@/generated/prisma/client';
 import { wouldOverfill } from '@/modules/event/domain/capacity';
 import { notBlockedInGroupWhere } from '@/modules/event/repositories/blocked-group-where';
 import { boxAround, distanceKm, type LatLng } from '@/shared/geo/distance';
-import type { Plan } from './plan';
+import { STARTER_PROMOTIONS } from './starter';
 import {
-  monthlyBalance,
+  creditBalance,
   toppingRefusal,
+  type BalanceCounts,
   type ToppingBalance,
   type ToppingEvent,
   type ToppingRefusal,
@@ -38,14 +39,12 @@ export const promotionEndsAt = (now: Date, startsAt: Date): Date =>
     Math.min(now.getTime() + PROMOTION_DAYS * DAY_MS, startsAt.getTime()),
   );
 
-/** Same counts and rules as the toppings' balance (`monthlyBalance`), 1 a month in Plus. */
-export const promotionBalance = (counts: {
-  plan: Plan;
-  usedFromPlanThisMonth: number;
-  creditedFromPlanThisMonth: number;
-  purchasedPaid: number;
-  purchasedUsed: number;
-}): ToppingBalance => monthlyBalance(PLUS_PROMOTIONS_PER_MONTH, counts);
+/** Same counts and rules as the toppings' balance (`creditBalance`), with its own numbers. */
+export const promotionBalance = (counts: BalanceCounts): ToppingBalance =>
+  creditBalance(
+    { perMonth: PLUS_PROMOTIONS_PER_MONTH, starter: STARTER_PROMOTIONS },
+    counts,
+  );
 
 export const PROMOTION_REFUSALS = [
   'NOT_ORGANIZER',

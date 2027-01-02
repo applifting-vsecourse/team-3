@@ -22,7 +22,7 @@ vi.mock("@/lib/api-client", async (importOriginal) => ({
   api: { get },
 }))
 
-const balance = { fromPlan: 0, purchased: 0, total: 0, refillsAt: null }
+const balance = { fromPlan: 0, starter: 0, purchased: 0, total: 0, refillsAt: null }
 const plans = {
   prices: { plus: 99, plus_year: 990, topping: 49, promotion: 99 },
   plusToppingsPerMonth: 3,
@@ -32,8 +32,17 @@ const plans = {
   promotionAudienceCap: 200,
   toppingDays: 3,
   friendRequestsPerDay: { free: 20, plus: 50 },
+  starterToppings: 3,
+  starterPromotions: 1,
+  starterMembersOnlyEvents: 3,
 }
-const status = { plan: "free", plusValidUntil: null, toppings: balance, promotions: balance }
+const status = {
+  plan: "free",
+  plusValidUntil: null,
+  toppings: balance,
+  promotions: balance,
+  starterMembersOnlyLeft: 0,
+}
 
 const event = anEventDetail({
   status: "published",

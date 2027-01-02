@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog"
 import { apiErrorCode } from "@/lib/api-client"
 
+import type { Plan, ToppingBalance } from "@/features/premium/api/premiumSchemas"
 import { useTopEvent } from "@/features/premium/hooks/usePremiumMutations"
 import {
   formatToppingEnd,
@@ -19,20 +20,28 @@ import {
   toppingQuestion,
   toppingUntilSentence,
 } from "@/features/premium/lib/premiumCopy"
+import { nextCreditSource } from "@/features/premium/lib/starterCopy"
+
+import { CreditNote } from "./CreditNote"
 
 /** „Použít 1 ze 3 topování? Akce bude nahoře do …“ — Potvrdit / Zrušit. */
 export function TopEventConfirm({
   eventId,
-  total,
+  balance,
+  plan,
   endsAt,
   onTopped,
   onDone,
+  onShowPlus,
 }: {
   eventId: string
-  total: number
+  balance: ToppingBalance
+  plan: Plan
   endsAt: Date
   onTopped?: () => void
   onDone: () => void
+  /** „Co obsahuje Plus“: the offer takes the dialog's place. */
+  onShowPlus: () => void
 }) {
   const top = useTopEvent(eventId, onTopped)
   // NO_TOPPINGS etc. refresh the state behind (onSettled): the dialog then shows what is true
@@ -40,12 +49,18 @@ export function TopEventConfirm({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{toppingQuestion(total)}</DialogTitle>
+        <DialogTitle>{toppingQuestion(balance)}</DialogTitle>
         <DialogDescription>
-          {toppingUntilSentence(endsAt)} Do té doby bude první {TOPPING_WHERE}, se štítkem
-          „Topováno“.
+          {toppingUntilSentence(endsAt)} Do té doby bude {TOPPING_WHERE}, se štítkem „Topováno“.
         </DialogDescription>
       </DialogHeader>
+      <CreditNote
+        kind="topping"
+        balance={balance}
+        plan={plan}
+        hasSourceChanged={Boolean(error && apiErrorCode(error) === "CREDIT_SOURCE_CHANGED")}
+        onShowPlus={onShowPlus}
+      />
       {error ? (
         <Alert
           variant="destructive"
@@ -68,7 +83,7 @@ export function TopEventConfirm({
           size="lg"
           disabled={top.isPending}
           onClick={() =>
-            top.mutate(undefined, {
+            top.mutate(nextCreditSource(balance), {
               onSuccess: (topped) => {
                 toast.success(`Akce je topovaná do ${formatToppingEnd(topped.promotedUntil)}.`)
                 onDone()

@@ -11,7 +11,7 @@ import { rearmWaitlistWhenFull } from './rearm-waitlist';
 export type FreedPlace = { eventId: string; assigned: string[] };
 
 /**
- * Gives the event's free places to who waits longest (#79) and returns their ids, in the order
+ * Gives the event's free places to who waits longest and returns their ids, in the order
  * they got them. Call it in the transaction that freed the place, with the event's row locked:
  * nobody can join in between, and two places freed at once go one after the other.
  *

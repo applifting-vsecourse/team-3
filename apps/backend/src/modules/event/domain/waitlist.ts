@@ -99,14 +99,14 @@ export const waitlistToldBefore = (now: Date): Date =>
   new Date(now.getTime() - WAITLIST_RENOTIFY_AFTER_MS);
 
 /**
- * Closer to the start than this nobody gets a freed place without asking (#79): they might not
+ * Closer to the start than this nobody gets a freed place without asking: they might not
  * read of it in time and the place would stay empty. The waiting hear of it and whoever joins
  * first has it. The same 24 hours the reminder before the event asks for.
  */
 export const ASSIGN_UNTIL_BEFORE_START_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Whether a freed place goes to the waitlist by itself (#79): on an event without approval,
+ * Whether a freed place goes to the waitlist by itself: on an event without approval,
  * until a day before the start. With approval the organizer decides who comes.
  */
 export const assignsFreedPlaces = (
@@ -134,7 +134,7 @@ export type Waiter = { userId: string } & Pick<
 >;
 
 /**
- * Who gets the free place (#79): the first of `waiters`, who come longest waiting first, that
+ * Who gets the free place: the first of `waiters`, who come longest waiting first, that
  * could join right now (`decideJoin`); who can't is skipped. Null when nobody can, no place is
  * free, or the places here aren't given by themselves.
  */

@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, type ReactElement } from "react"
 import { Loader2 } from "lucide-react"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -6,40 +7,66 @@ import { cn } from "@/lib/utils"
 
 type ProfileEditorFooterProps = {
   errorMessage?: string
+  backToProfile?: ReactElement
   isSaved: boolean
   isBusy: boolean
+  /** Something to save: outside the onboarding the button then stays in view. */
+  isDirty: boolean
   /** Saving now would leave the picked photo out. */
   isPreparingPhoto: boolean
   /** In the onboarding's dialog: the way back and „Teď ne“. */
   onboarding?: { onBack: () => void; onSkip: () => void }
 }
 
+/** Disabling the submit button can drop the focus even before the saved message replaces it. */
+function useSaveFocus(isBusy: boolean, isSaved: boolean) {
+  const backRef = useRef<HTMLButtonElement>(null)
+  const hadFocus = useRef(false)
+  useLayoutEffect(() => {
+    if (isBusy) return
+    // Someone who moved on while waiting keeps their place.
+    if (isSaved && hadFocus.current && document.activeElement === document.body) {
+      backRef.current?.focus({ preventScroll: true })
+    }
+    hadFocus.current = false
+  }, [isBusy, isSaved])
+  const rememberFocus = (button: HTMLButtonElement) => {
+    hadFocus.current = document.activeElement === button
+  }
+  return { backRef, rememberFocus }
+}
+
 /** Under both columns: how the save went and the buttons. */
 export function ProfileEditorFooter({
   errorMessage,
+  backToProfile,
   isSaved,
   isBusy,
+  isDirty,
   isPreparingPhoto,
   onboarding,
 }: ProfileEditorFooterProps) {
+  const { backRef, rememberFocus } = useSaveFocus(isBusy, isSaved)
+  const isFloating = (isDirty || isSaved) && !onboarding
   return (
-    <div className="space-y-6">
+    <div
+      data-toast-clear={isFloating ? "" : undefined}
+      className={cn(
+        "space-y-6",
+        // the whole footer, so a refused save is said next to the button wherever one is
+        isFloating &&
+          "sticky bottom-16 z-10 -mx-4 border-t border-card-border bg-background px-4 py-3 md:bottom-0 md:-mx-10 md:px-10 md:py-4",
+      )}
+    >
       {errorMessage ? (
         <Alert variant="destructive">
           <AlertDescription>{errorMessage}</AlertDescription>
         </Alert>
       ) : null}
-      {isSaved ? (
-        <p
-          role="status"
-          className="text-sm"
-        >
-          Profil je uložený.
-        </p>
-      ) : null}
       <div
         className={cn(
           "flex flex-wrap items-center gap-2",
+          isFloating && "gap-3",
           // sticky to the dialog's own bottom edge, past the scroll area's padding (py-5,
           // sm:py-7): at bottom-0 it stopped above it and the fields showed below the bar
           onboarding &&
@@ -68,14 +95,34 @@ export function ProfileEditorFooter({
             </Button>
           </>
         ) : null}
-        <Button
-          type="submit"
-          className="min-h-11"
-          disabled={isBusy || isPreparingPhoto}
-        >
-          {isBusy ? <Loader2 className="animate-spin" /> : null}
-          {onboarding ? "Uložit a ukázat akce" : "Uložit změny"}
-        </Button>
+        {isSaved && !onboarding ? (
+          <p
+            role="status"
+            className="min-w-0 flex-1 text-sm font-semibold md:flex-none"
+          >
+            Změny jsou uložené
+          </p>
+        ) : (
+          <Button
+            type="submit"
+            onClick={(event) => rememberFocus(event.currentTarget)}
+            className={cn("min-h-11", isFloating && "flex-1 md:flex-none")}
+            disabled={isBusy || isPreparingPhoto}
+          >
+            {isBusy ? <Loader2 className="animate-spin" /> : null}
+            {onboarding ? "Uložit a ukázat akce" : "Uložit změny"}
+          </Button>
+        )}
+        {isFloating && backToProfile ? (
+          <Button
+            asChild
+            ref={backRef}
+            variant={isSaved ? "outline" : "ghost"}
+            className={cn("min-h-11", !isSaved && "max-md:order-first")}
+          >
+            {backToProfile}
+          </Button>
+        ) : null}
       </div>
     </div>
   )

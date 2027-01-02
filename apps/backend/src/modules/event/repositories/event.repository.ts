@@ -53,6 +53,7 @@ import {
   WaitlistDecision,
   waitlistToldBefore,
 } from '@/modules/event/domain/waitlist';
+import { claimMembersOnlyEvent } from '@/modules/premium/repositories/members-only-claim';
 import {
   RatingSummary,
   summarizeTotals,
@@ -75,10 +76,18 @@ import { buildNextEventsWhere } from './next-events-where';
 import { buildPublicEventsWhere } from './public-events-where';
 import { rearmWaitlistWhenFull } from './rearm-waitlist';
 
-/** A decision that was written, with who got the places it freed from the waitlist (#79). */
+/** A decision that was written, with who got the places it freed from the waitlist. */
 type WithAssigned<Decision extends { ok: boolean }> =
   | (Extract<Decision, { ok: true }> & { assigned: string[] })
   | Extract<Decision, { ok: false }>;
+
+/** The new event's id, or why nothing was written. */
+export type CreateEventResult =
+  | { ok: true; id: string }
+  | {
+      ok: false;
+      refusal: 'GROUP_INACTIVE' | 'PLUS_REQUIRED' | 'CREDIT_SOURCE_CHANGED';
+    };
 
 /**
  * Whether the user is an active member of the group, with their membership
@@ -581,26 +590,56 @@ export class EventRepository {
    * A group's event is written under a row lock on the group (review #264):
    * deactivating updates that row, so the two can't overlap. Created first,
    * the event is there when the deactivation cancels the group's events;
-   * deactivated first, nothing is written and the answer is null.
+   * deactivated first, nothing is written.
+   *
+   * With the paid plan on, a members-only event needs Plus or one of the starter ones, counted
+   * in this transaction (`claimMembersOnlyEvent`), so two tabs can't go over the limit. After
+   * the group's check: a refused event uses up nothing.
    */
   async createEvent(
     event: NewEvent,
     organizerUserId: string,
-  ): Promise<string | null> {
+    now: Date,
+    requirePlusForMembersOnly = false,
+  ): Promise<CreateEventResult> {
     return this.prisma.$transaction(async (tx) => {
+      const checkCredit =
+        event.visibility === 'members' && this.config.premiumEnabled;
+      if (checkCredit) {
+        // Follow account deletion (ADR 0002). NO KEY UPDATE keeps foreign-key checks free.
+        await tx.$executeRaw`SELECT 1 FROM "user" WHERE "id" = ${organizerUserId} FOR NO KEY UPDATE`;
+      }
       if (event.groupId) {
         await tx.$executeRaw`SELECT 1 FROM "group" WHERE "id" = ${event.groupId} FOR UPDATE`;
         const group = await tx.group.findUnique({
           where: { id: event.groupId },
           select: { status: true },
         });
-        if (group?.status !== 'active') return null;
+        if (group?.status !== 'active') {
+          return { ok: false, refusal: 'GROUP_INACTIVE' };
+        }
+      }
+      if (
+        checkCredit &&
+        !(await claimMembersOnlyEvent(
+          tx,
+          organizerUserId,
+          now,
+          requirePlusForMembersOnly,
+        ))
+      ) {
+        return {
+          ok: false,
+          refusal: requirePlusForMembersOnly
+            ? 'CREDIT_SOURCE_CHANGED'
+            : 'PLUS_REQUIRED',
+        };
       }
       const created = await tx.event.create({
         data: { ...event, organizerUserId },
         select: { id: true },
       });
-      return created.id;
+      return { ok: true, id: created.id };
     });
   }
 

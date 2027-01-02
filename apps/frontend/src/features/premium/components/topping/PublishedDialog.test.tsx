@@ -19,13 +19,23 @@ const plans = {
   promotionAudienceCap: 200,
   toppingDays: 3,
   friendRequestsPerDay: { free: 20, plus: 50 },
+  starterToppings: 3,
+  starterPromotions: 1,
+  starterMembersOnlyEvents: 3,
 }
 
-const status = (plan: "free" | "plus", total: number) => ({
+const status = (plan: "free" | "plus", total: number, starter = 0) => ({
   plan,
   plusValidUntil: null,
-  toppings: { fromPlan: plan === "plus" ? total : 0, purchased: 0, total, refillsAt: null },
-  promotions: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
+  toppings: {
+    fromPlan: plan === "plus" ? total : 0,
+    starter,
+    purchased: 0,
+    total: total + starter,
+    refillsAt: null,
+  },
+  promotions: { fromPlan: 0, starter: 0, purchased: 0, total: 0, refillsAt: null },
+  starterMembersOnlyLeft: 0,
 })
 /** GET /api/premium/plans and /api/premium/me, as the URL asks. */
 const serve = (me: unknown) =>
@@ -56,7 +66,9 @@ describe("PublishedDialog (N26)", () => {
     expect(within(dialog).getByRole("button", { name: "Sdílet odkaz" })).toBeInTheDocument()
     await userEvent.click(await within(dialog).findByRole("button", { name: /^Topovat za 49/ }))
     expect(onTop).toHaveBeenCalledOnce()
-    expect(dialog).toHaveTextContent("Když se do 2 dnů nenaplní, můžeš ji topovat – 3 dny první")
+    expect(dialog).toHaveTextContent(
+      "Pošli odkaz partě. Chceš víc lidí z okolí? Topovaná bude až 3 dny mezi prvními ve své lokalitě.",
+    )
   })
 
   it("with toppings left (Plus): topping without a price (review #599)", async () => {
@@ -68,6 +80,16 @@ describe("PublishedDialog (N26)", () => {
     await userEvent.click(await within(dialog).findByRole("button", { name: "Topovat akci" }))
     expect(onTop).toHaveBeenCalledOnce()
     expect(within(dialog).queryByRole("button", { name: /Kč/ })).not.toBeInTheDocument()
+  })
+
+  it("with free toppings: how many, and topping without a price", async () => {
+    serve(status("free", 0, 3))
+    await renderDialog(vi.fn())
+
+    const dialog = screen.getByRole("dialog", { name: "Akce je venku" })
+    expect(await within(dialog).findByRole("button", { name: "Topovat zdarma" })).toBeVisible()
+    expect(dialog).toHaveTextContent("Máš 3 topování zdarma.")
+    expect(dialog).not.toHaveTextContent(/Kč/)
   })
 
   it("without topping (the plan off, not the organizer's to top): only sharing", async () => {

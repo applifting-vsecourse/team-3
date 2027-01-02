@@ -23,7 +23,8 @@ export class PlansController {
   @Get()
   @UseGuards(PublicReadThrottlerGuard)
   @ApiOperation({
-    summary: 'Tarify: the prices and what Plus holds (#354)',
+    summary:
+      'Tarify: the prices, what Plus holds and what everybody gets for free at the start (#354)',
   })
   @ApiResponse({ status: 200, type: PlansResponseDto })
   @ApiResponse({ status: 404, description: 'PREMIUM_ENABLED is off' })
@@ -44,7 +45,7 @@ export class PremiumController {
   @UseGuards(AuthenticatedUserGuard)
   @ApiOperation({
     summary:
-      'My plan, the toppings left (this month in Plus + bought) and when they refill (#354, #69)',
+      'My plan, the toppings and promotions left (this month in Plus + free at the start + bought), when they refill, and the members-only events left without Plus (#354, #69)',
   })
   @ApiResponse({ status: 200, type: PremiumStatusResponseDto })
   @ApiResponse({ status: 401, description: 'Not signed in' })

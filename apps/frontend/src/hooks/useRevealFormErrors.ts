@@ -47,7 +47,7 @@ const INVALID_FIELD = '[aria-invalid="true"], [data-invalid="true"]'
  * (the event's locality comes right after its activity). On desktop that reads the two columns
  * row by row: the locality at the top of „Kde“ comes before the date lower in „Co a kdy“.
  */
-function firstInvalidField(form: HTMLFormElement) {
+function firstInvalidField(form: ParentNode) {
   const fields = [...form.querySelectorAll<HTMLElement>(INVALID_FIELD)]
   return fields.reduce<HTMLElement | undefined>(
     (first, field) =>
@@ -56,6 +56,25 @@ function firstInvalidField(form: HTMLFormElement) {
         : field,
     undefined,
   )
+}
+
+/**
+ * A field that can't take the focus itself (the map's region) names the element inside it that
+ * should: the first focusable one could be a link or a zoom button instead.
+ */
+const focusTargetOf = (field: HTMLElement) =>
+  field.tabIndex >= 0 ? field : field.querySelector<HTMLElement>("[data-focus-target]")
+
+/**
+ * Focuses the first invalid field on the page, for a dialog that saved the form and closes over
+ * it: the hook below scrolls to the field, but leaves the focus to whoever has it. False when no
+ * field is invalid.
+ */
+export function focusInvalidField(): boolean {
+  const field = firstInvalidField(document)
+  const target = field && focusTargetOf(field)
+  target?.focus({ preventScroll: true })
+  return target != null
 }
 
 /**
@@ -109,12 +128,8 @@ export function useRevealFormErrors<TFieldValues extends FieldValues>(
     if (submitCount === 0 || !formRef.current) return
     const field = firstInvalidField(formRef.current)
     if (!field) return
-    // A field that can't take the focus itself (the map's region) names the element inside it
-    // that should: the first focusable one could be a link or a zoom button instead.
-    const focusTarget =
-      field.tabIndex >= 0 ? field : field.querySelector<HTMLElement>("[data-focus-target]")
     // a form gone before the scroll ends (or a new submit) leaves no listener or timer behind
-    return reveal(field, focusTarget ?? undefined)
+    return reveal(field, focusTargetOf(field) ?? undefined)
   }, [submitCount])
 
   useEffect(() => {
