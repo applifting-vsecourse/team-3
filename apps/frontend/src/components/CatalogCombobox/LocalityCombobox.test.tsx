@@ -242,7 +242,7 @@ describe("LocalityCombobox", () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith("l-praha-8")
   })
 
-  it("lists the first 100 and says the rest are found by typing", async () => {
+  it("lists the first 100 and says above them that the rest are found by typing", async () => {
     const villages = Array.from({ length: 150 }, (_, i) =>
       locality(`obec-${i}`, `Obec ${String(i).padStart(3, "0")}`),
     )
@@ -252,7 +252,10 @@ describe("LocalityCombobox", () => {
     // counted directly: a role query over 100 rows is slow in jsdom
     const rows = () => screen.getByRole("listbox").querySelectorAll("[role=option]")
     expect(rows()).toHaveLength(100)
-    expect(screen.getByText("Další najdeš, když začneš psát.")).toBeInTheDocument()
+    const hint = screen.getByText("Další najdeš, když začneš psát.")
+    expect(
+      hint.compareDocumentPosition(screen.getByRole("listbox")) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
 
     await userEvent.type(searchField(), "zlin")
     expect(optionNames()).toEqual(["Zlín"])

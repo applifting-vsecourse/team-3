@@ -296,6 +296,12 @@ function CatalogSearch({
         // 16 px on phones, or iOS zooms in on the field
         className="text-base md:text-sm"
       />
+      {/* above the list: under it the alphabet seemed to end where the rows do */}
+      {hiddenCount > 0 ? (
+        <p className="px-4 pt-2 text-xs text-muted-foreground">
+          {query ? "Další najdeš, když napíšeš víc." : "Další najdeš, když začneš psát."}
+        </p>
+      ) : null}
       <CommandList
         ref={listRef}
         label={listLabel}
@@ -323,11 +329,6 @@ function CatalogSearch({
         )}
         {renderMore?.(query, onPick)}
       </CommandList>
-      {hiddenCount > 0 ? (
-        <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
-          {query ? "Další najdeš, když napíšeš víc." : "Další najdeš, když začneš psát."}
-        </p>
-      ) : null}
     </Command>
   )
 }
