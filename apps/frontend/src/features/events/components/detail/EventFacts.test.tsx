@@ -58,3 +58,31 @@ describe("EventFacts: practical facts (#543)", () => {
     expect(screen.queryByText("Cena")).not.toBeInTheDocument()
   })
 })
+
+describe("EventFacts: what the organizer paid for", () => {
+  it("until when the event is promoted and topped, after the other facts", () => {
+    render(
+      <EventFacts
+        event={anEventDetail({
+          recommendedUntil: new Date("2026-10-23T16:30:00.000Z"),
+          promotedUntil: new Date("2026-10-25T09:00:00.000Z"),
+        })}
+      />,
+    )
+
+    expect(fact("Promování")).toHaveTextContent("Do pátku 23. 10., 18:30")
+    expect(fact("Topování")).toHaveTextContent("Do neděle 25. 10., 10:00")
+    const labels = [...screen.getByText("Kdy").closest("dl")!.querySelectorAll("dt")].map(
+      (dt) => dt.textContent,
+    )
+    expect(labels).toEqual(["Kdy", "Kde", "Přihlašování", "Promování", "Topování"])
+    expectValidDescriptionList(screen.getByText("Kdy").closest("dl")!)
+  })
+
+  it("nothing running, or not the organizer: no row", () => {
+    render(<EventFacts event={anEventDetail({ promotedUntil: null, isPromoted: true })} />)
+
+    expect(screen.queryByText("Promování")).not.toBeInTheDocument()
+    expect(screen.queryByText("Topování")).not.toBeInTheDocument()
+  })
+})

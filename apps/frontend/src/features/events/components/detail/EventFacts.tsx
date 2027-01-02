@@ -6,11 +6,13 @@ import type { EventDetail } from "@/features/events/api/eventSchemas"
 import { approvalModeLabel, formatEventTime } from "@/features/events/lib/formatEvent"
 import { LEVEL_LABELS, priceLabel } from "@/features/events/lib/practicalInfo"
 
+import { PlacementFacts } from "./PlacementFacts"
+
 /**
  * When, where and how to join (Figma: Detail row) — the detail's panel (A-05d) and the
  * management's summary (D-03d). A group's event also says who sees it (A-05g, B-055).
  * The practical facts (#543) follow, each only when the organizer gave it: an unknown
- * price is no row, never „Zdarma“.
+ * price is no row, never „Zdarma“. Last what its organizer paid for, and until when.
  */
 export function EventFacts({ event }: { event: EventDetail }) {
   const price = priceLabel(event.priceCzk)
@@ -69,6 +71,7 @@ export function EventFacts({ event }: { event: EventDetail }) {
           {event.whatToBring}
         </DetailRow>
       ) : null}
+      <PlacementFacts event={event} />
     </dl>
   )
 }

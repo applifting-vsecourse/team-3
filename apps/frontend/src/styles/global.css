@@ -49,6 +49,9 @@
   --color-on-hero-muted: var(--on-hero-muted);
   --color-hero-pattern: var(--hero-pattern);
   --color-tile-on-hero: var(--tile-on-hero);
+  --color-plus-line: var(--plus-line);
+  --color-plus-accent: var(--plus-accent);
+  --color-plus-accent-foreground: var(--plus-accent-foreground);
 
   --color-highlight-text: var(--highlight-text);
   --color-highlight-marker: var(--highlight-marker);
@@ -141,6 +144,14 @@
   --on-hero-muted: #bccbc0;
   --hero-pattern: #1f4c37;
   --tile-on-hero: #e3f3cb;
+  /* what is paid for (Plus, topping, promotion) lies on its own dark gradient with a cream
+     button; the names are Figma's color/plus variables, so the look changes in one place */
+  --plus-from: #0f3b2b;
+  --plus-via: #0a2219;
+  --plus-to: #07150f;
+  --plus-line: #a5b5aa;
+  --plus-accent: #f6f3ea;
+  --plus-accent-foreground: #14201a;
   --highlight-text: #14201a;
   --highlight-marker: #b9f53c;
   --avatar-self: #265212;
@@ -214,6 +225,27 @@
   --button-primary-foreground: var(--primary-foreground);
   --button-primary-edge: var(--primary-edge);
   --button-primary-hover: color-mix(in srgb, var(--primary) 90%, var(--hero));
+}
+
+/* DESIGN.md › Plus offers: the surface of what is paid for. Like on-hero it switches the kit's
+   tokens inside, but its primary button is cream, not lime. tokens.test.ts checks the text and
+   the button against the gradient's lightest end. */
+@utility on-plus {
+  background-color: var(--plus-via);
+  background-image: linear-gradient(
+    to bottom right,
+    var(--plus-from) 14%,
+    var(--plus-via) 54%,
+    var(--plus-to) 86%
+  );
+  color: var(--on-hero);
+  --ring: var(--on-hero);
+  --accent: var(--hero-pattern);
+  --accent-foreground: var(--on-hero);
+  --button-primary: var(--plus-accent);
+  --button-primary-foreground: var(--plus-accent-foreground);
+  --button-primary-edge: var(--plus-accent);
+  --button-primary-hover: color-mix(in srgb, var(--plus-accent) 90%, var(--plus-via));
 }
 
 /* DESIGN.md › Type: Figma text styles, mobile first and the desktop size from md up. The display

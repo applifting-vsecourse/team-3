@@ -12,6 +12,7 @@ import { MessagesSection } from "./MessagesSection"
 import { OrganizerActions } from "./OrganizerActions"
 import { ParticipationSection } from "./ParticipationSection"
 import type { useEventDetailData } from "./useEventDetailData"
+import { useEventVisibility } from "./useEventVisibility"
 import type { useParticipationCallbacks } from "./useParticipationCallbacks"
 import { useSaveToggle } from "./useSaveToggle"
 
@@ -26,21 +27,12 @@ type EventDetailContentProps = {
 }
 
 /** Which parts of the detail this viewer gets; the parts of other features are put in here. */
-export function EventDetailContent({
-  eventId,
-  data,
-  viewerId,
-  user,
-  signInFrom,
-  participation,
-  search,
-}: EventDetailContentProps) {
+export function EventDetailContent(props: EventDetailContentProps) {
+  const { eventId, data, viewerId, user, signInFrom, participation, search } = props
   const { detail, management, organizerGroup, isOutsideGroup, myEventStars } = data
   const { event, isPending, isNotFound, error, retry } = detail
-  const save = useSaveToggle(eventId, event, {
-    viewerId: user?.id ?? null,
-    isOutsideGroup,
-  })
+  const save = useSaveToggle(eventId, event, { viewerId: user?.id ?? null, isOutsideGroup })
+  const visibility = useEventVisibility(event, viewerId, search, management.participants.requests)
   return (
     <EventDetailView
       event={event}
@@ -85,9 +77,11 @@ export function EventDetailContent({
             viewerId={viewerId}
             user={user}
             state={management}
+            hasPromotionOffer={visibility.hasPromotionOffer}
           />
         ) : undefined
       }
+      hasRequestsToDecide={management.step?.action === "requests"}
       isManagementFirst={management.isFirst}
       isShareInAction={management.step?.action === "share"}
       isLoading={isPending}
@@ -104,11 +98,13 @@ export function EventDetailContent({
             management={management}
             myEventStars={myEventStars}
             isOutsideGroup={isOutsideGroup}
+            hasPromotionOffer={visibility.hasPromotionOffer}
             group={organizerGroup}
           />
         ) : null
       }
       editAction={event ? <EventEditButton event={event} /> : null}
+      promotionOffer={visibility.promotionOffer}
       cancelSection={
         event ? (
           <CancelSection
@@ -123,6 +119,7 @@ export function EventDetailContent({
             event={event}
             viewerId={viewerId}
             search={search}
+            visibility={visibility.quietVisibility}
           />
         ) : null
       }

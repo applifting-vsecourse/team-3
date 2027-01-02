@@ -52,6 +52,20 @@ describe("EventActions", () => {
     expect(buttonNames()).toEqual([])
   })
 
+  it("„Upravit akci“ is outlined beside „Promovat akci“, the one prominent button", async () => {
+    await renderWithRouter(
+      <EventEditButton
+        event={anEventDetail({ canManage: true, canEdit: true })}
+        now={now}
+      />,
+    )
+
+    expect(screen.getByRole("link", { name: "Upravit akci" })).toHaveAttribute(
+      "data-variant",
+      "outline",
+    )
+  })
+
   it("the organizer edits and cancels, and does not deactivate", async () => {
     await renderActions({ canManage: true, canEdit: true })
 
@@ -60,9 +74,15 @@ describe("EventActions", () => {
       "/akce/e1/upravit",
     )
     expect(buttonNames()).toEqual(["Zrušit akci"])
-    // apart, at the bottom, with what follows (N39)
-    expect(screen.getByRole("region", { name: "Zrušit akci" })).toHaveTextContent(
-      "Akce zmizí ze seznamu a z mapy.",
+    const notice =
+      "Akce zmizí ze seznamu a z mapy. Kdo má k akci přístup, uvidí přes odkaz i tvůj důvod zrušení."
+    const section = screen.getByRole("region", { name: "Zrušit akci" })
+    expect(section).toHaveTextContent(notice)
+    expect(section).not.toHaveTextContent("se štítkem")
+
+    await userEvent.click(screen.getByRole("button", { name: "Zrušit akci" }))
+    expect(screen.getByRole("dialog", { name: "Zrušit akci?" })).toHaveAccessibleDescription(
+      `${notice} Upozornění dostanou přihlášení i ti, kdo si akci uložili nebo čekají na schválení či volné místo.`,
     )
   })
 

@@ -1,11 +1,13 @@
-import type { ReactNode } from "react"
-
 import { BackLink } from "@/components/BackLink/BackLink"
 import { SubBar } from "@/components/PageBand/SubBar"
 import { PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
 import { EVENTS_BACK } from "@/features/events/lib/eventDetailNav"
+
+import { EventDetailError } from "./EventDetailError"
+import { EventDetailSkeleton } from "./EventDetailSkeleton"
+import { EventNotFound } from "./EventNotFound"
 
 /**
  * Loading, an error or „not found“: the page's column with the way back, before there is a band.
@@ -15,10 +17,14 @@ import { EVENTS_BACK } from "@/features/events/lib/eventDetailNav"
  */
 export function EventDetailStatePage({
   isDesktop,
-  children,
+  isNotFound,
+  isError,
+  onRetry,
 }: {
   isDesktop: boolean
-  children: ReactNode
+  isNotFound?: boolean
+  isError: boolean
+  onRetry?: () => void
 }) {
   return (
     <>
@@ -30,7 +36,13 @@ export function EventDetailStatePage({
       )}
       <div className={cn(PAGE, "gap-4")}>
         {isDesktop ? <BackLink {...EVENTS_BACK} /> : null}
-        {children}
+        {isNotFound ? (
+          <EventNotFound />
+        ) : isError ? (
+          <EventDetailError onRetry={onRetry} />
+        ) : (
+          <EventDetailSkeleton isDesktop={isDesktop} />
+        )}
       </div>
     </>
   )

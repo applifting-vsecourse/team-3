@@ -1,5 +1,6 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import type { Prisma } from '@/generated/prisma/client';
+import type { PlacementRow } from '@/modules/premium/domain/placement';
 import {
   planOf,
   plusMonthsOf,
@@ -60,6 +61,35 @@ const paymentSelect = {
   createdAt: true,
   confirmedAt: true,
 } satisfies Prisma.PaymentSelect;
+
+/** The overview's rows of each kind: years of use, and still one bounded read. */
+const PLACEMENTS_LIMIT = 100;
+
+const placementSelect = {
+  id: true,
+  startsAt: true,
+  endsAt: true,
+  refundedAt: true,
+  event: {
+    select: {
+      id: true,
+      title: true,
+      status: true,
+      startsAt: true,
+      visibility: true,
+      organizerUserId: true,
+      minParticipants: true,
+      offAppCount: true,
+      imageKey: true,
+      activity: { select: { slug: true } },
+      // who joined meanwhile and who waits; the rejected and the gone don't count
+      participations: {
+        where: { status: { in: ['approved', 'pending'] } },
+        select: { userId: true, status: true, approvedAt: true },
+      },
+    },
+  },
+} satisfies Prisma.ToppingSelect;
 
 /** What confirming did: confirmed now, had been confirmed before (a retry), or no such payment. */
 export type ConfirmResult = 'confirmed' | 'already-confirmed' | 'not-found';
@@ -448,5 +478,34 @@ export class PremiumRepository {
   /** One user's premium changes at a time, until the transaction ends. */
   private async lockUser(db: Db, userId: string): Promise<void> {
     await db.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${`premium:${userId}`}))`;
+  }
+
+  /**
+   * The user's used toppings and promotions, the newest of each, with what the overview says of
+   * their event (its picture, who joined, who waits), and whether they organize any event. Without the events a superadmin deactivated: their detail is 404 for the organizer.
+   */
+  async findPlacements(userId: string): Promise<{
+    hasOwnEvent: boolean;
+    toppings: PlacementRow[];
+    promotions: PlacementRow[];
+  }> {
+    const visible = {
+      status: { in: ['published', 'cancelled'] },
+    } satisfies Prisma.EventWhereInput;
+    const query = {
+      where: { userId, event: visible },
+      select: placementSelect,
+      orderBy: { startsAt: 'desc' as const },
+      take: PLACEMENTS_LIMIT,
+    };
+    const [ownEvent, toppings, promotions] = await Promise.all([
+      this.prisma.event.findFirst({
+        where: { organizerUserId: userId, ...visible },
+        select: { id: true },
+      }),
+      this.prisma.topping.findMany(query),
+      this.prisma.eventPromotion.findMany(query),
+    ]);
+    return { hasOwnEvent: ownEvent !== null, toppings, promotions };
   }
 }

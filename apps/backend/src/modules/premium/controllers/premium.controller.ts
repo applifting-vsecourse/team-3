@@ -10,6 +10,7 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { PlacementsResponseDto } from './dto/placements.dto';
 import { PlansResponseDto, PremiumStatusResponseDto } from './dto/premium.dto';
 import { PremiumEnabledGuard } from './premium-enabled.guard';
 
@@ -52,5 +53,18 @@ export class PremiumController {
   @ApiResponse({ status: 404, description: 'PREMIUM_ENABLED is off' })
   me(@User() user: Identity): Promise<PremiumStatusResponseDto> {
     return this.premium.status(user.id);
+  }
+
+  @Get('me/placements')
+  @UseGuards(AuthenticatedUserGuard)
+  @ApiOperation({
+    summary:
+      'My topped and promoted events: which one, how, from when and until when, how many people joined meanwhile',
+  })
+  @ApiResponse({ status: 200, type: PlacementsResponseDto })
+  @ApiResponse({ status: 401, description: 'Not signed in' })
+  @ApiResponse({ status: 404, description: 'PREMIUM_ENABLED is off' })
+  placements(@User() user: Identity): Promise<PlacementsResponseDto> {
+    return this.premium.placements(user.id);
   }
 }

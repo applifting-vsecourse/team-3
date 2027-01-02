@@ -586,6 +586,39 @@ describe('EventsService.getEventDetail', () => {
     expect(repository.findEventDetail).toHaveBeenCalledWith('e1', now);
   });
 
+  describe('until when it is topped and promoted', () => {
+    const placement = {
+      promotedUntil: new Date('2026-10-24T10:00:00.000Z'),
+      recommendedUntil: new Date('2026-10-23T10:00:00.000Z'),
+    };
+
+    it('the organizer gets both ends', async () => {
+      const { repository, service } = setup(aDetail());
+      repository.findPlacement.mockResolvedValue(placement);
+
+      await expect(
+        service.getEventDetail('e1', 'u1', now),
+      ).resolves.toMatchObject(placement);
+      expect(repository.findPlacement).toHaveBeenCalledWith('e1', now);
+    });
+
+    it.each([
+      ['a visitor', null],
+      ['a fellow admin of the group', 'u9'],
+    ])('%s doesn’t, and it isn’t even read', async (_, viewerId) => {
+      const { repository, service } = setup(
+        aDetail({ group: { id: 'g1', name: 'Deskovkáři Karlín' } }),
+      );
+      repository.findGroupStanding.mockResolvedValue('admin');
+      repository.findPlacement.mockResolvedValue(placement);
+
+      await expect(
+        service.getEventDetail('e1', viewerId, now),
+      ).resolves.toMatchObject({ promotedUntil: null, recommendedUntil: null });
+      expect(repository.findPlacement).not.toHaveBeenCalled();
+    });
+  });
+
   describe('who gets the names (#174)', () => {
     const groupEvent = (): EventDetail =>
       aDetail({ group: { id: 'g1', name: 'Deskovkáři Karlín' } });

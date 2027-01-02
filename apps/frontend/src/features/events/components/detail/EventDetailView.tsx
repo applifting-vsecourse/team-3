@@ -12,14 +12,11 @@ import { EventAbout } from "./EventAbout"
 import { EventCapacity } from "./EventCapacity"
 import { EventDetailBand } from "./EventDetailBand"
 import { EventDetailDesktop } from "./EventDetailDesktop"
-import { EventDetailError } from "./EventDetailError"
 import { EventDetailParticipants } from "./EventDetailParticipants"
 import { EventDetailPhone } from "./EventDetailPhone"
 import { EventDetailPhoto } from "./EventDetailPhoto"
-import { EventDetailSkeleton } from "./EventDetailSkeleton"
 import { EventDetailStatePage } from "./EventDetailStatePage"
 import { EventFacts } from "./EventFacts"
-import { EventNotFound } from "./EventNotFound"
 import { EventOrganizer } from "./EventOrganizer"
 import { EventPlaceMap } from "./EventPlaceMap"
 import { HiddenEventNotice } from "./HiddenEventNotice"
@@ -35,6 +32,11 @@ type EventDetailViewProps = {
   participation?: ReactNode
   /** The organizer's and the superadmin's actions in the panel, „Zopakovat akci“ (#534), „Deaktivovat“ (#308); the page builds them. */
   organizerActions?: ReactNode
+  /**
+   * „Promovat akci“ for the organizer of an event short of people: the detail's one prominent
+   * button, so what the page puts around it is outlined then; the page builds it.
+   */
+  promotionOffer?: ReactNode
   /** „Upravit akci“ beside the title in the band (N39); the page builds it. */
   editAction?: ReactNode
   /** „Zrušit akci“ alone at the bottom of the content (N39, #52); the page builds it. */
@@ -65,6 +67,7 @@ type EventDetailViewProps = {
   similar?: ReactNode
   /** The action already shares the link (the organizer's next step, #557): no second „Sdílet“. */
   isShareInAction?: boolean
+  hasRequestsToDecide?: boolean
 }
 
 /**
@@ -92,21 +95,19 @@ export function EventDetailView({
   management,
   isManagementFirst = false,
   isShareInAction = false,
+  hasRequestsToDecide = false,
   ...slots
 }: EventDetailViewProps) {
   const isDesktop = useIsDesktopLayout()
 
   if (isNotFound || error || isLoading || !event) {
     return (
-      <EventDetailStatePage isDesktop={isDesktop}>
-        {isNotFound ? (
-          <EventNotFound />
-        ) : error ? (
-          <EventDetailError onRetry={onRetry} />
-        ) : (
-          <EventDetailSkeleton isDesktop={isDesktop} />
-        )}
-      </EventDetailStatePage>
+      <EventDetailStatePage
+        isDesktop={isDesktop}
+        isNotFound={isNotFound}
+        isError={Boolean(error)}
+        onRetry={onRetry}
+      />
     )
   }
 
@@ -123,7 +124,9 @@ export function EventDetailView({
     !isCancelled && !isHidden && event.startsAt > now ? (
       <AddToCalendar
         event={event}
-        isProminent={event.myParticipation === "approved"}
+        isProminent={
+          event.myParticipation === "approved" && !slots.promotionOffer && !hasRequestsToDecide
+        }
       />
     ) : null
   // the organizer's own lists stand in for it (#557)
@@ -182,6 +185,7 @@ export function EventDetailView({
         report: slots.report,
         participation: slots.participation,
         organizerActions: slots.organizerActions,
+        promotionOffer: slots.promotionOffer,
       }}
     />
   )
