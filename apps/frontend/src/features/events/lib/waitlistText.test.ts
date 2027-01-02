@@ -16,7 +16,10 @@ describe("freedPlaceRule", () => {
 
   it("with approval the organizer decides, however far the event is", () => {
     expect(
-      freedPlaceRule({ approvalMode: "approval", startsAt: new Date("2027-02-01T12:00:00.000Z") }, now),
+      freedPlaceRule(
+        { approvalMode: "approval", startsAt: new Date("2027-02-01T12:00:00.000Z") },
+        now,
+      ),
     ).toBe("request")
   })
 })

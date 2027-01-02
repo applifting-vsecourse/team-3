@@ -14,9 +14,7 @@ export function freedPlaceRule(
   now: Date = new Date(),
 ): FreedPlaceRule {
   if (event.approvalMode === "approval") return "request"
-  return event.startsAt.getTime() - now.getTime() >= ASSIGNED_UNTIL_MS
-    ? "assigned"
-    : "first"
+  return event.startsAt.getTime() - now.getTime() >= ASSIGNED_UNTIL_MS ? "assigned" : "first"
 }
 
 /** Under „Čekat na místo“: what waiting brings. */
