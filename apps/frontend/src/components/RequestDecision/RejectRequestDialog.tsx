@@ -1,4 +1,4 @@
-import { useRef, type RefObject } from "react"
+import { useRef, type ReactNode, type RefObject } from "react"
 import { Loader2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -11,12 +11,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { useOpenerFocus } from "@/hooks/useOpenerFocus"
 
 type RejectRequestDialogProps = {
   isOpen: boolean
   onOpenChange: (open: boolean) => void
+  title?: string
   /** What the applicant will see afterwards; differs for an event and a group. */
   description: string
+  confirmLabel?: string
+  /** More to decide with it, under the description. */
+  children?: ReactNode
   /** The rejection is on its way: the dialog can't be confirmed twice or closed. */
   isPending: boolean
   /**
@@ -39,13 +44,16 @@ type RejectRequestDialogProps = {
 export function RejectRequestDialog({
   isOpen,
   onOpenChange,
+  title = "Zamítnout žádost?",
   description,
+  confirmLabel = "Zamítnout",
+  children,
   isPending,
   onConfirm,
   fallbackFocusRef,
 }: RejectRequestDialogProps) {
-  // the button that opened it, to tell on closing whether it is still there
-  const opener = useRef<Element | null>(null)
+  const openerFocus = useOpenerFocus(fallbackFocusRef)
+  const backRef = useRef<HTMLButtonElement>(null)
   return (
     <Dialog
       open={isOpen}
@@ -54,22 +62,23 @@ export function RejectRequestDialog({
     >
       <DialogContent
         shape="question"
-        onOpenAutoFocus={() => {
-          opener.current = document.activeElement
-        }}
-        onCloseAutoFocus={(event) => {
-          if (opener.current?.isConnected) return
+        {...openerFocus}
+        // not on what stands first in `children`: a stray space would tick it
+        onOpenAutoFocus={(event) => {
+          openerFocus.onOpenAutoFocus()
           event.preventDefault()
-          fallbackFocusRef.current?.focus()
+          backRef.current?.focus()
         }}
       >
         <DialogHeader>
-          <DialogTitle>Zamítnout žádost?</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
+        {children}
         <DialogFooter>
           <DialogClose asChild>
             <Button
+              ref={backRef}
               variant="outline"
               disabled={isPending}
             >
@@ -90,7 +99,7 @@ export function RejectRequestDialog({
             }}
           >
             {isPending ? <Loader2 className="size-4 animate-spin" /> : null}
-            Zamítnout
+            {confirmLabel}
           </Button>
         </DialogFooter>
       </DialogContent>

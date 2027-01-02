@@ -36,10 +36,12 @@ export function InviteLinksDialog({
   groupId,
   isOpen,
   onClose,
+  onCloseAutoFocus,
 }: {
   groupId: string
   isOpen: boolean
   onClose: () => void
+  onCloseAutoFocus: (event: Event) => void
 }) {
   const create = useCreateGroupInviteLink(groupId)
   // kept apart from the mutation's data, which a new „Vytvořit další“ clears while it runs: the
@@ -60,7 +62,10 @@ export function InviteLinksDialog({
         if (!isNowOpen) close()
       }}
     >
-      <DialogContent shape="panel">
+      <DialogContent
+        shape="panel"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         {link ? (
           <ReadyLink
             link={link}

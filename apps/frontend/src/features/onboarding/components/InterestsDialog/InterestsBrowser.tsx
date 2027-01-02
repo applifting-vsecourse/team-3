@@ -22,22 +22,12 @@ export type InterestsBrowserProps = {
   searchLabel: string
 }
 
-/**
- * What „Upravit zájmy“ shows: the search, what is picked and under it a category first, then its
- * activities. A search goes through all the categories and, once cleared, leaves the category
- * open under it. The search stays in place, the rest scrolls.
- */
-export function InterestsBrowser(props: InterestsBrowserProps) {
-  const { categories, picked, limit, isDisabled } = props
+function useInterestsNavigation() {
   const [query, setQuery] = useState("")
   const [categoryId, setCategoryId] = useState<string>()
   const headingRef = useRef<HTMLHeadingElement>(null)
   const isStepChanged = useRef(false)
   const search = query.trim()
-  const category = categories.find(({ id }) => id === categoryId)
-  const found = search ? searchActivities(categories, search) : []
-  const hasFoundNothing = search !== "" && found.length === 0
-  const pickedIds = picked.map(({ id }) => id)
 
   // the card or the button pressed is gone with the step: the focus goes to the new one's heading
   useLayoutEffect(() => {
@@ -56,6 +46,22 @@ export function InterestsBrowser(props: InterestsBrowserProps) {
     setQuery("")
     setCategoryId(id)
   }
+
+  return { query, setQuery, search, categoryId, show, headingRef }
+}
+
+/**
+ * What „Upravit zájmy“ shows: the search, what is picked and under it a category first, then its
+ * activities. A search goes through all the categories and, once cleared, leaves the category
+ * open under it. The search stays in place, the rest scrolls.
+ */
+export function InterestsBrowser(props: InterestsBrowserProps) {
+  const { categories, picked, limit, isDisabled } = props
+  const { query, setQuery, search, categoryId, show, headingRef } = useInterestsNavigation()
+  const category = categories.find(({ id }) => id === categoryId)
+  const found = search ? searchActivities(categories, search) : []
+  const hasFoundNothing = search !== "" && found.length === 0
+  const pickedIds = picked.map(({ id }) => id)
 
   const heading = hasFoundNothing
     ? "Tohle hledání nic nenašlo"

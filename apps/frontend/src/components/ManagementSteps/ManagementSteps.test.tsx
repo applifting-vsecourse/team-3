@@ -9,7 +9,12 @@ vi.mock("sonner", () => ({ toast }))
 
 describe("ManagementSteps (#371)", () => {
   it("numbers what comes next", () => {
-    render(<ManagementSteps steps={["Sdílej odkaz.", "Kdo se přihlásí, objeví se tady."]} />)
+    render(
+      <ManagementSteps
+        steps={["Sdílej odkaz.", "Kdo se přihlásí, objeví se tady."]}
+        link={{ path: "/akce/e1", title: "Deskovky", label: "Odkaz na akci" }}
+      />,
+    )
 
     const steps = within(screen.getByRole("region", { name: "Jak to půjde dál" })).getAllByRole(
       "listitem",

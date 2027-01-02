@@ -1,19 +1,13 @@
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { Pencil, Plus } from "lucide-react"
+import { Pencil } from "lucide-react"
 import { toast } from "sonner"
 
-import { ACTION_ROW_CLASS, ActionRowContent } from "@/components/ActionRow/ActionRow"
-import { ActivityPhoto } from "@/components/ActivityPhoto/ActivityPhoto"
 import { BackLink } from "@/components/BackLink/BackLink"
-import { DestructiveSection } from "@/components/DestructiveSection/DestructiveSection"
-import { ManagementSteps } from "@/components/ManagementSteps/ManagementSteps"
 import { BandButton } from "@/components/PageBand/BandButton"
 import { SubBar } from "@/components/PageBand/SubBar"
 import { Seo } from "@/components/Seo"
-import { Button } from "@/components/ui/button"
 import { DESKTOP_QUERY, useMediaQuery } from "@/hooks/useMediaQuery"
-import { photoOf } from "@/lib/image"
 import { PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
@@ -24,33 +18,19 @@ import {
 } from "@/features/groups/api/groupsQueryOptions"
 import { CatalogState } from "@/features/groups/components/form/CatalogState"
 import { AdminOnlyNotice } from "@/features/groups/components/management/AdminOnlyNotice"
-import { DeactivateGroupButton } from "@/features/groups/components/management/DeactivateGroupButton"
-import { GroupInviteMenu } from "@/features/groups/components/management/GroupInviteMenu"
 import { GroupManagement } from "@/features/groups/components/management/GroupManagement"
-import { RecruitingPauseSwitch } from "@/features/groups/components/management/RecruitingPauseSwitch"
-import { SendAnnouncementButton } from "@/features/groups/components/management/SendAnnouncementButton"
 import { GroupBand } from "@/features/groups/components/profile/GroupBand"
 import { GroupBandFacts } from "@/features/groups/components/profile/GroupBandFacts"
 import { InactiveGroupNotice } from "@/features/groups/components/profile/InactiveGroupNotice"
 import { useOpenSavedGroup } from "@/features/groups/hooks/useOpenSavedGroup"
-import { groupEmptySteps, groupNextStep } from "@/features/groups/lib/manageGroup"
 
 export const Route = createFileRoute("/_ProtectedPages/skupiny/$groupId/sprava")({
   component: ManageGroupPage,
 })
 
 /**
- * Figma D-07 (mobile) and D-07d (desktop), the admin's entry from the group
- * page: requests and members (#46), editing and deactivation (#54). A
- * deactivated group is read-only, so its management is closed.
- *
- * Laid out as the group page (N39): the band with the activity, the name, the facts ending
- * „Spravuješ ty“ and „Upravit skupinu“ beside the title — on a phone in the activity's row, under
- * the bar „Správa skupiny“ and the photo. Then one next step — decide the waiting requests,
- * invite people while the admin is alone, or write to the members — and the lists; the group's
- * other actions as rows in a panel on the right (under the lists on a phone), and
- * „Deaktivovat skupinu“ alone at the bottom. One tree for a phone and desktop, only CSS
- * rearranges it, so an open dialog survives crossing 768 px (#316).
+ * The admin's side of a group: its band with „Upravit skupinu“, then what `GroupManagement` offers.
+ * A deactivated group is read-only, so its management is closed.
  */
 function ManageGroupPage() {
   const { groupId } = Route.useParams()
@@ -70,13 +50,6 @@ function ManageGroupPage() {
   const membersQuery = useQuery({ ...groupMembersQueryOptions(groupId), enabled: isManaging })
   // one source for who is in: the members list, the group's count until it loads (review #382)
   const memberCount = membersQuery.data?.members.length ?? group?.memberCount ?? 0
-  const nextStep = membersQuery.data
-    ? groupNextStep(
-        membersQuery.data.requests.length,
-        membersQuery.data.members.length,
-        group?.recruitingPaused,
-      )
-    : null
   const back = {
     to: "/skupiny/$groupId",
     params: { groupId },
@@ -120,16 +93,10 @@ function ManageGroupPage() {
       {isManaging ? (
         <>
           {isDesktop ? null : (
-            <>
-              <SubBar
-                back={back}
-                label="Správa skupiny"
-              />
-              <ActivityPhoto
-                slug={group.activity.slug}
-                photo={photoOf(group)}
-              />
-            </>
+            <SubBar
+              back={back}
+              label="Správa skupiny"
+            />
           )}
           <GroupBand
             group={group}
@@ -153,104 +120,12 @@ function ManageGroupPage() {
             groupId={groupId}
             title="Správa skupiny"
           />
-        ) : group ? (
-          // D-07d (N39): the photo, the next step, the lists and „Deaktivovat“ on the left, the
-          // panel with the other actions on the right; a phone stacks them in
-          // this order, the panel after the lists
-          <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] md:grid-rows-[auto_auto_1fr] md:gap-x-8 md:gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] lg:gap-x-12">
-            <div className="hidden md:block">
-              <ActivityPhoto
-                slug={group.activity.slug}
-                photo={photoOf(group)}
-              />
-            </div>
-            <div className="flex flex-col gap-6">
-              {nextStep ? (
-                <div className="flex flex-col gap-3">
-                  <p>{nextStep.text}</p>
-                  {nextStep.action === "invite" ? (
-                    // #352: alone in the group, inviting is what comes next; closed until asked
-                    <GroupInviteMenu group={group} />
-                  ) : nextStep.action === "write" && viewerId ? (
-                    <SendAnnouncementButton
-                      groupId={groupId}
-                      viewerId={viewerId}
-                      memberCount={memberCount}
-                      variant="default"
-                      className="w-full md:w-auto md:self-start"
-                    />
-                  ) : null}
-                </div>
-              ) : null}
-              <GroupManagement
-                groupId={groupId}
-                isRecruitingPaused={group.recruitingPaused}
-                aloneNextStep={
-                  // #352: no „Odkaz na skupinu“ here — inviting lives in „Pozvat do skupiny“ alone,
-                  // so sharing the page and the invites without approval don't read alike;
-                  // paused (#606): no steps about how people join, the next step says why
-                  group.recruitingPaused ? null : (
-                    <ManagementSteps steps={groupEmptySteps(group.type)} />
-                  )
-                }
-              />
-            </div>
-            {/* the actions as rows; on a phone no frame. The facts are in the band alone */}
-            <section
-              aria-label="Skupina a její akce"
-              className="flex flex-col gap-4 md:col-start-2 md:row-span-3 md:row-start-1 md:rounded-2xl md:border md:border-card-border md:bg-card md:p-6 md:text-card-foreground"
-            >
-              {/* until the members are here the rows are unknown: no row appears only to move
-                  away (review #382) */}
-              <div className="flex flex-col">
-                {/* Figma D-07, D-07d: „Napsat členům“ opens D-08 (#194), unless it is the next step */}
-                {viewerId && nextStep && nextStep.action !== "write" && memberCount > 1 ? (
-                  <SendAnnouncementButton
-                    groupId={groupId}
-                    viewerId={viewerId}
-                    memberCount={memberCount}
-                    isRow
-                  />
-                ) : null}
-                {/* #352: „Pozvat do skupiny“ in place of „Sdílet pozvánku“; it opens below itself
-                    (Figma D-07hd); while recruiting is paused (#606) it leaves out sharing the
-                    page, the invites without approval still work (team 5. 12.) */}
-                {nextStep && nextStep.action !== "invite" ? (
-                  <GroupInviteMenu
-                    group={group}
-                    isRow
-                  />
-                ) : null}
-                {/* PO 26. 11.: „V detailu skupiny nejde založit akce“ — from the management too */}
-                <Button
-                  asChild
-                  variant="ghost"
-                  className={ACTION_ROW_CLASS}
-                >
-                  <Link
-                    to="/skupiny/$groupId/akce/nova"
-                    params={{ groupId }}
-                  >
-                    <ActionRowContent icon={Plus}>Založit akci skupiny</ActionRowContent>
-                  </Link>
-                </Button>
-              </div>
-              <RecruitingPauseSwitch group={group} />
-            </section>
-            {/* N39: what can't be taken back, apart from the everyday actions, at the bottom */}
-            <div className="md:col-start-1 md:row-start-3">
-              <DestructiveSection
-                title="Deaktivovat skupinu"
-                description="Skupina zmizí z hledání a nikdo nový se nepřidá. Nadcházející akce skupiny se zruší. Členové i proběhlé akce zůstanou."
-              >
-                <DeactivateGroupButton
-                  groupId={groupId}
-                  groupName={group.name}
-                  onDeactivated={onDeactivated}
-                />
-              </DestructiveSection>
-            </div>
-          </div>
+        ) : group && viewerId ? (
+          <GroupManagement
+            group={group}
+            viewerId={viewerId}
+            onDeactivated={onDeactivated}
+          />
         ) : (
           <CatalogState
             queries={[groupQuery]}

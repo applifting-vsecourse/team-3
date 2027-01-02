@@ -88,6 +88,7 @@ export function EventDetailContent({
           />
         ) : undefined
       }
+      isManagementFirst={management.isFirst}
       isShareInAction={management.step?.action === "share"}
       isLoading={isPending}
       isNotFound={isNotFound}

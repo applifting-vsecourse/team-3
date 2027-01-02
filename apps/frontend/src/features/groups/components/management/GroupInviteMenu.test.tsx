@@ -86,6 +86,20 @@ describe("„Pozvat do skupiny“ in the group's management (#352, #742)", () =>
     expect(api.get).not.toHaveBeenCalled()
   })
 
+  it("closing the second window gives the focus back to „Pozvat do skupiny“", async () => {
+    const user = userEvent.setup()
+    show()
+    await user.click(screen.getByRole("button", { name: /Odkaz bez schvalování/ }))
+    expect(screen.queryByRole("dialog", { name: "Pozvat do skupiny" })).not.toBeInTheDocument()
+    const dialog = screen.getByRole("dialog", { name: "Odkaz bez schvalování" })
+    expect(dialog).toContainElement(document.activeElement as HTMLElement)
+
+    await user.keyboard("{Escape}")
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Pozvat do skupiny" })).toHaveFocus()
+  })
+
   it("a public group: whoever opens the page joins by themselves", () => {
     show({ group: group({ type: "public" }) })
     expect(screen.getByRole("button", { name: /Sdílet stránku skupiny/ })).toHaveTextContent(

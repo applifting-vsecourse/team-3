@@ -103,6 +103,34 @@ describe("PageBand", () => {
     expect(corner).toHaveClass("md:hidden", "inset-0")
   })
 
+  it("a page under a section and a detail have the same motif as the section", async () => {
+    for (const variant of ["sub", "detail"] as const) {
+      const { container, unmount } = await renderWithRouter(
+        <PageBand
+          variant={variant}
+          title="Florbal Podvinný mlýn"
+        />,
+      )
+      const [big, corner] = motifBoxes(container)
+      expect(big).toHaveClass("xl:block", "inset-0")
+      expect(corner).toHaveClass("md:hidden", "inset-0")
+      unmount()
+    }
+  })
+
+  it("no motif on a phone where the band is only a bar or a title on the page", async () => {
+    for (const phone of [{ isCompactOnMobile: true }, { isPlainOnMobile: true }]) {
+      const { container, unmount } = await renderWithRouter(
+        <PageBand
+          title="Upravit akci"
+          {...phone}
+        />,
+      )
+      expect(container.querySelector("[aria-hidden='true'].md\\:hidden")).toBeNull()
+      unmount()
+    }
+  })
+
   it("no logo by a section's title: the header has it right above (Verča 5. 12.)", async () => {
     await renderWithRouter(
       <PageBand
