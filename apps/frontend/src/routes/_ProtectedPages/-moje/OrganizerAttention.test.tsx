@@ -56,6 +56,9 @@ describe("OrganizerAttention (PO-12, #536)", () => {
           promotionAudienceCap: 200,
           toppingDays: 3,
           friendRequestsPerDay: { free: 20, plus: 50 },
+          starterToppings: 3,
+          starterPromotions: 1,
+          starterMembersOnlyEvents: 3,
         }),
     })
     const event = aMyEvent({

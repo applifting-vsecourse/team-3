@@ -12,6 +12,7 @@ import {
   promotionRefusal,
   recommendedEventsWhere,
 } from './promotion';
+import { STARTER_PROMOTIONS } from './starter';
 
 const now = new Date('2026-11-29T10:00:00.000Z');
 const inDays = (days: number): Date =>
@@ -30,6 +31,7 @@ describe('promotionBalance', () => {
   const counts = {
     usedFromPlanThisMonth: 0,
     creditedFromPlanThisMonth: 0,
+    starterUsed: STARTER_PROMOTIONS,
     purchasedPaid: 0,
     purchasedUsed: 0,
   };
@@ -37,10 +39,10 @@ describe('promotionBalance', () => {
   it('Plus: 1 a month, plus the bought ones', () => {
     expect(
       promotionBalance({ ...counts, plan: 'plus', purchasedPaid: 2 }),
-    ).toEqual({ fromPlan: 1, purchased: 2, total: 3 });
+    ).toEqual({ fromPlan: 1, starter: 0, purchased: 2, total: 3 });
     expect(
       promotionBalance({ ...counts, plan: 'plus', usedFromPlanThisMonth: 1 }),
-    ).toEqual({ fromPlan: 0, purchased: 0, total: 0 });
+    ).toEqual({ fromPlan: 0, starter: 0, purchased: 0, total: 0 });
   });
 
   it('one given back from the month before counts to this one, as the toppings do', () => {
@@ -51,10 +53,24 @@ describe('promotionBalance', () => {
         usedFromPlanThisMonth: 1,
         creditedFromPlanThisMonth: 1,
       }),
-    ).toEqual({ fromPlan: 1, purchased: 0, total: 1 });
+    ).toEqual({ fromPlan: 1, starter: 0, purchased: 0, total: 1 });
   });
 
-  it('Free: only the bought ones not used yet', () => {
+  it('every account starts with its free one, kept beside Plus', () => {
+    expect(
+      promotionBalance({ ...counts, plan: 'free', starterUsed: 0 }),
+    ).toEqual({
+      fromPlan: 0,
+      starter: STARTER_PROMOTIONS,
+      purchased: 0,
+      total: STARTER_PROMOTIONS,
+    });
+    expect(
+      promotionBalance({ ...counts, plan: 'plus', starterUsed: 0 }),
+    ).toMatchObject({ fromPlan: 1, starter: STARTER_PROMOTIONS });
+  });
+
+  it('Free with the free one used: only the bought ones not used yet', () => {
     expect(
       promotionBalance({
         ...counts,
@@ -62,7 +78,7 @@ describe('promotionBalance', () => {
         purchasedPaid: 1,
         purchasedUsed: 1,
       }),
-    ).toEqual({ fromPlan: 0, purchased: 0, total: 0 });
+    ).toEqual({ fromPlan: 0, starter: 0, purchased: 0, total: 0 });
   });
 });
 

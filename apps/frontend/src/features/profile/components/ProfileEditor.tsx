@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import type { ReactElement, ReactNode, Ref } from "react"
 
 import { Form } from "@/components/ui/form"
 import type { ActivityCategory, Locality } from "@/lib/catalog/catalogSchemas"
@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils"
 import { type ProfileInput } from "@/features/profile/api/profileSchemas"
 import type { PhotoChange } from "@/features/profile/api/profileUpload"
 import { useProfileEditor } from "@/features/profile/hooks/useProfileEditor"
+import type { SaveProfile } from "@/features/profile/hooks/useSaveOnceReady"
 import { collectDraft, type ProfileDraft } from "@/features/profile/lib/profileDraft"
 import { DEFAULT_VISIBILITY } from "@/features/profile/lib/profileSave"
 
@@ -46,6 +47,9 @@ export type ProfileEditorProps = {
   hasColumns?: boolean
   /** Whether something isn't saved yet (a field or a picked photo), for useConfirmLeave (QA-A038). */
   onDirtyChange?: (isDirty: boolean) => void
+  /** For „Uložit a odejít“ in the page's ConfirmLeaveDialog. */
+  saveRef?: Ref<SaveProfile>
+  backToProfile?: ReactElement
   onboarding?: {
     minimumInterests: number
     onBack: (draft: ProfileDraft) => void
@@ -65,17 +69,18 @@ export function ProfileEditor({
   onSave,
   hasColumns = false,
   onDirtyChange,
+  saveRef,
+  backToProfile,
   onboarding,
 }: ProfileEditorProps) {
-  // a picked photo still being made ready: saving now would leave it out (review #704)
-  const [isPreparingPhoto, setPreparingPhoto] = useState(false)
-  const { form, values, saving, isBusy } = useProfileEditor({
+  const { form, formRef, values, saving, isBusy, isDirty, ...photo } = useProfileEditor({
     initial,
     draft,
     photoKey,
     onboarding,
     onSave,
     onDirtyChange,
+    saveRef,
   })
   const allActivities = categories.flatMap(({ activities }) => activities)
   const interestName = (id: string) =>
@@ -84,6 +89,7 @@ export function ProfileEditor({
   return (
     <Form {...form}>
       <form
+        ref={formRef}
         noValidate
         onSubmit={(event) => void form.handleSubmit(saving.save)(event)}
         className="space-y-6"
@@ -104,7 +110,11 @@ export function ProfileEditor({
               isDisabled={isBusy}
               error={saving.photoError}
               onChange={saving.changePhoto}
-              onPreparingChange={setPreparingPhoto}
+              onPreparingChange={(isPreparing) => {
+                if (isPreparing) saving.clearSaved()
+                photo.setPreparingPhoto(isPreparing)
+              }}
+              onProblemChange={photo.setPhotoProblem}
             />
             <ProfileIdentityFields
               control={form.control}
@@ -147,9 +157,11 @@ export function ProfileEditor({
         </fieldset>
         <ProfileEditorFooter
           errorMessage={saving.errorMessage}
-          isSaved={saving.isSaved && !form.formState.isDirty}
+          backToProfile={backToProfile}
+          isSaved={saving.isSaved && !isDirty}
           isBusy={isBusy}
-          isPreparingPhoto={isPreparingPhoto}
+          isDirty={isDirty}
+          isPreparingPhoto={photo.isPreparingPhoto}
           onboarding={
             onboarding && {
               onBack: () =>

@@ -11,7 +11,7 @@ import {
 import { eventKeys } from "@/features/events/api/eventsQueryOptions"
 
 type CreateEventVariables = {
-  input: EventInput
+  input: EventInput & { requirePlusForMembersOnly?: boolean }
   image?: File | null
   /** „Dát vědět lidem z minula“ (QA-A062): the past event whose participants hear of this one. */
   notifyPastOf?: string
