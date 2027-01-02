@@ -6,7 +6,7 @@ import { useMyEventsTab } from "@/features/events/hooks/useMyEvents"
 import type { MyEventsTabName } from "@/features/events/lib/myEvents"
 import { aMyEvent } from "@/features/events/test/anEvent"
 
-type Data = { events?: MyEvent[]; isPending: boolean }
+type Data = { events?: MyEvent[]; isPending: boolean; isFetching?: boolean }
 type Props = { urlTab?: MyEventsTabName; attending: Data; organizing: Data }
 
 const loading: Data = { isPending: true }
@@ -45,6 +45,24 @@ describe("useMyEventsTab (#188)", () => {
 
     rerender({ attending: going, organizing: withRequests })
     expect(result.current).toBe("prihlasen")
+  })
+
+  it("waits for a remembered list to load again: a request came or was decided since", () => {
+    const arrived = renderTab({
+      attending: { ...going, isFetching: true },
+      organizing: { ...noRequests, isFetching: true },
+    })
+    expect(arrived.result.current).toBeUndefined()
+    arrived.rerender({ attending: going, organizing: withRequests })
+    expect(arrived.result.current).toBe("poradam")
+
+    const decided = renderTab({
+      attending: going,
+      organizing: { ...withRequests, isFetching: true },
+    })
+    expect(decided.result.current).toBeUndefined()
+    decided.rerender({ attending: going, organizing: noRequests })
+    expect(decided.result.current).toBe("prihlasen")
   })
 
   it("the tab in the URL wins, whatever waits", () => {

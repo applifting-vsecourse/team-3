@@ -1,13 +1,15 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router"
-import { render, screen, within } from "@testing-library/react"
+import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { router } from "@/app/router"
 import { authKeys } from "@/lib/auth-keys"
 
+import { eventKeys } from "@/features/events/api/eventsQueryOptions"
 import { aMyEvent } from "@/features/events/test/anEvent"
+import { groupKeys } from "@/features/groups/api/groupsQueryOptions"
 
 vi.mock("@/features/auth/lib/auth-client", () => ({
   authClient: { getSession: vi.fn().mockResolvedValue({ data: null, error: null }) },
@@ -32,7 +34,7 @@ type Answers = {
 }
 
 /** Moje on `url` for a signed-in user, the API answering the events and the groups. */
-async function renderMy(url: string, answers: Answers) {
+async function renderMy(url: string, answers: Answers, seed?: (client: QueryClient) => void) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
@@ -56,6 +58,7 @@ async function renderMy(url: string, answers: Answers) {
   )
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   queryClient.setQueryData(authKeys.session(), { user })
+  seed?.(queryClient)
   const app = createRouter({
     ...router.options,
     context: { queryClient },
@@ -375,6 +378,33 @@ describe("Moje: the old addresses lead there (#304)", () => {
     const app = await renderMy("/moje", {})
 
     expect(app.state.location.pathname).toBe("/moje/akce")
+  })
+
+  it("/moje opens on Pořádám for a request that came since the last visit", async () => {
+    await renderMy("/moje", { attending: [going], organizing: [withRequests] }, (client) => {
+      // both lists remembered from a visit an hour ago, without the request
+      const updatedAt = Date.now() - 60 * 60 * 1000
+      client.setQueryData(eventKeys.mine("attending", user.id), [going], { updatedAt })
+      client.setQueryData(eventKeys.mine("organizing", user.id), [noRequests], { updatedAt })
+    })
+
+    await waitFor(async () =>
+      expect(await tab(/^Pořádám/)).toHaveAttribute("aria-selected", "true"),
+    )
+  })
+
+  it("the number on Skupiny goes once the last request is decided", async () => {
+    const answers: Answers = { groups: [volejbal] }
+    let client: QueryClient | undefined
+    await renderMy("/moje/akce", answers, (queryClient) => {
+      client = queryClient
+    })
+    expect(await tab(/^Skupiny 1 žádost čeká$/)).toBeInTheDocument()
+
+    answers.groups = [{ ...volejbal, pendingRequests: 0 }]
+    await client?.invalidateQueries({ queryKey: groupKeys.lists() })
+
+    expect(await tab(/^Skupiny$/)).toBeInTheDocument()
   })
 
   it("/moje opens on Akce even when only requests to join my groups wait, and says so on Skupiny", async () => {

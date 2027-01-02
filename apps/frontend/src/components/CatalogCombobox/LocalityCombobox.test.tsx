@@ -256,6 +256,7 @@ describe("LocalityCombobox", () => {
     expect(
       hint.compareDocumentPosition(screen.getByRole("listbox")) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
+    expect(searchField()).toHaveAccessibleDescription("Další najdeš, když začneš psát.")
 
     await userEvent.type(searchField(), "zlin")
     expect(optionNames()).toEqual(["Zlín"])

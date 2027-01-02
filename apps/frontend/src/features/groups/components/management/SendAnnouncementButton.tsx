@@ -6,7 +6,6 @@ import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
 
-import { ACTION_ROW_CLASS, ActionRowContent } from "@/components/ActionRow/ActionRow"
 import { FormDialog } from "@/components/FormDialog/FormDialog"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -31,7 +30,6 @@ import {
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { subjectBodyErrorsOf } from "@/lib/subjectBodyErrors"
-import { cn } from "@/lib/utils"
 
 import {
   ANNOUNCEMENT_BODY_MAX_LENGTH,
@@ -43,6 +41,8 @@ import {
   announcementRecipientsLabel,
   remainingAnnouncementsLabel,
 } from "@/features/groups/lib/formatGroup"
+
+import { QUICK_ACTION_CLASS, QuickActionContent } from "./QuickAction"
 
 // Same rules as the API (CreateGroupAnnouncementDto), so the dialog says so before the server does.
 const schema = z.object({
@@ -73,11 +73,6 @@ type SendAnnouncementButtonProps = {
   viewerId: string
   /** Active members including admins (the group's memberCount). */
   memberCount: number
-  /** The management's next step makes it the primary button (#371). */
-  variant?: "default" | "outline"
-  /** Among the group's other actions: a row with its icon and arrow (N39). */
-  isRow?: boolean
-  className?: string
 }
 
 /**
@@ -91,9 +86,6 @@ export function SendAnnouncementButton({
   groupId,
   viewerId,
   memberCount,
-  variant = "outline",
-  isRow = false,
-  className,
 }: SendAnnouncementButtonProps) {
   const [isOpen, setIsOpen] = useState(false)
   const send = useSendAnnouncement(groupId)
@@ -123,22 +115,17 @@ export function SendAnnouncementButton({
       }}
     >
       <DialogTrigger asChild>
-        {isRow ? (
-          <Button
-            variant="ghost"
-            className={cn(ACTION_ROW_CLASS, className)}
-          >
-            <ActionRowContent icon={MessageSquareText}>Napsat členům</ActionRowContent>
-          </Button>
-        ) : (
-          <Button
-            variant={variant}
-            size="lg"
-            className={cn("h-11", className)}
-          >
-            Napsat členům
-          </Button>
-        )}
+        <Button
+          variant="ghost"
+          className={QUICK_ACTION_CLASS}
+          aria-label="Napsat členům"
+        >
+          <QuickActionContent
+            icon={MessageSquareText}
+            shortLabel="Napsat členům"
+            description="Zpráva přijde všem členům"
+          />
+        </Button>
       </DialogTrigger>
       <DialogContent shape="panel">
         <Form {...form}>

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { screen } from "@testing-library/react"
+import { act, renderHook, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -248,6 +248,49 @@ describe("the organizer's part of the detail (#557)", () => {
     expect(router.history.length).toBe(length)
     expect(router.state.location.hash).toBe("zadosti")
   })
+
+  it("requests waited when the page opened: the part keeps its place once they are decided", async () => {
+    answer(twoRequests)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: 0 } } })
+    const event = anEventDetail({ canManage: true, approvalMode: "approval" })
+    const { result } = renderHook(() => useEventManagement("e1", event, organizer, now), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    })
+    expect(result.current.isFirst).toBe(false)
+    await waitFor(() => expect(result.current.isFirst).toBe(true))
+
+    answer({ participants: twoRequests.participants, requests: [] })
+    await act(() => client.invalidateQueries())
+    await waitFor(() => expect(result.current.participants.requests).toHaveLength(0))
+    expect(result.current.isFirst).toBe(true)
+  })
+
+  it.each([
+    ["cancelled", { status: "cancelled" as const }],
+    ["started", { startsAt: new Date("2026-10-19T08:00:00.000Z") }],
+  ])(
+    "a request left at a %s event can't be decided, so the part doesn't come first",
+    async (_, patch) => {
+      answer({
+        participants: [],
+        requests: [
+          { id: "u7", nickname: "Karel Novák", fullName: null, requestedAt: now, message: null },
+        ],
+      })
+      const client = new QueryClient()
+      const event = anEventDetail({ canManage: true, approvalMode: "approval", ...patch })
+      const { result } = renderHook(() => useEventManagement(event.id, event, organizer, now), {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      })
+
+      await waitFor(() => expect(result.current.participants.requests).toHaveLength(1))
+      expect(result.current.isFirst).toBe(false)
+    },
+  )
 
   it("nothing waiting but people coming: the participants open first, not an empty tab (QA-A287)", async () => {
     answer({

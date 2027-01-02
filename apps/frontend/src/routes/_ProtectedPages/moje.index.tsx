@@ -6,6 +6,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router"
  */
 export const Route = createFileRoute("/_ProtectedPages/moje/")({
   beforeLoad: () => {
-    throw redirect({ to: "/moje/akce", replace: true })
+    // what the page came with goes along, e.g. the result of verifying the e-mail
+    throw redirect({ to: "/moje/akce", replace: true, state: true })
   },
 })

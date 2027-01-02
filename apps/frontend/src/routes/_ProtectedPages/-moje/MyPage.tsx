@@ -10,7 +10,7 @@ import { PAGE_WITH_NAV } from "@/lib/pageLayout"
 import { requestsWaitingLabel } from "@/lib/requestCount"
 import { cn } from "@/lib/utils"
 
-export type MySection = "akce" | "skupiny"
+type MySection = "akce" | "skupiny"
 
 type MyPageProps = {
   section: MySection
