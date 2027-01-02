@@ -57,10 +57,12 @@ describe("the friendship request's card", () => {
     expect(organizedEventsLabel(count)).toBe(label)
   })
 
-  it("promises the full name only to who doesn't see it yet", () => {
+  it("says whose full name will be seen: both, or only the viewer's when they see the other one", () => {
     expect(acceptingMeans(false)).toBe(
       "Když přijmeš, uvidíte navzájem svoje celé jméno a na jaké akce se chystáte.",
     )
-    expect(acceptingMeans(true)).toBe("Když přijmeš, uvidíte navzájem, na jaké akce se chystáte.")
+    expect(acceptingMeans(true)).toBe(
+      "Když přijmeš, uvidí i tvoje celé jméno a oba uvidíte, na jaké akce se chystáte.",
+    )
   })
 })

@@ -106,11 +106,13 @@ describe("FriendRequestCard (Figma: Profil/Žádost o přátelství)", () => {
     ).toEqual(["a", "b", "c", "a další 2"])
   })
 
-  it("who already sees the full name isn't promised it", () => {
+  it("who already sees the full name learns that theirs will be seen too", () => {
     show({ fullName: "Petra Nováková" })
 
     expect(
-      screen.getByText("Když přijmeš, uvidíte navzájem, na jaké akce se chystáte."),
+      screen.getByText(
+        "Když přijmeš, uvidí i tvoje celé jméno a oba uvidíte, na jaké akce se chystáte.",
+      ),
     ).toBeInTheDocument()
   })
 

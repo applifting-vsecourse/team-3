@@ -68,8 +68,8 @@ export const organizedEventsLabel = (count: number): string | null =>
     ? `${count} ${plural(count, "pořádaná akce", "pořádané akce", "pořádaných akcí")}`
     : null
 
-/** What accepting changes. Who already sees the full name isn't promised it again. */
+/** What accepting changes. Who already sees the full name learns that theirs will be seen too. */
 export const acceptingMeans = (isFullNameKnown: boolean): string =>
   isFullNameKnown
-    ? "Když přijmeš, uvidíte navzájem, na jaké akce se chystáte."
+    ? "Když přijmeš, uvidí i tvoje celé jméno a oba uvidíte, na jaké akce se chystáte."
     : "Když přijmeš, uvidíte navzájem svoje celé jméno a na jaké akce se chystáte."
