@@ -34,7 +34,7 @@ export function ActivityPhoto({ slug, photo: own, children, fullLabel }: Activit
       // the library's photo is decoration; an own image opens whole, so it isn't hidden
       aria-hidden={canOpen ? undefined : true}
       data-slot="activity-photo"
-      className="relative h-55 w-full shrink-0 overflow-hidden md:h-85 md:rounded-2xl"
+      className="relative h-35 w-full shrink-0 overflow-hidden md:h-85 md:rounded-2xl"
     >
       <img
         src={photo.src}

@@ -431,12 +431,20 @@
     overflow-y: scroll;
   }
   /* QA-A394 (WCAG 2.4.11): a control reached with Tab is scrolled clear of the fixed bottom
-     navigation on a phone (h-16) and of a page's sticky action bar over it (bottom-16, about
-     h-20: the group's page, the event's detail; review #702), not left under them. The header's
-     sticky part is handled by the anchors' own scroll-mt-16, so no top padding counts it twice. */
+     navigation on a phone and of a page's own bottom action over it, not left under them. No more
+     than what they cover: a button in view but inside the padding counts as hidden, so the page
+     jumps when the focus comes back to it from a window. The header's sticky part is handled by
+     the anchors' own scroll-mt-16, so no top padding counts it twice. */
   @media (max-width: 767px) {
     html {
-      scroll-padding-bottom: calc(4rem + 5rem + 1rem);
+      --bottom-clearance: calc(var(--bottom-cover) + 0.5rem);
+      scroll-padding-bottom: var(--bottom-clearance);
+    }
+    /* The bar itself stands in that padding, yet its buttons are always in view: the padding
+       doesn't count for them. Only in <main>: a window's footer has the same mark and scrolls in
+       its own box. */
+    main [data-toast-clear] * {
+      scroll-margin-bottom: calc(-1 * var(--bottom-clearance));
     }
   }
   /* PO 26. 11. (#447, video): on a Mac, Chrome bounces the page past its end (the trackpad's
@@ -485,6 +493,8 @@
 :root {
   /* the default; useToastClearance measures what the page marked data-toast-clear */
   --toast-bottom: 80px;
+  /* the bottom navigation alone; measured there too, with the page's own bottom action */
+  --bottom-cover: 4rem;
   --toast-offset: var(--toast-bottom);
 }
 

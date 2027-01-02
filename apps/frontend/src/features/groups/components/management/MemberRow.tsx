@@ -1,59 +1,44 @@
-import { Ban, UserMinus } from "lucide-react"
-
 import { PersonRow } from "@/components/PersonRow/PersonRow"
 import { personLabel } from "@/lib/person"
 
 import type { GroupMemberEntry } from "@/features/groups/api/groupSchemas"
+import { memberDescription } from "@/features/groups/lib/memberDescription"
 
-import { MemberActionsMenu } from "./MemberActionsMenu"
+import { PersonRowButton } from "./PersonRowButton"
 
-/**
- * „Člen skupiny · přes odkaz“: whoever came through an invite nobody approved, so the
- * admins can tell — and remove someone they didn't mean to invite.
- */
-const memberDescription = (member: GroupMemberEntry): string => {
-  const role = member.role === "admin" ? "Správce skupiny" : "Člen skupiny"
-  if (member.joinedVia === "link") return `${role} · přes odkaz s pozvánkou`
-  if (member.joinedVia === "email") return `${role} · přes pozvánku e-mailem`
-  return role
-}
-
-type MemberRowProps = {
+/** One member in the management; a tap opens what the admin can do with them, never with oneself. */
+export function MemberRow({
+  member,
+  isViewer,
+  onSelect,
+}: {
   member: GroupMemberEntry
-  /** Asks first; an admin can be neither removed nor blocked here. */
-  onRemove: (kind: "remove" | "block-member") => void
-}
-
-/** One member in the group's management, with „⋯“ at the row's right edge. */
-export function MemberRow({ member, onRemove }: MemberRowProps) {
+  isViewer: boolean
+  onSelect: () => void
+}) {
   return (
     <li className="min-w-0">
-      <PersonRow
-        name={member.nickname}
-        fullName={member.fullName}
-        userId={member.userId}
-        description={memberDescription(member)}
-        endAction={
-          member.role === "member" ? (
-            <MemberActionsMenu
-              userId={member.userId}
-              name={personLabel(member)}
-              actions={[
-                {
-                  label: "Odebrat ze skupiny",
-                  icon: <UserMinus aria-hidden />,
-                  onSelect: () => onRemove("remove"),
-                },
-                {
-                  label: "Zablokovat",
-                  icon: <Ban aria-hidden />,
-                  onSelect: () => onRemove("block-member"),
-                },
-              ]}
-            />
-          ) : undefined
-        }
-      />
+      {isViewer ? (
+        <PersonRow
+          name={member.nickname}
+          fullName={member.fullName}
+          photoKey={member.photoKey}
+          description={`${memberDescription(member)} (ty)`}
+          className="py-2"
+        />
+      ) : (
+        <PersonRowButton
+          person={{
+            name: member.nickname,
+            fullName: member.fullName,
+            photoKey: member.photoKey,
+          }}
+          description={memberDescription(member)}
+          label={`Možnosti: ${personLabel(member)}`}
+          onSelect={onSelect}
+          data-member-actions={member.userId}
+        />
+      )}
     </li>
   )
 }
