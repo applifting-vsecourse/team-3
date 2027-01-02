@@ -8,11 +8,11 @@ export const DECK_GRID =
   "lg:grid lg:max-w-none lg:min-h-120 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:grid-rows-[1fr_auto] lg:gap-0"
 
 /**
- * The photo of the upright card: 300 px, as in the design. Between `md` and `lg` a low window
- * (a tablet on its side, a small browser window) takes it lower, so the name over its bottom edge
+ * The photo of the upright card: 300 px, as in the design. Below `lg` a low window
+ * (a small phone or a tablet on its side) takes it lower, so the name over its bottom edge
  * stays above the bar with the buttons: 29 rem are the page above the card and that bar.
  */
-export const DECK_PHOTO = "h-75 md:max-lg:h-[clamp(10rem,100dvh-29rem,18.75rem)] lg:h-auto"
+export const DECK_PHOTO = "h-[clamp(10rem,100dvh-29rem,18.75rem)] lg:h-auto"
 
 /** Everything from the deck down to the card: over all of the deck's columns and rows. */
 export const DECK_LAYER =
