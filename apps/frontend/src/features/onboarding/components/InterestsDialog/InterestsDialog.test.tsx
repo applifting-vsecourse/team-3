@@ -121,6 +121,23 @@ describe("InterestsDialog", () => {
     expect(within(dialog).getByRole("button", { name: "Týmové sporty · 2" })).toBeInTheDocument()
   })
 
+  it("keyboard selection gives the activity a lime border and keeps focus on its card", async () => {
+    const { user, dialog } = await open()
+    await user.click(within(dialog).getByRole("button", { name: "Hry" }))
+    const card = within(dialog).getByRole("button", { name: "Deskové hry" })
+    card.focus()
+    await user.keyboard("{Enter}")
+
+    expect(card).toHaveFocus()
+    expect(card).toHaveAttribute("aria-pressed", "true")
+    expect(card).toHaveClass("border-primary", "ring-primary-edge", "focus-visible:ring-offset-2")
+
+    await user.keyboard("{Enter}")
+    expect(card).toHaveFocus()
+    expect(card).toHaveAttribute("aria-pressed", "false")
+    expect(card).not.toHaveClass("border-primary")
+  })
+
   it("a cross takes a pick back and the focus stays in the dialog", async () => {
     const { user, dialog } = await open([FLOORBALL])
 

@@ -34,6 +34,7 @@ export function ActivityCards({
               icon={category.icon}
               kind="activity"
               isSelected={isPicked}
+              isProfileActivity
               isDisabled={isDisabled || isOut}
               order={index}
               onSelect={() => onToggle(activity)}
