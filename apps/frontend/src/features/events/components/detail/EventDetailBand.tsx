@@ -13,7 +13,7 @@ type EventDetailBandProps = {
   event: EventDetail
   isDesktop: boolean
   isOver: boolean
-  /** „Upravit akci“ beside the title. */
+  /** „Upravit akci“: beside the title, on a phone in the activity's row, off the title's width. */
   editAction?: ReactNode
 }
 
@@ -32,17 +32,27 @@ export function EventDetailBand({ event, isDesktop, isOver, editAction }: EventD
   ]
     .filter(Boolean)
     .join(" · ")
+  const activity = (
+    <BandActivity
+      activity={event.activity}
+      listOf="events"
+    />
+  )
   return (
     <PageBand
       variant="detail"
       breadcrumbs={eventCrumbs(event)}
       title={event.title}
-      action={editAction}
+      action={isDesktop ? editAction : undefined}
       eyebrow={
-        <BandActivity
-          activity={event.activity}
-          listOf="events"
-        />
+        isDesktop ? (
+          activity
+        ) : (
+          <div className="flex items-center gap-3">
+            <div className="min-w-0 flex-1">{activity}</div>
+            {editAction}
+          </div>
+        )
       }
       description={
         <>

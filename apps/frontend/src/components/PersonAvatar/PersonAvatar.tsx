@@ -11,6 +11,8 @@ type PersonAvatarProps = {
   isSelf?: boolean
   /** The profile photo, its small variant; the initials without one or when it fails to load. */
   photoKey?: string | null
+  /** `xl` where the page is about this one person, e.g. a request to decide. */
+  size?: "lg" | "xl"
   className?: string
 }
 
@@ -19,12 +21,18 @@ type PersonAvatarProps = {
  * (the fill alone is 1.2:1 against the card, DESIGN.md › Colour). Decoration: the name
  * beside it or in its label says who it is.
  */
-export function PersonAvatar({ name, isSelf = false, photoKey, className }: PersonAvatarProps) {
+export function PersonAvatar({
+  name,
+  isSelf = false,
+  photoKey,
+  size = "lg",
+  className,
+}: PersonAvatarProps) {
   const [failed, setFailed] = useState<string>()
   const src = photoKey ? `${imageUrl(photoKey)}/small` : undefined
   return (
     <Avatar
-      size="lg"
+      size={size}
       aria-hidden
       className={className}
     >

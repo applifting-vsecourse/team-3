@@ -1,7 +1,6 @@
 import { useRef, useState, type ReactNode } from "react"
 import { toast } from "sonner"
 
-import { memberActionsTrigger } from "@/features/groups/components/management/MemberActionsMenu"
 import {
   RemoveMemberDialog,
   type Removal,
@@ -9,28 +8,19 @@ import {
 
 import { useRemoveMember } from "./useGroupMutations"
 
-export type AskRemoval = (removal: Removal, fallback: HTMLElement | null) => void
-
-/**
- * Removing and blocking (#63), from either list: one confirmation that says what follows, then
- * the toast. The focus goes back to the row's „⋯“, or — once the row is gone — to its list.
- */
+/** Removing and blocking a member (#63): one confirmation that says what follows, then the toast. */
 export function useMemberRemoval(
   groupId: string,
   isRecruitingPaused: boolean,
-): { ask: AskRemoval; dialog: ReactNode } {
+): { ask: (removal: Removal, returnFocus: () => void) => void; dialog: ReactNode } {
   const remove = useRemoveMember(groupId)
   const [removal, setRemoval] = useState<Removal | null>(null)
-  const focusTarget = useRef<{ userId: string; fallback: HTMLElement | null } | null>(null)
-  const ask: AskRemoval = (next, fallback) => {
-    focusTarget.current = { userId: next.userId, fallback }
-    setRemoval(next)
-  }
+  const returnFocus = useRef<(() => void) | undefined>(undefined)
   const confirm = () => {
     if (!removal) return
     const { userId, name, kind } = removal
     remove.mutate(
-      { userId, action: kind === "remove" ? "remove" : "block" },
+      { userId, action: kind },
       {
         // the lists have refetched by now (the mutation waits for them): the row is gone
         onSuccess: () => {
@@ -43,7 +33,10 @@ export function useMemberRemoval(
     )
   }
   return {
-    ask,
+    ask: (next, giveFocusBack) => {
+      returnFocus.current = giveFocusBack
+      setRemoval(next)
+    },
     dialog: (
       <RemoveMemberDialog
         removal={removal}
@@ -53,11 +46,7 @@ export function useMemberRemoval(
         }}
         isPending={remove.isPending}
         onConfirm={confirm}
-        returnFocus={() => {
-          const target = focusTarget.current
-          if (!target) return
-          ;(memberActionsTrigger(target.fallback, target.userId) ?? target.fallback)?.focus()
-        }}
+        returnFocus={() => returnFocus.current?.()}
       />
     ),
   }

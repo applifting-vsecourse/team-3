@@ -615,6 +615,43 @@ describe("EventDetailView", () => {
       expect(inOrder(...left)).toBe(true)
     })
 
+    it.each([
+      ["requests wait: right under the capacity", true],
+      ["nothing waits: after what the event is about", false],
+    ])("phone: the organizer's part when %s", async (_, isManagementFirst) => {
+      stubDesktop(false)
+      await renderWithRouter(
+        <EventDetailView
+          event={anEventDetail({ approvedCount: 3, missingToMin: 1, description: "Hrajeme." })}
+          management={<h2>Správa akce</h2>}
+          isManagementFirst={isManagementFirst}
+        />,
+      )
+
+      const management = screen.getByRole("heading", { name: "Správa akce" })
+      const about = screen.getByRole("heading", { name: "O akci" })
+      expect(inOrder(screen.getByText("Chybí ještě 1"), management)).toBe(true)
+      expect(inOrder(management, screen.getByText("Kdy"))).toBe(isManagementFirst)
+      expect(inOrder(about, management)).toBe(!isManagementFirst)
+    })
+
+    it("phone: „Upravit akci“ stands in the activity's row, before the title", async () => {
+      stubDesktop(false)
+      await renderWithRouter(
+        <EventDetailView
+          event={anEventDetail()}
+          editAction={<a href="/akce/e1/upravit">Upravit akci</a>}
+        />,
+      )
+
+      expect(
+        inOrder(
+          screen.getByRole("link", { name: "Upravit akci" }),
+          screen.getByRole("heading", { level: 1 }),
+        ),
+      ).toBe(true)
+    })
+
     it("phone: sharing at the top, the capacity right under the title, the action in the bar at the end", async () => {
       const panel = await renderDetail({ isDesktop: false })
 

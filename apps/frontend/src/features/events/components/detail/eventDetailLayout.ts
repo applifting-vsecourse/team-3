@@ -31,4 +31,6 @@ export type EventDetailLayoutProps = {
   save?: SaveEventToggleProps
   isShareInAction: boolean
   isShareNudged: boolean
+  /** On a phone the organizer's part right under the capacity: requests wait. */
+  isManagementFirst: boolean
 }

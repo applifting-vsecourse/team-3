@@ -1,5 +1,6 @@
 import { inSentence } from "@/lib/inSentence"
 import { PRAGUE_TZ } from "@/lib/time"
+import { zOrZe } from "@/lib/zOrZe"
 
 import type {
   Plans,
@@ -36,20 +37,6 @@ export const formatToppingEnd = (date: Date): string => {
 
 /** „99 Kč“ */
 export const formatPrice = (crowns: number): string => `${crowns.toLocaleString("cs-CZ")}\u00a0Kč`
-
-/**
- * Czech „z“ or „ze“ before a number, by how it is read: „ze 2“ (dvou), „ze 3“ (tří), „ze 4“,
- * „ze 6“ (šesti), „ze 7“, „ze 16“, „ze 30“, „ze 60“…, but „z 5“, „z 8“, „z 12“, „z 20“.
- */
-export const zOrZe = (count: number): string => {
-  if (count >= 100) return "ze"
-  // from 20 up the tens are read first: „ze třiceti“, „ze šedesáti“, but „z dvaceti“
-  const isZe =
-    count >= 20
-      ? [3, 4, 6, 7].includes(Math.floor(count / 10))
-      : [2, 3, 4, 6, 7, 13, 14, 16, 17].includes(count)
-  return isZe ? "ze" : "z"
-}
 
 /**
  * The dialog's question (PO 29. 11.): „Použít 1 ze 3 topování?“; the last one by its name.

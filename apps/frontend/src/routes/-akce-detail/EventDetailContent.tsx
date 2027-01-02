@@ -82,6 +82,7 @@ export function EventDetailContent(props: EventDetailContentProps) {
         ) : undefined
       }
       hasRequestsToDecide={management.step?.action === "requests"}
+      isManagementFirst={management.isFirst}
       isShareInAction={management.step?.action === "share"}
       isLoading={isPending}
       isNotFound={isNotFound}
