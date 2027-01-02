@@ -110,11 +110,13 @@ export function PromoteEventBody({
     return (
       <PromoteEventConfirm
         eventId={eventId}
-        total={promotion.promotions.total}
+        balance={promotion.promotions}
+        plan={promotion.plan}
         endsAt={promotion.endsAtIfPromotedNow}
         why={why}
         onPromoted={onPromoted}
         onDone={onDone}
+        onShowPlus={() => onBuy({ kind: "offer", product: "plus" })}
       />
     )
   }

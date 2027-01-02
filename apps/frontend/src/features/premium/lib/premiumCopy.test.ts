@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  balanceRefillSentence,
   formatPrice,
   formatToppingEnd,
   plusMonthSentence,
@@ -9,6 +10,7 @@ import {
   productFromSearch,
   promotionOfferLabel,
   promotionOfferSentence,
+  promotionQuestion,
   promotionsLeftLabel,
   toppingDaysLabel,
   toppingFirstSentence,
@@ -17,12 +19,22 @@ import {
   toppingsLeftLabel,
 } from "./premiumCopy"
 
+const balance = (fromPlan: number, starter: number, purchased: number) => ({
+  fromPlan,
+  starter,
+  purchased,
+  total: fromPlan + starter + purchased,
+  refillsAt: null,
+})
+
 describe("premium copy (#354, #69)", () => {
   it("the dialog's question as the PO wrote it: „Použít 1 ze 3 topování?“", () => {
-    expect(toppingQuestion(3)).toBe("Použít 1 ze 3 topování?")
-    expect(toppingQuestion(2)).toBe("Použít 1 ze 2 topování?")
-    expect(toppingQuestion(5)).toBe("Použít 1 z 5 topování?")
-    expect(toppingQuestion(1)).toBe("Použít tvoje poslední topování?")
+    expect(toppingQuestion(balance(3, 0, 0))).toBe("Použít 1 ze 3 topování?")
+    expect(toppingQuestion(balance(0, 1, 1))).toBe("Použít 1 ze 2 topování?")
+    expect(toppingQuestion(balance(3, 2, 0))).toBe("Použít 1 z 5 topování?")
+    expect(toppingQuestion(balance(1, 0, 0))).toBe("Použít tvoje poslední topování?")
+    expect(toppingQuestion(balance(0, 0, 1))).toBe("Použít tvoje poslední topování?")
+    expect(toppingQuestion(balance(0, 1, 0))).toBe("Použít topování zdarma?")
   })
 
   it("how many are left, in Czech plural forms", () => {
@@ -33,16 +45,27 @@ describe("premium copy (#354, #69)", () => {
   })
 
   it("where they come from", () => {
-    expect(toppingsDetail({ fromPlan: 2, purchased: 1, total: 3, refillsAt: null })).toBe(
-      "2 z tarifu Plus, 1 dokoupené",
+    expect(toppingsDetail(balance(2, 0, 1))).toBe("2 z tarifu Plus, 1 dokoupené")
+    expect(toppingsDetail(balance(2, 3, 1))).toBe("2 z tarifu Plus, 3 zdarma, 1 dokoupené")
+    expect(toppingsDetail(balance(0, 0, 2))).toBe("2 dokoupená")
+    expect(toppingsDetail(balance(0, 0, 5))).toBe("5 dokoupených")
+    expect(toppingsDetail(balance(0, 0, 0))).toBe("")
+  })
+
+  it("a refill says it is only the plan's part, and that the free and the bought ones stay", () => {
+    const refillsAt = new Date("2026-12-31T23:00:00Z")
+    const sentence = (word: "topování" | "promování", of: [number, number, number], to: number) =>
+      balanceRefillSentence(word, { ...balance(...of), refillsAt }, to)
+
+    expect(sentence("topování", [3, 0, 1], 3)).toBe(
+      "Topování z tarifu Plus se 1. 1. 2027 doplní na 3, ostatní ti zůstanou.",
     )
-    expect(toppingsDetail({ fromPlan: 0, purchased: 2, total: 2, refillsAt: null })).toBe(
-      "2 dokoupená",
+    expect(sentence("promování", [0, 1, 0], 1)).toBe(
+      "Promování z tarifu Plus se 1. 1. 2027 doplní na 1, ostatní ti zůstanou.",
     )
-    expect(toppingsDetail({ fromPlan: 0, purchased: 5, total: 5, refillsAt: null })).toBe(
-      "5 dokoupených",
-    )
-    expect(toppingsDetail({ fromPlan: 0, purchased: 0, total: 0, refillsAt: null })).toBe("")
+    // nothing else to lose: the short sentence
+    expect(sentence("topování", [2, 0, 0], 3)).toBe("Doplní se 1. 1. 2027 na 3.")
+    expect(balanceRefillSentence("topování", balance(0, 3, 0), 3)).toBe("")
   })
 
   it("prices and the end of a topping in Prague time", () => {
@@ -66,14 +89,14 @@ describe("premium copy (#354, #69)", () => {
     expect(toppingDaysLabel(5)).toBe("5 dní")
   })
 
-  it("where a topped event is first: only in its locality, days from the plans (review #567)", () => {
+  it("where topped events appear first: only in their locality, days from the plans (review #567)", () => {
     expect(toppingFirstSentence(3)).toBe(
-      "Akce bude 3 dny první v seznamu akcí ve své lokalitě a na úvodní stránce",
+      "Akce bude 3 dny mezi prvními v seznamu akcí ve své lokalitě a na úvodní stránce",
     )
     expect(toppingFirstSentence(1)).toBe(
-      "Akce bude 1 den první v seznamu akcí ve své lokalitě a na úvodní stránce",
+      "Akce bude 1 den mezi prvními v seznamu akcí ve své lokalitě a na úvodní stránce",
     )
-    expect(toppingFirstSentence(7)).toMatch(/^Akce bude 7 dní první/)
+    expect(toppingFirstSentence(7)).toMatch(/^Akce bude 7 dní mezi prvními/)
   })
 
   it("a month of Plus paid early is added after the running one (review #567)", () => {
@@ -108,6 +131,12 @@ describe("promotion copy (#104)", () => {
     [5, "Zbývá 5 promování"],
   ])("%i: „%s“", (total, label) => {
     expect(promotionsLeftLabel(total)).toBe(label)
+  })
+
+  it("the question: the last one by its name, the free one as free", () => {
+    expect(promotionQuestion(balance(0, 1, 0))).toBe("Použít promování zdarma?")
+    expect(promotionQuestion(balance(1, 0, 0))).toBe("Použít tvoje poslední promování?")
+    expect(promotionQuestion(balance(1, 1, 0))).toBe("Použít 1 ze 2 promování?")
   })
 })
 

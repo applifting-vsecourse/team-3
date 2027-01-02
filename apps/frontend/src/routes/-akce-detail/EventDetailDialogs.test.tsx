@@ -28,7 +28,7 @@ vi.mock("@/lib/api-client", async (importOriginal) => ({
   api: { get, post },
 }))
 
-const balance = { fromPlan: 0, purchased: 0, total: 0, refillsAt: null }
+const balance = { fromPlan: 0, starter: 0, purchased: 0, total: 0, refillsAt: null }
 const plans = {
   prices: { plus: 99, plus_year: 990, topping: 49, promotion: 99 },
   plusToppingsPerMonth: 3,
@@ -38,8 +38,17 @@ const plans = {
   promotionAudienceCap: 200,
   toppingDays: 3,
   friendRequestsPerDay: { free: 20, plus: 50 },
+  starterToppings: 3,
+  starterPromotions: 1,
+  starterMembersOnlyEvents: 3,
 }
-const status = { plan: "free", plusValidUntil: null, toppings: balance, promotions: balance }
+const status = {
+  plan: "free",
+  plusValidUntil: null,
+  toppings: balance,
+  promotions: balance,
+  starterMembersOnlyLeft: 0,
+}
 
 const event = anEventDetail({
   status: "published",
@@ -222,7 +231,7 @@ describe("the organizer's promotion and requests", () => {
       if (timing === "before closing") rerender(<Organizer isPromoted />)
       await userEvent.click(confirm)
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
-      expect(post).toHaveBeenCalledWith("events/e1/promotion")
+      expect(post).toHaveBeenCalledWith("events/e1/promotion", { json: { expectedSource: "plan" } })
       if (timing === "after closing") {
         await waitFor(() => expect(offer).toHaveFocus())
         rerender(<Organizer isPromoted />)

@@ -19,10 +19,19 @@ const plans = {
   promotionRadiusKm: 25,
   promotionAudienceCap: 200,
   friendRequestsPerDay: { free: 3, plus: 20 },
+  starterToppings: 3,
+  starterPromotions: 1,
+  starterMembersOnlyEvents: 3,
 }
 const statusWith = (total: number) => {
-  const balance = { fromPlan: 0, purchased: total, total, refillsAt: null }
-  return { plan: "free", plusValidUntil: null, toppings: balance, promotions: balance }
+  const balance = { fromPlan: 0, starter: 0, purchased: total, total, refillsAt: null }
+  return {
+    plan: "free",
+    plusValidUntil: null,
+    toppings: balance,
+    promotions: balance,
+    starterMembersOnlyLeft: 3,
+  }
 }
 
 /** The offer with GET premium/me answering `status`. */

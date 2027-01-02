@@ -3,7 +3,14 @@ import { Link } from "@tanstack/react-router"
 import { useFormContext } from "react-hook-form"
 
 import { ROUTES } from "@/app/routes"
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
+import {
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form"
 
 import type { EventInput } from "@/features/events/api/eventSchemas"
 import type { EventFormValues } from "@/features/events/lib/eventFormSchema"
@@ -30,14 +37,20 @@ const LOCKED_VISIBILITY_OPTIONS = VISIBILITY_OPTIONS.map((option) =>
 )
 
 type VisibilityFieldProps = {
-  /** A new members-only event needs Plus: the option says so and leads to the plans. */
+  /** The free members-only events are used up, a new one needs Plus: the option says so. */
   isMembersOnlyLocked: boolean
-  /** The route's Plus dialog, so the form stays filled in; without it, locked, a link. */
+  /** How many free ones are left, seen before it is picked and while „Veřejná“ is. */
+  membersOnlyNote?: string
+  /** The route's Plus dialog, so the form stays filled in; without it a link where Plus helps. */
   membersOnlyPlus?: ReactNode
 }
 
 /** Who sees a new group event. */
-export function VisibilityField({ isMembersOnlyLocked, membersOnlyPlus }: VisibilityFieldProps) {
+export function VisibilityField({
+  isMembersOnlyLocked,
+  membersOnlyNote,
+  membersOnlyPlus,
+}: VisibilityFieldProps) {
   const id = useId()
   const { control } = useFormContext<EventFormValues>()
   return (
@@ -56,11 +69,14 @@ export function VisibilityField({ isMembersOnlyLocked, membersOnlyPlus }: Visibi
               onValueChange={field.onChange}
             />
           </FormControl>
+          {membersOnlyNote ? (
+            <FormDescription className="text-foreground">{membersOnlyNote}</FormDescription>
+          ) : null}
           <FormMessage />
           {/* the route's dialog stays mounted while unlocked too: paying unlocks the option
               under the open dialog */}
           {membersOnlyPlus ??
-            (isMembersOnlyLocked ? (
+            (isMembersOnlyLocked || membersOnlyNote ? (
               <Link
                 to={ROUTES.plans}
                 className="self-start text-sm font-medium underline underline-offset-4"
