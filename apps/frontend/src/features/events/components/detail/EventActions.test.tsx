@@ -60,9 +60,15 @@ describe("EventActions", () => {
       "/akce/e1/upravit",
     )
     expect(buttonNames()).toEqual(["Zrušit akci"])
-    // apart, at the bottom, with what follows (N39)
-    expect(screen.getByRole("region", { name: "Zrušit akci" })).toHaveTextContent(
-      "Akce zmizí ze seznamu a z mapy.",
+    const notice =
+      "Akce zmizí ze seznamu a z mapy. Kdo má k akci přístup, uvidí přes odkaz i tvůj důvod zrušení."
+    const section = screen.getByRole("region", { name: "Zrušit akci" })
+    expect(section).toHaveTextContent(notice)
+    expect(section).not.toHaveTextContent("se štítkem")
+
+    await userEvent.click(screen.getByRole("button", { name: "Zrušit akci" }))
+    expect(screen.getByRole("dialog", { name: "Zrušit akci?" })).toHaveAccessibleDescription(
+      `${notice} Upozornění dostanou přihlášení i ti, kdo si akci uložili nebo čekají na schválení či volné místo.`,
     )
   })
 
